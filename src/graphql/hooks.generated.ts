@@ -1703,6 +1703,7 @@ export const OrderLineFragmentDoc = gql`
     }
     product {
       id
+      slug
       isAvailableForPurchase
     }
   }

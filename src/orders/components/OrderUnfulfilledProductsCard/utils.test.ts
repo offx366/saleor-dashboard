@@ -37,6 +37,7 @@ const line: OrderLineFragment = {
     product: {
       __typename: "Product",
       id: "UHJvZHVjdDoxMTY=",
+      slug: "blue-hoodie",
       isAvailableForPurchase: true,
     },
   },

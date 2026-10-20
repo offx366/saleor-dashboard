@@ -17,6 +17,7 @@ import { OrderLineRowActions } from "@dashboard/orders/components/OrderLineRowAc
 import { messages as orderMessages } from "@dashboard/orders/components/OrderListDatagrid/messages";
 import { type OrderLineLifecycle } from "@dashboard/orders/utils/buildOrderLineLifecycle";
 import { getOrderLineRowMenuItems } from "@dashboard/orders/utils/getOrderLineRowMenuItems";
+import { getStorefrontProductUrl } from "@dashboard/orders/utils/getStorefrontProductUrl";
 import { ListViews } from "@dashboard/types";
 import { type Item, type Theme } from "@glideapps/glide-data-grid";
 import { Box, type vars } from "@saleor/macaw-ui-next";
@@ -153,6 +154,7 @@ export const OrderLineMatrixDatagrid = ({
   }, [expandedLineId, lines]);
   const getCellContent = useCallback(
     createGetCellContent({
+      channelSlug: order.channel.slug,
       columns: columnsWithPinned,
       data: lines,
       loading,
@@ -161,7 +163,16 @@ export const OrderLineMatrixDatagrid = ({
       expandedLineId,
       interactivePricing: Boolean(onShowLinePriceBreakdown),
     }),
-    [columnsWithPinned, lines, loading, locale, intl, expandedLineId, onShowLinePriceBreakdown],
+    [
+      columnsWithPinned,
+      lines,
+      loading,
+      locale,
+      intl,
+      expandedLineId,
+      onShowLinePriceBreakdown,
+      order.channel.slug,
+    ],
   );
   const handleColumnMoved = useCallback(
     (startIndex: number, endIndex: number) => {
@@ -250,6 +261,19 @@ export const OrderLineMatrixDatagrid = ({
         return;
       }
 
+      if (columnId === "product") {
+        const url = getStorefrontProductUrl(
+          order.channel.slug,
+          lifecycle.orderLine.variant?.product.slug,
+        );
+
+        if (url) {
+          window.open(url, "_blank", "noopener,noreferrer");
+
+          return;
+        }
+      }
+
       if (isPriceBreakdownColumn(columnId)) {
         const line = lifecycle.orderLine;
 
@@ -262,7 +286,7 @@ export const OrderLineMatrixDatagrid = ({
 
       onToggleExpand(lifecycle.orderLineId);
     },
-    [columnsWithPinned, lines, onShowLinePriceBreakdown, onToggleExpand],
+    [columnsWithPinned, lines, onShowLinePriceBreakdown, onToggleExpand, order.channel.slug],
   );
   const getLineMenuItems = useCallback(
     (index: number): TopNavMenuItem[] => {
@@ -272,6 +296,7 @@ export const OrderLineMatrixDatagrid = ({
         order,
         lineId: lifecycle?.orderLineId,
         productId: lifecycle?.orderLine.variant?.product.id,
+        productSlug: lifecycle?.orderLine.variant?.product.slug,
         intl,
         navigate,
       });

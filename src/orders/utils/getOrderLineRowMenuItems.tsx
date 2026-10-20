@@ -10,6 +10,7 @@ import {
   shouldOfferLineReturnAction,
 } from "@dashboard/orders/utils/getOrderLineActionUrls";
 import { getOrderRefundNavigation } from "@dashboard/orders/utils/getOrderRefundNavigation";
+import { getStorefrontProductUrl } from "@dashboard/orders/utils/getStorefrontProductUrl";
 import { productPath } from "@dashboard/products/urls";
 import { ExternalLink, PackageIcon, Undo2 } from "lucide-react";
 import { type IntlShape } from "react-intl";
@@ -20,6 +21,7 @@ interface GetOrderLineRowMenuItemsParams {
   order: OrderDetailsFragment;
   lineId: string | undefined;
   productId: string | undefined;
+  productSlug?: string | null;
   intl: IntlShape;
   navigate: (url: string) => void;
   context?: OrderLineRowMenuContext;
@@ -29,10 +31,12 @@ export const getOrderLineRowMenuItems = ({
   order,
   lineId,
   productId,
+  productSlug,
   intl,
   navigate,
   context,
 }: GetOrderLineRowMenuItemsParams): TopNavMenuItem[] => {
+  const storefrontUrl = getStorefrontProductUrl(order.channel.slug, productSlug);
   const items: TopNavMenuItem[] = [
     {
       label: intl.formatMessage(messages.productDetails),
@@ -46,6 +50,15 @@ export const getOrderLineRowMenuItems = ({
       },
     },
   ];
+
+  if (storefrontUrl) {
+    items.push({
+      label: intl.formatMessage(messages.openInStore),
+      testId: "order-line-open-in-store",
+      icon: <ExternalLink size={iconSize.small} strokeWidth={iconStrokeWidthBySize.small} />,
+      onSelect: () => window.open(storefrontUrl, "_blank", "noopener,noreferrer"),
+    });
+  }
 
   if (lineId && shouldOfferLineFulfillAction(order, lineId, context)) {
     items.push({

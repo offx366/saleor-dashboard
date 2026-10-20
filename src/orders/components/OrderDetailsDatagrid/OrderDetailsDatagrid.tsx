@@ -17,6 +17,7 @@ import { messages as orderMessages } from "@dashboard/orders/components/OrderLis
 import { rippleOrderLinePriceBreakdown } from "@dashboard/orders/ripples/orderLinePriceBreakdown";
 import { type OrderLineRowMenuContext } from "@dashboard/orders/utils/getOrderLineActionUrls";
 import { getOrderLineRowMenuItems } from "@dashboard/orders/utils/getOrderLineRowMenuItems";
+import { getStorefrontProductUrl } from "@dashboard/orders/utils/getStorefrontProductUrl";
 import { Ripple } from "@dashboard/ripples/components/Ripple";
 import { ListViews } from "@dashboard/types";
 import { type Item, type Theme } from "@glideapps/glide-data-grid";
@@ -94,6 +95,7 @@ export const OrderDetailsDatagrid = ({
     });
   const getCellContent = useCallback(
     createGetCellContent({
+      channelSlug: order.channel.slug,
       columns: visibleColumns,
       data: lines,
       loading,
@@ -112,6 +114,7 @@ export const OrderDetailsDatagrid = ({
       locale,
       onShowLinePriceBreakdown,
       lineReasons,
+      order.channel.slug,
     ],
   );
   const getLineMenuItems = useCallback(
@@ -126,6 +129,7 @@ export const OrderDetailsDatagrid = ({
         order,
         lineId: line.id,
         productId: line.variant?.product.id,
+        productSlug: line.variant?.product.slug,
         intl,
         navigate,
         context: lineRowMenuContext,
@@ -163,6 +167,16 @@ export const OrderDetailsDatagrid = ({
 
   const handleRowClick = useCallback(
     ([col, row]: Item) => {
+      if (visibleColumns[col]?.id === "product") {
+        const url = getStorefrontProductUrl(order.channel.slug, lines[row]?.variant?.product.slug);
+
+        if (url) {
+          window.open(url, "_blank", "noopener,noreferrer");
+        }
+
+        return;
+      }
+
       if (!isPriceBreakdownColumn(visibleColumns[col]?.id)) return;
 
       const line = lines[row];
@@ -171,7 +185,7 @@ export const OrderDetailsDatagrid = ({
 
       onShowLinePriceBreakdown?.(line.id);
     },
-    [onShowLinePriceBreakdown, visibleColumns, lines],
+    [onShowLinePriceBreakdown, visibleColumns, lines, order.channel.slug],
   );
 
   // Ripple cannot be anchored to a Glide canvas cell directly; place it at the
@@ -187,6 +201,7 @@ export const OrderDetailsDatagrid = ({
           getLineMenuItems={getLineMenuItems}
           lineReasons={lineReasons}
           lines={lines}
+          channelSlug={order.channel.slug}
           loading={loading}
           onOrderLineShowMetadata={onOrderLineShowMetadata}
           onShowLinePriceBreakdown={onShowLinePriceBreakdown}
@@ -227,8 +242,8 @@ export const OrderDetailsDatagrid = ({
             )}
             renderRowActions={renderRowActions}
             rowActionBarWidth={ROW_ACTION_BAR_WIDTH}
-            onRowClick={onShowLinePriceBreakdown ? handleRowClick : undefined}
-            onCellActivated={onShowLinePriceBreakdown ? handleRowClick : undefined}
+            onRowClick={handleRowClick}
+            onCellActivated={handleRowClick}
           />
         </Box>
       )}

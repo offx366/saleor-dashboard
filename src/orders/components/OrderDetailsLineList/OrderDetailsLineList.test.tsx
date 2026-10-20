@@ -29,6 +29,7 @@ const renderList = ({
   render(
     <Wrapper>
       <OrderDetailsLineList
+        channelSlug="default-channel"
         getLineMenuItems={() => []}
         lines={[renderedLine]}
         loading={false}
@@ -62,5 +63,13 @@ describe("OrderDetailsLineList", () => {
 
     expect(onOrderLineShowMetadata).toHaveBeenCalledWith(line.id);
     expect(onShowLinePriceBreakdown).toHaveBeenCalledWith(line.id);
+  });
+
+  it("links the purchased product to the correct storefront", () => {
+    renderList();
+    expect(screen.getByRole("link", { name: "Open in store" })).toHaveAttribute(
+      "href",
+      `https://ruslibrary.com/product/${line.variant?.product.slug}`,
+    );
   });
 });

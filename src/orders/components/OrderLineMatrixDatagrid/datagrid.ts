@@ -26,6 +26,7 @@ import {
   getOrderLineRollupStatus,
   getOrderLineRollupStatusLabel,
 } from "@dashboard/orders/utils/getOrderLineRollupStatus";
+import { getStorefrontProductUrl } from "@dashboard/orders/utils/getStorefrontProductUrl";
 import { type GridCell, type Item } from "@glideapps/glide-data-grid";
 import { type IntlShape } from "react-intl";
 
@@ -152,6 +153,7 @@ export const orderLineMatrixStaticColumnsAdapter = (intl: IntlShape): AvailableC
 ];
 
 interface GetCellContentProps {
+  channelSlug?: string;
   columns: AvailableColumn[];
   data: OrderLineLifecycle[];
   loading: boolean;
@@ -174,6 +176,7 @@ const formatQuantity = (value: number) => (value > 0 ? value.toString() : "—")
 export const createGetCellContent =
   ({
     columns,
+    channelSlug,
     data,
     loading,
     locale,
@@ -211,7 +214,12 @@ export const createGetCellContent =
         );
       }
       case "product":
-        return thumbnailCell(line.productName ?? "", line.thumbnail?.url ?? "", readonlyOptions);
+        return thumbnailCell(line.productName ?? "", line.thumbnail?.url ?? "", {
+          ...readonlyOptions,
+          cursor: getStorefrontProductUrl(channelSlug, line.variant?.product.slug)
+            ? "pointer"
+            : undefined,
+        });
       case "sku":
         return readonlyTextCell(line.productSku ?? "", false);
       case "variantName":

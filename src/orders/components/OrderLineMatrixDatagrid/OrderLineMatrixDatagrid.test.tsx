@@ -82,11 +82,12 @@ describe("OrderLineMatrixDatagrid", () => {
     expect(screen.getByText("Return this line")).toBeInTheDocument();
     expect(screen.getByText("Refund this line")).toBeInTheDocument();
     expect(screen.getByText("Product details")).toBeInTheDocument();
+    expect(screen.getByText("Open in store")).toBeInTheDocument();
     expect(screen.getByTestId("order-line-return")).toBeInTheDocument();
     expect(screen.getByTestId("order-line-refund")).toBeInTheDocument();
   });
 
-  it("renders only product link when no line actions are available", () => {
+  it("keeps both product links when no fulfillment actions are available", async () => {
     // Arrange
     const nonActionOrder = OrderFixture.fulfilled().build();
     const orderWithoutActions = {
@@ -114,7 +115,9 @@ describe("OrderLineMatrixDatagrid", () => {
     });
 
     // Assert
-    expect(screen.queryByTestId("show-more-button")).not.toBeInTheDocument();
-    expect(screen.getByTestId("row-action-button")).toBeInTheDocument();
+    expect(screen.getByTestId("show-more-button")).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByTestId("show-more-button"));
+    expect(screen.getByText("Product details")).toBeInTheDocument();
+    expect(screen.getByText("Open in store")).toBeInTheDocument();
   });
 });

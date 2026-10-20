@@ -17,6 +17,7 @@ import { type Locale } from "@dashboard/components/Locale";
 import { type OrderLineFragment } from "@dashboard/graphql";
 import { commonMessages } from "@dashboard/intl";
 import { getDatagridRowDataIndex, isFirstColumn } from "@dashboard/misc";
+import { getStorefrontProductUrl } from "@dashboard/orders/utils/getStorefrontProductUrl";
 import { type GridCell, type Item } from "@glideapps/glide-data-grid";
 import { type IntlShape } from "react-intl";
 
@@ -85,6 +86,7 @@ export const orderDetailsStaticColumnsAdapter = (
 ];
 
 interface GetCellContentProps {
+  channelSlug?: string;
   columns: AvailableColumn[];
   data: OrderLineFragment[];
   loading: boolean;
@@ -129,6 +131,7 @@ const getSkeletonVariant = (columnId: string | undefined): SkeletonCellVariant =
 export const createGetCellContent =
   ({
     columns,
+    channelSlug,
     data,
     loading,
     onOrderLineShowMetadata,
@@ -160,11 +163,12 @@ export const createGetCellContent =
 
     switch (columnId) {
       case "product":
-        return thumbnailCell(
-          rowData?.productName ?? "",
-          rowData.thumbnail?.url ?? "",
-          readonlyOptions,
-        );
+        return thumbnailCell(rowData?.productName ?? "", rowData.thumbnail?.url ?? "", {
+          ...readonlyOptions,
+          cursor: getStorefrontProductUrl(channelSlug, rowData.variant?.product.slug)
+            ? "pointer"
+            : undefined,
+        });
       case "sku":
         return readonlyTextCell(rowData.productSku ?? "", false);
       case "variantName":

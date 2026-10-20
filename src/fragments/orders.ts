@@ -115,6 +115,7 @@ export const fragmentOrderLine = gql`
       }
       product {
         id
+        slug
         isAvailableForPurchase
       }
     }

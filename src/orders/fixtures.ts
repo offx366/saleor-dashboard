@@ -1719,6 +1719,7 @@ export const order = (placeholder: string): OrderDetailsFragment => ({
               product: {
                 __typename: "Product",
                 id: "UHJvZHVjdDo1",
+                slug: "test-product",
                 isAvailableForPurchase: true,
               },
               stocks: [
@@ -1900,6 +1901,7 @@ export const order = (placeholder: string): OrderDetailsFragment => ({
               product: {
                 __typename: "Product",
                 id: "UHJvZHVjdDo1",
+                slug: "test-product",
                 isAvailableForPurchase: true,
               },
               stocks: [
@@ -2083,6 +2085,7 @@ export const order = (placeholder: string): OrderDetailsFragment => ({
         product: {
           __typename: "Product",
           id: "UHJvZHVjdDo1",
+          slug: "test-product",
           isAvailableForPurchase: true,
         },
         stocks: [
@@ -2234,6 +2237,7 @@ export const order = (placeholder: string): OrderDetailsFragment => ({
         product: {
           __typename: "Product",
           id: "UHJvZHVjdDo1",
+          slug: "test-product",
           isAvailableForPurchase: true,
         },
         stocks: [
@@ -2548,6 +2552,7 @@ export const draftOrder = (placeholder: string): OrderDetailsFragment => ({
         product: {
           __typename: "Product",
           id: "UHJvZHVjdDo1",
+          slug: "test-product",
           isAvailableForPurchase: true,
         },
         stocks: [
@@ -2699,6 +2704,7 @@ export const draftOrder = (placeholder: string): OrderDetailsFragment => ({
         product: {
           __typename: "Product",
           id: "UHJvZHVjdDo1",
+          slug: "test-product",
           isAvailableForPurchase: true,
         },
         stocks: [

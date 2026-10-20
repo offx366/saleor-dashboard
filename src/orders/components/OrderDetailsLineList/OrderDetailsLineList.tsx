@@ -7,8 +7,9 @@ import useLocale from "@dashboard/hooks/useLocale";
 import { buttonMessages } from "@dashboard/intl";
 import { messages as rowActionMessages } from "@dashboard/orders/components/OrderLineRowActions/messages";
 import { messages as orderMessages } from "@dashboard/orders/components/OrderListDatagrid/messages";
+import { getStorefrontProductUrl } from "@dashboard/orders/utils/getStorefrontProductUrl";
 import { Box } from "@saleor/macaw-ui-next";
-import { Code, EllipsisVertical } from "lucide-react";
+import { Code, EllipsisVertical, ExternalLink } from "lucide-react";
 import { type ReactElement, type ReactNode } from "react";
 import { useIntl } from "react-intl";
 
@@ -22,6 +23,7 @@ import { messages as priceBreakdownMessages } from "../OrderLinePriceBreakdown/m
 import styles from "./OrderDetailsLineList.module.css";
 
 interface OrderDetailsLineListProps {
+  channelSlug: string;
   getLineMenuItems: (index: number) => TopNavMenuItem[];
   lineReasons?: LineReasonDisplay[];
   lines: OrderLineFragment[];
@@ -67,6 +69,7 @@ const Detail = ({ label, children }: { label: string; children: ReactNode }): Re
 );
 
 export const OrderDetailsLineList = ({
+  channelSlug,
   getLineMenuItems,
   lineReasons,
   lines,
@@ -114,6 +117,7 @@ export const OrderDetailsLineList = ({
             }
           : undefined;
         const menuItems = getLineMenuItems(index);
+        const storefrontUrl = getStorefrontProductUrl(channelSlug, line.variant?.product.slug);
 
         return (
           <li className={styles.item} key={line.id}>
@@ -178,6 +182,17 @@ export const OrderDetailsLineList = ({
             )}
 
             <div className={styles.actions}>
+              {storefrontUrl && (
+                <a
+                  className={styles.actionButton}
+                  href={storefrontUrl}
+                  rel="noopener noreferrer"
+                  target="_blank"
+                >
+                  <ExternalLink aria-hidden="true" size={16} />
+                  {intl.formatMessage(rowActionMessages.openInStore)}
+                </a>
+              )}
               {explainable && (
                 <button className={styles.actionButton} onClick={showPriceBreakdown} type="button">
                   {intl.formatMessage(priceBreakdownMessages.modalTitle)}

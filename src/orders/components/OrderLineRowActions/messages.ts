@@ -5,6 +5,10 @@ export const messages = defineMessages({
     id: "VYK2nN",
     defaultMessage: "Product details",
   },
+  openInStore: {
+    id: "Ki2g3t",
+    defaultMessage: "Open in store",
+  },
   returnLine: {
     id: "ab8LMF",
     defaultMessage: "Return this line",
