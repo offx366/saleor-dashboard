@@ -718,3 +718,48 @@
   color: var(--mu-colors-text-warning1);
   background: color-mix(in srgb, var(--mu-colors-text-warning1) 12%, transparent);
 }
+
+.planner {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--mu-colors-border-accent1);
+  background: color-mix(in srgb, var(--mu-colors-border-accent1) 5%, var(--mu-colors-background-default1));
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
+.plannerHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.checkLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.proposalBoxes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.proposalBox {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 220px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--mu-colors-border-default1);
+  background: var(--mu-colors-background-default1);
+  font-size: 14px;
+}

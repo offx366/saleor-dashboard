@@ -1,5 +1,5 @@
 import { type Board, type BoardOrder } from "./api";
-import { boxOf, createBox, type DraftBox, pruneBoxes, putInBox, takeOut } from "./boxes";
+import { boxesFromProposal, boxOf, createBox, type DraftBox, pruneBoxes, putInBox, takeOut } from "./boxes";
 
 const empty: DraftBox[] = [];
 
@@ -31,5 +31,21 @@ describe("draft boxes", () => {
     } as unknown as Board;
 
     expect(pruneBoxes(filled, board)[0].orders).toEqual([2]);
+  });
+});
+
+describe("boxes from the automatic distribution", () => {
+  it("numbers boxes per route and keeps their orders", () => {
+    const boxes = boxesFromProposal([
+      { route: "UK_box", orders: [1, 2], grams: 1000, goodsUsd: 100, postUsd: 30 },
+      { route: "KZ_box", orders: [3], grams: 500, goodsUsd: 50, postUsd: 20 },
+      { route: "UK_box", orders: [4], grams: 500, goodsUsd: 50, postUsd: 20 },
+    ]);
+
+    expect(boxes.map(box => [box.name, box.orders])).toEqual([
+      ["UK box 1", [1, 2]],
+      ["Kazakhstan box 1", [3]],
+      ["UK box 2", [4]],
+    ]);
   });
 });

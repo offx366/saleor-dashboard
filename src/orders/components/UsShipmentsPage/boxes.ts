@@ -1,4 +1,4 @@
-import { type Board, ROUTE_NAMES, type RouteId } from "./api";
+import { type Board, type ProposalBox, ROUTE_NAMES, type RouteId } from "./api";
 
 /** A box the owner is packing: kept in this browser until it is sent. */
 export interface DraftBox {
@@ -65,3 +65,11 @@ export const pruneBoxes = (boxes: DraftBox[], board: Board): DraftBox[] =>
 
     return { ...box, orders: box.orders.filter(number => ready.has(number)) };
   });
+
+/** Draft boxes laid out as the automatic distribution proposes, numbered per route. */
+export const boxesFromProposal = (proposal: ProposalBox[]): DraftBox[] =>
+  proposal.reduce<DraftBox[]>((boxes, item) => {
+    const created = createBox(boxes, item.route);
+
+    return [...created.boxes.slice(0, -1), { ...created.box, orders: [...item.orders] }];
+  }, []);

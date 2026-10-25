@@ -1,6 +1,6 @@
 import { Button, Input } from "@saleor/macaw-ui-next";
-import { ChevronDown, ChevronUp, Package, Plus, Trash2, X } from "lucide-react";
-import { type DragEvent, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ChevronDown, ChevronUp, Package, Plus, RotateCcw, Sparkles, Trash2, X } from "lucide-react";
+import { type DragEvent, type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { type BoardOrder, type BoxQuote, createShipment, ROUTE_NAMES, type RouteId } from "./api";
 import { type DraftBox } from "./boxes";
@@ -198,6 +198,10 @@ interface DockProps {
   /** The page the dock spans: it is fixed to the bottom of the screen at the page's left edge and width. */
   anchor: RefObject<HTMLDivElement>;
   onHeight: (height: number) => void;
+  /** Proposal or reset confirmation shown above the boxes. */
+  planner?: ReactNode;
+  onAuto: () => void;
+  onReset: () => void;
   boxes: DraftBox[];
   ordersByBox: Record<string, BoardOrder[]>;
   quotes: Record<string, BoxQuote | null>;
@@ -216,6 +220,9 @@ interface DockProps {
 export const Dock = ({
   anchor,
   onHeight,
+  planner,
+  onAuto,
+  onReset,
   boxes,
   ordersByBox,
   quotes,
@@ -291,6 +298,12 @@ export const Dock = ({
         <span className={styles.count}>{boxes.length}</span>
         <span className={styles.hint}>{packed} order(s) packed · drop cards on a box from anywhere</span>
         <span className={styles.spacer} />
+        <Button disabled={busy} onClick={onAuto} icon={<Sparkles size={14} />}>
+          Auto-distribute
+        </Button>
+        <Button variant="secondary" disabled={busy} onClick={onReset} icon={<RotateCcw size={14} />}>
+          Reset…
+        </Button>
         {ROUTES_WITH_BOXES.map(route => (
           <Button
             key={route}
@@ -312,6 +325,7 @@ export const Dock = ({
           {open ? <ChevronDown size={18} /> : <ChevronUp size={18} />}
         </button>
       </div>
+      {planner}
       {open && (
         <div className={styles.dockRow}>
           {boxes.length === 0 && (

@@ -184,3 +184,48 @@ export const quoteBox = async (route: RouteId, orderNumbers: number[]): Promise<
 
   return payload.quote;
 };
+
+export interface ProposalBox {
+  route: RouteId;
+  orders: number[];
+  grams: number;
+  goodsUsd: number;
+  postUsd: number;
+}
+
+export interface RouteChange {
+  orderNumber: number;
+  from: RouteId;
+  to: RouteId;
+}
+
+export interface AutoProposal {
+  boxes: ProposalBox[];
+  routeChanges: RouteChange[];
+  postUsd: number;
+  rulesPostUsd: number;
+  savingUsd: number;
+  openPlanPostUsd: number;
+  orders: number;
+  keepHandRoutes: boolean;
+}
+
+export const autoDistribute = async (keepHandRoutes: boolean): Promise<AutoProposal> => {
+  const response = await authenticatedFetch(`${ORDER_OPS_API}/us-auto-distribute`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ keepHandRoutes }),
+  });
+  const payload = (await response.json().catch(() => ({}))) as { proposal?: AutoProposal; error?: string };
+
+  if (!response.ok || !payload.proposal) {
+    throw new Error(payload.error || `Request failed with ${response.status}`);
+  }
+
+  return payload.proposal;
+};
+
+export const applyRoutes = (routeChanges: RouteChange[]): Promise<Board> =>
+  post("us-auto-apply", { routeChanges });
+
+export const resetToAutomatic = (): Promise<Board> => post("us-reset", {});

@@ -5,18 +5,23 @@ import { PauseCircle, RefreshCw, RotateCcw } from "lucide-react";
 import { type DragEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
+  applyRoutes,
+  autoDistribute,
+  type AutoProposal,
   type Board,
   type BoardOrder,
   type BoxQuote,
   fetchBoard,
   HOLD,
   quoteBox,
+  resetToAutomatic,
   ROUTE_NAMES,
   type RouteChoice,
   type RouteId,
   updateOrder,
 } from "./api";
 import {
+  boxesFromProposal,
   boxOf,
   createBox,
   type DraftBox,
@@ -30,6 +35,7 @@ import { readDrop } from "./dnd";
 import { Dock } from "./Dock";
 import { DropZone, Lane } from "./Lane";
 import { OrderCard } from "./OrderCard";
+import { ProposalPanel, ResetPanel } from "./Planner";
 import { PreviewProvider } from "./preview";
 import { SentBoxes } from "./SentBoxes";
 import { type Run } from "./types";
@@ -67,6 +73,9 @@ export const UsShipmentsPage = (): JSX.Element => {
   const quoteTimer = useRef<number | undefined>(undefined);
   const pageRef = useRef<HTMLDivElement>(null);
   const [dockHeight, setDockHeight] = useState(0);
+  const [proposal, setProposal] = useState<AutoProposal | null>(null);
+  const [keepHandRoutes, setKeepHandRoutes] = useState(true);
+  const [confirmReset, setConfirmReset] = useState(false);
 
   const load = useCallback(async (): Promise<void> => {
     setLoading(true);
@@ -174,6 +183,51 @@ export const UsShipmentsPage = (): JSX.Element => {
       return false;
     } finally {
       setBusy(false);
+    }
+  };
+
+  const propose = async (keep: boolean): Promise<void> => {
+    setBusy(true);
+    setMessage(null);
+    setConfirmReset(false);
+
+    try {
+      setProposal(await autoDistribute(keep));
+    } catch (error) {
+      setMessage({ ok: false, text: error instanceof Error ? error.message : String(error) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const applyProposal = async (): Promise<void> => {
+    if (!proposal) {
+      return;
+    }
+
+    const ok =
+      proposal.routeChanges.length === 0 ||
+      (await run(() => applyRoutes(proposal.routeChanges), `${proposal.routeChanges.length} route(s) changed`));
+
+    if (ok) {
+      setBoxes(() => boxesFromProposal(proposal.boxes));
+      setActiveBoxes({});
+      setMessage({
+        ok: true,
+        text: `Distributed: ${proposal.orders} order(s) in ${proposal.boxes.length} box(es), postage ${proposal.postUsd.toFixed(2)} USD`,
+      });
+      setProposal(null);
+    }
+  };
+
+  const reset = async (): Promise<void> => {
+    const ok = await run(resetToAutomatic, "Back to the start: boxes cleared, every order on its automatic route");
+
+    if (ok) {
+      setBoxes(() => []);
+      setActiveBoxes({});
+      setConfirmReset(false);
+      setProposal(null);
     }
   };
 
@@ -409,6 +463,28 @@ export const UsShipmentsPage = (): JSX.Element => {
             <Dock
               anchor={pageRef}
               onHeight={setDockHeight}
+              planner={
+                proposal ? (
+                  <ProposalPanel
+                    proposal={proposal}
+                    keepHandRoutes={keepHandRoutes}
+                    busy={busy}
+                    onKeepHandRoutes={keep => {
+                      setKeepHandRoutes(keep);
+                      void propose(keep);
+                    }}
+                    onApply={() => void applyProposal()}
+                    onCancel={() => setProposal(null)}
+                  />
+                ) : confirmReset ? (
+                  <ResetPanel busy={busy} onConfirm={() => void reset()} onCancel={() => setConfirmReset(false)} />
+                ) : null
+              }
+              onAuto={() => void propose(keepHandRoutes)}
+              onReset={() => {
+                setProposal(null);
+                setConfirmReset(true);
+              }}
               boxes={boxes}
               ordersByBox={ordersByBox}
               quotes={quotes}
