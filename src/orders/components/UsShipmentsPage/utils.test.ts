@@ -66,6 +66,7 @@ describe("UsShipmentsPage utils", () => {
 
   it("formats money and margins", () => {
     expect(usd(-3.5)).toBe("-$3.50");
+    expect(usd(1682)).toBe("$1,682.00");
     expect(marginLabel(order())).toBe("≈ 37%");
     expect(marginLabel(order({ costStatus: "missing" }))).toBe("no purchase cost");
   });

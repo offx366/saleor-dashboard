@@ -1,13 +1,13 @@
-import { Button, Input, Text } from "@saleor/macaw-ui-next";
+import { Button, Input } from "@saleor/macaw-ui-next";
 import { Package } from "lucide-react";
-import { type DragEvent, type ReactNode, useState } from "react";
+import { type DragEvent, type ReactNode, useEffect, useState } from "react";
 
 import { type BoxQuote, createShipment, ROUTE_NAMES, type RouteBox } from "./api";
 import { isOurDrag } from "./dnd";
 import { OrderCard } from "./OrderCard";
 import { type Run } from "./types";
 import styles from "./UsShipmentsPage.module.css";
-import { kg, selectionTotals, usd } from "./utils";
+import { kg, selectionTotals, usd, usd0 } from "./utils";
 
 export const UK_BOX_VALUE_CAP = 700;
 
@@ -17,24 +17,41 @@ interface DropZoneProps {
   children: ReactNode;
 }
 
-/** A place cards and items can be dropped on; highlights while something is dragged over it. */
+/** A place cards and items can be dropped on; highlighted only while something is dragged over it. */
 export const DropZone = ({ onDrop, className = "", children }: DropZoneProps): JSX.Element => {
-  const [over, setOver] = useState(false);
+  // Enter/leave fire for every child, so count them; any end of a drag anywhere resets the highlight.
+  const [depth, setDepth] = useState(0);
+
+  useEffect(function resetWhenAnyDragEnds() {
+    const reset = (): void => setDepth(0);
+
+    window.addEventListener("dragend", reset);
+    window.addEventListener("drop", reset);
+
+    return function stopListening(): void {
+      window.removeEventListener("dragend", reset);
+      window.removeEventListener("drop", reset);
+    };
+  }, []);
 
   return (
     <div
-      className={`${className} ${over ? styles.dropOver : ""}`}
+      className={`${className} ${depth > 0 ? styles.dropOver : ""}`}
+      onDragEnter={event => {
+        if (isOurDrag(event)) {
+          setDepth(value => value + 1);
+        }
+      }}
+      onDragLeave={() => setDepth(value => Math.max(0, value - 1))}
       onDragOver={event => {
         if (isOurDrag(event)) {
           event.preventDefault();
-          setOver(true);
         }
       }}
-      onDragLeave={() => setOver(false)}
       onDrop={event => {
         event.preventDefault();
         event.stopPropagation(); // the box zone sits inside its lane: handle the drop once
-        setOver(false);
+        setDepth(0);
         onDrop(event);
       }}
     >
@@ -60,7 +77,7 @@ export const Lane = ({ box, busy, run, selected, quote, onSelect, onDrop }: Lane
   const totals = selectionTotals(box.ready, selected);
   const capped = box.route === "UK_box" && box.ready.some(o => selected.has(o.number) && o.store !== "books");
   const capShare = capped ? Math.min(1, totals.goodsUsd / UK_BOX_VALUE_CAP) : 0;
-  const quoteFits = quote && Object.keys(quote.orders).length === totals.orders;
+  const quoteFits = quote !== null && Object.keys(quote.orders).length === totals.orders;
 
   const toggle = (number: number): void => {
     const next = new Set(selected);
@@ -76,8 +93,7 @@ export const Lane = ({ box, busy, run, selected, quote, onSelect, onDrop }: Lane
 
   const send = async (): Promise<void> => {
     const ok = await run(
-      () =>
-        createShipment({ route: box.route, orderNumbers: Array.from(selected), tracking, note }),
+      () => createShipment({ route: box.route, orderNumbers: Array.from(selected), tracking, note }),
       `Box sent: ${totals.orders} order(s) via ${ROUTE_NAMES[box.route]}`,
     );
 
@@ -92,51 +108,58 @@ export const Lane = ({ box, busy, run, selected, quote, onSelect, onDrop }: Lane
   return (
     <DropZone className={styles.lane} onDrop={event => onDrop(event, false)}>
       <div className={styles.laneHead}>
-        <Text size={4} fontWeight="bold">
+        <div className={styles.laneTitle}>
           {ROUTE_NAMES[box.route]}
-        </Text>
-        <Text size={3} color="default2">
-          {box.ready.length} ready · {kg(box.boxGrams)} · goods {usd(box.goodsUsd)} · post ≈{" "}
-          {usd(box.estCostUsd)}
-          {box.cdekBoxes ? ` · ${box.cdekBoxes} CDEK box(es)` : ""}
-        </Text>
-        {box.valueWarning && (
-          <Text size={2} color="warning1">
-            {box.valueWarning}
-          </Text>
-        )}
+          <span className={styles.count}>{box.ready.length}</span>
+        </div>
+        <div className={styles.chips}>
+          <span className={styles.chip}>{kg(box.boxGrams)}</span>
+          <span className={styles.chip}>goods {usd0(box.goodsUsd)}</span>
+          <span className={styles.chip}>post ≈ {usd0(box.estCostUsd)}</span>
+          {box.cdekBoxes > 0 && <span className={styles.chip}>{box.cdekBoxes} CDEK</span>}
+        </div>
+        {box.valueWarning && <div className={styles.warn}>{box.valueWarning}</div>}
       </div>
 
-      <DropZone className={styles.box} onDrop={event => onDrop(event, true)}>
+      <DropZone
+        className={`${styles.box} ${selected.size > 0 ? styles.boxActive : ""}`}
+        onDrop={event => onDrop(event, true)}
+      >
         <div className={styles.boxTitle}>
-          <Package size={16} />
-          <Text size={3} fontWeight="bold">
-            Box being packed
-          </Text>
+          <Package size={18} />
+          Box being packed
+          {selected.size > 0 && <span className={styles.count}>{selected.size}</span>}
         </div>
         {selected.size === 0 ? (
-          <Text size={2} color="default2">
-            Click cards below or drop them here.
-          </Text>
+          <div className={styles.hint}>Click cards below or drop them here.</div>
         ) : (
           <>
-            <Text size={3}>
-              {totals.orders} order(s) · {kg(quote?.boxGrams ?? totals.grams)} · goods {usd(totals.goodsUsd)}
-            </Text>
-            <Text size={3} fontWeight="bold">
-              Post for this box ≈ {quoteFits ? usd(quote.totalUsd) : "…"}
-              {quoteFits && totals.orders ? ` (${usd(quote.totalUsd / totals.orders)} per order)` : ""}
-              {quoteFits && quote.cdekBoxes ? ` · ${quote.cdekBoxes} CDEK box(es)` : ""}
-            </Text>
+            <div className={styles.stats}>
+              <span>Weight</span>
+              <b>{kg(quoteFits ? quote.boxGrams : totals.grams)}</b>
+              <span>Goods</span>
+              <b>{usd(totals.goodsUsd)}</b>
+              <span>Postage</span>
+              <b>
+                {quoteFits ? usd(quote.totalUsd) : "…"}
+                {quoteFits && totals.orders > 1 ? ` · ${usd(quote.totalUsd / totals.orders)} each` : ""}
+              </b>
+              {quoteFits && quote.cdekBoxes > 0 && (
+                <>
+                  <span>CDEK boxes</span>
+                  <b>{quote.cdekBoxes}</b>
+                </>
+              )}
+            </div>
             {capped && (
               <div className={styles.cap} title={`UK box goods limit $${UK_BOX_VALUE_CAP}`}>
                 <span
                   className={`${styles.capFill} ${totals.goodsUsd > UK_BOX_VALUE_CAP ? styles.capOver : ""}`}
                   style={{ width: `${capShare * 100}%` }}
                 />
-                <Text size={2} className={styles.capText}>
-                  {usd(totals.goodsUsd)} of ${UK_BOX_VALUE_CAP} UK limit
-                </Text>
+                <span className={styles.capText}>
+                  {usd0(totals.goodsUsd)} of ${UK_BOX_VALUE_CAP} UK limit
+                </span>
               </div>
             )}
           </>
@@ -148,11 +171,17 @@ export const Lane = ({ box, busy, run, selected, quote, onSelect, onDrop }: Lane
             disabled={busy || box.ready.length === 0}
             onClick={() => onSelect(new Set(box.ready.map(order => order.number)))}
           >
-            All ready
+            Select all
           </Button>
-          <Button variant="secondary" size="small" disabled={busy || selected.size === 0} onClick={() => onSelect(new Set())}>
+          <Button
+            variant="secondary"
+            size="small"
+            disabled={busy || selected.size === 0}
+            onClick={() => onSelect(new Set())}
+          >
             Clear
           </Button>
+          <span className={styles.spacer} />
           <Button size="small" disabled={busy || selected.size === 0} onClick={() => setSending(value => !value)}>
             Send box…
           </Button>
@@ -194,16 +223,12 @@ export const Lane = ({ box, busy, run, selected, quote, onSelect, onDrop }: Lane
           />
         ))}
         {box.ready.length === 0 && box.waiting.length === 0 && (
-          <Text size={2} color="default2" className={styles.empty}>
-            Drop orders or items here to send them this way.
-          </Text>
+          <div className={styles.empty}>Drop orders or items here to send them this way.</div>
         )}
       </div>
       {box.waiting.length > 0 && (
         <>
-          <Text size={2} fontWeight="bold" className={styles.subhead}>
-            Waiting for goods ({box.waiting.length})
-          </Text>
+          <div className={styles.subhead}>Waiting for goods ({box.waiting.length})</div>
           <div className={styles.cards}>
             {box.waiting.map(order => (
               <OrderCard key={`${order.number}-${box.route}-w`} order={order} lane={box.route} busy={busy} run={run} />

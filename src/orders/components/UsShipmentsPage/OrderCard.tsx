@@ -1,6 +1,5 @@
 import { orderUrl } from "@dashboard/orders/urls";
-import { Text } from "@saleor/macaw-ui-next";
-import { Check, ChevronDown, ChevronRight, ExternalLink, GripVertical } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, ExternalLink } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -22,7 +21,14 @@ import styles from "./UsShipmentsPage.module.css";
 import { kg, lineChanges, lineTags, marginLabel, marginTone, shortName, usd } from "./utils";
 
 const AUTO = "AUTO";
-const THUMBS = 5;
+const THUMBS = 6;
+
+const TONE_CLASS = {
+  success1: styles.pillGood,
+  warning1: styles.pillThin,
+  critical1: styles.pillBad,
+  default2: styles.pillNone,
+};
 
 interface ItemRowProps {
   order: BoardOrder;
@@ -46,60 +52,60 @@ const ItemRow = ({ order, line, busy, run }: ItemRowProps): JSX.Element => {
     >
       <PreviewImage className={styles.itemImage} src={line.image} alt={line.name} />
       <div className={styles.itemText}>
-        <Text size={3}>
+        <span className={styles.itemName}>
           {line.name} <b>× {line.qty}</b>
-        </Text>
-        <Text size={2} color="default2">
+        </span>
+        <span className={styles.meta}>
           {lineTags(line).join(" · ")} · {line.grams} g
           {line.route ? ` · own route: ${ROUTE_NAMES[line.route]}` : ""}
           {sent ? ` · sent in box #${line.shipment}` : ""}
-        </Text>
-      </div>
-      {!sent && (
-        <div className={styles.itemControls}>
-          <select
-            className={styles.select}
-            aria-label="Goods"
-            value={line.status}
-            disabled={busy}
-            onChange={event =>
-              change({
-                status: event.target.value as "ready" | "waiting",
-                eta: event.target.value === "ready" ? null : line.eta,
-              })
-            }
-          >
-            <option value="ready">In hand</option>
-            <option value="waiting">Not arrived yet</option>
-          </select>
-          {line.status === "waiting" && (
-            <input
-              type="date"
+        </span>
+        {!sent && (
+          <div className={styles.itemControls}>
+            <select
               className={styles.select}
-              aria-label="Expected"
-              value={line.eta ?? ""}
+              aria-label="Goods"
+              value={line.status}
               disabled={busy}
-              onChange={event => change({ eta: event.target.value || null })}
-            />
-          )}
-          <select
-            className={styles.select}
-            aria-label="Route of this item"
-            value={line.route ?? AUTO}
-            disabled={busy}
-            onChange={event =>
-              change({ route: event.target.value === AUTO ? null : (event.target.value as RouteId) })
-            }
-          >
-            <option value={AUTO}>With the order</option>
-            {ROUTE_IDS.map(route => (
-              <option key={route} value={route}>
-                {ROUTE_NAMES[route]}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
+              onChange={event =>
+                change({
+                  status: event.target.value as "ready" | "waiting",
+                  eta: event.target.value === "ready" ? null : line.eta,
+                })
+              }
+            >
+              <option value="ready">In hand</option>
+              <option value="waiting">Not arrived yet</option>
+            </select>
+            {line.status === "waiting" && (
+              <input
+                type="date"
+                className={styles.select}
+                aria-label="Expected"
+                value={line.eta ?? ""}
+                disabled={busy}
+                onChange={event => change({ eta: event.target.value || null })}
+              />
+            )}
+            <select
+              className={styles.select}
+              aria-label="Route of this item"
+              value={line.route ?? AUTO}
+              disabled={busy}
+              onChange={event =>
+                change({ route: event.target.value === AUTO ? null : (event.target.value as RouteId) })
+              }
+            >
+              <option value={AUTO}>Goes with the order</option>
+              {ROUTE_IDS.map(route => (
+                <option key={route} value={route}>
+                  {ROUTE_NAMES[route]}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+      </div>
     </div>
   );
 };
@@ -148,61 +154,56 @@ export const OrderCard = ({
         }
       }}
     >
-      <div className={styles.cardHead}>
-        <GripVertical size={14} className={styles.grip} aria-hidden />
+      <div className={styles.cardTop}>
         {selectable && (
           <span className={`${styles.tick} ${selected ? styles.tickOn : ""}`} aria-hidden>
-            {selected && <Check size={12} />}
+            {selected && <Check size={14} strokeWidth={3} />}
           </span>
         )}
-        <div className={styles.cardTitle}>
-          <Text size={4} fontWeight="bold">
-            #{order.number}
-          </Text>
-          {order.store === "books" && <span className={styles.badge}>books</span>}
-          {order.units.length > 1 && <span className={styles.badge}>split</span>}
-          <Link
-            to={orderUrl(order.orderId)}
-            target="_blank"
-            rel="noreferrer"
-            className={styles.open}
-            aria-label={`Open order #${order.number}`}
-          >
-            <ExternalLink size={12} />
-          </Link>
-        </div>
-        <Text size={3} fontWeight="bold" color={marginTone(order.margin)} className={styles.margin}>
-          {marginLabel(order)}
-        </Text>
+        <span className={styles.number}>#{order.number}</span>
+        {order.store === "books" && <span className={styles.badge}>books</span>}
+        {order.units.length > 1 && <span className={styles.badge}>split</span>}
+        <Link
+          to={orderUrl(order.orderId)}
+          target="_blank"
+          rel="noreferrer"
+          className={styles.open}
+          aria-label={`Open order #${order.number}`}
+          title="Open the order in a new tab"
+        >
+          <ExternalLink size={14} />
+        </Link>
+        <span className={styles.spacer} />
+        <span className={`${styles.pill} ${TONE_CLASS[marginTone(order.margin)]}`}>{marginLabel(order)}</span>
       </div>
-      <Text size={3} color="default2">
-        {order.customer || "—"} · {kg(unit?.parcel_grams ?? order.parcelGrams)}
+      <div className={styles.customer}>{order.customer || "—"}</div>
+      <div className={styles.meta}>
+        {kg(unit?.parcel_grams ?? order.parcelGrams)}
         {unit ? ` · post ${usd(unit.cost)}` : ""}
-      </Text>
-      <div className={styles.thumbs}>
-        {lines.slice(0, THUMBS).map(line => (
-          <span key={line.sku} className={styles.thumb} title={`${line.name} × ${line.qty}`}>
-            <PreviewImage src={line.image} alt={line.name} />
-            {line.qty > 1 && <span className={styles.qty}>{line.qty}</span>}
-          </span>
-        ))}
-        {lines.length > THUMBS && <span className={styles.more}>+{lines.length - THUMBS}</span>}
+        {order.postage !== null && !unit ? ` · post ${usd(order.postage)}` : ""}
       </div>
+      {lines.length > 0 && (
+        <div className={styles.thumbs}>
+          {lines.slice(0, THUMBS).map(line => (
+            <span key={line.sku} className={styles.thumb} title={`${line.name} × ${line.qty}`}>
+              <PreviewImage src={line.image} alt={line.name} />
+              {line.qty > 1 && <span className={styles.qty}>×{line.qty}</span>}
+            </span>
+          ))}
+          {lines.length > THUMBS && <span className={styles.more}>+{lines.length - THUMBS}</span>}
+        </div>
+      )}
       {waiting.length > 0 && (
-        <Text size={2} color="warning1">
+        <div className={styles.warn}>
           Not arrived: {waiting.map(line => `${shortName(line)}${line.eta ? ` (${line.eta})` : ""}`).join(", ")}
-        </Text>
+        </div>
       )}
       {order.notes.map(note => (
-        <Text key={note} size={2} color="warning1">
+        <div key={note} className={styles.warn}>
           {note}
-        </Text>
+        </div>
       ))}
-      {!order.auto && order.warning && (
-        <Text size={2} color="warning1">
-          Against the rule: {order.warning}
-        </Text>
-      )}
+      {!order.auto && order.warning && <div className={styles.warn}>Against the rule: {order.warning}</div>}
       <div className={styles.cardFoot}>
         <button
           type="button"
@@ -210,11 +211,11 @@ export const OrderCard = ({
           aria-expanded={open}
           onClick={() => setOpen(value => !value)}
         >
-          {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+          {open ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
           {open ? "Hide items" : `Items (${order.lines.length})`}
         </button>
         <select
-          className={styles.select}
+          className={`${styles.select} ${styles.routeSelect}`}
           aria-label={`Route of order #${order.number}`}
           value={order.override ?? AUTO}
           disabled={busy}

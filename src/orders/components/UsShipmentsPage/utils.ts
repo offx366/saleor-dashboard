@@ -6,7 +6,16 @@ export const MARGIN_THIN = 0.35;
 export const usd = (amount: number | null | undefined): string =>
   amount === null || amount === undefined
     ? "—"
-    : `${amount < 0 ? "-" : ""}$${Math.abs(amount).toFixed(2)}`;
+    : `${amount < 0 ? "-" : ""}$${Math.abs(amount).toLocaleString("en-US", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })}`;
+
+/** Whole dollars for totals: "$1,682". */
+export const usd0 = (amount: number | null | undefined): string =>
+  amount === null || amount === undefined
+    ? "—"
+    : `${amount < 0 ? "-" : ""}$${Math.round(Math.abs(amount)).toLocaleString("en-US")}`;
 
 export const kg = (grams: number): string => `${(grams / 1000).toFixed(1)} kg`;
 

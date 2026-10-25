@@ -1,6 +1,6 @@
 import { TopNav } from "@dashboard/components/AppLayout/TopNav";
 import { DashboardCard } from "@dashboard/components/Card";
-import { Button, Skeleton, Text } from "@saleor/macaw-ui-next";
+import { Button, Skeleton } from "@saleor/macaw-ui-next";
 import { PauseCircle, RefreshCw, RotateCcw } from "lucide-react";
 import { type DragEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -199,21 +199,17 @@ export const UsShipmentsPage = (): JSX.Element => {
       </TopNav>
       <div className={styles.page}>
         <div className={styles.help}>
-          <Text size={3}>
-            <b>Drag</b> a card to another route · <b>click</b> cards to put them in the box being packed (or drop
-            them on it) · open <b>Items</b> to mark goods that have not arrived, or drag one item to another route to
-            split the order · <b>Send box…</b> freezes the postage of what you packed.
-          </Text>
-          <Text size={2} color="default2">
-            Automatic: medicines, drops and dry supplements → Kazakhstan; liquids, cosmetics, orthoses → UK; books →
+          <div>
+            <b>Drag</b> a card to another route · <b>click</b> cards to put them in the box being packed · open{" "}
+            <b>Items</b> to mark goods that have not arrived, or drag one item to another route to split the order ·{" "}
+            <b>Send box…</b> freezes the postage of what you packed.
+          </div>
+          <div className={styles.hint}>
+            Automatic: medicines, drops and dry supplements → Kazakhstan · liquids, cosmetics, orthoses → UK · books →
             Armenia.
-          </Text>
+          </div>
         </div>
-        {message && (
-          <Text size={2} color={message.ok ? "success1" : "critical1"}>
-            {message.text}
-          </Text>
-        )}
+        {message && <div className={message.ok ? styles.ok : styles.error}>{message.text}</div>}
         {loading && !board && <Skeleton />}
         {board && (
           <>
@@ -234,29 +230,22 @@ export const UsShipmentsPage = (): JSX.Element => {
               <div className={styles.side}>
                 {packetEmpty && (
                   <DropZone className={styles.target} onDrop={event => moveTo("KZ_single", event)}>
-                    <Text size={2} fontWeight="bold">
-                      {ROUTE_NAMES.KZ_single}
-                    </Text>
-                    <Text size={2} color="default2">
-                      Drop here to send straight to the buyer by Kazpost
-                    </Text>
+                    <div className={styles.targetTitle}>{ROUTE_NAMES.KZ_single}</div>
+                    <div className={styles.hint}>Drop here to send straight to the buyer by Kazpost</div>
                   </DropZone>
                 )}
                 <DropZone className={styles.target} onDrop={event => moveTo(null, event)}>
-                  <Text size={2} fontWeight="bold">
-                    <RotateCcw size={12} /> Back to automatic
-                  </Text>
-                  <Text size={2} color="default2">
-                    Drop an order to drop its hand-picked route
-                  </Text>
+                  <div className={styles.targetTitle}>
+                    <RotateCcw size={16} /> Back to automatic
+                  </div>
+                  <div className={styles.hint}>Drop an order here to undo its hand-picked route</div>
                 </DropZone>
                 <DropZone className={`${styles.target} ${styles.holdTarget}`} onDrop={event => moveTo(HOLD, event)}>
-                  <Text size={2} fontWeight="bold">
-                    <PauseCircle size={12} /> Not shipping now ({board.held.length})
-                  </Text>
-                  <Text size={2} color="default2">
-                    Cancelled, waiting for a decision or banned
-                  </Text>
+                  <div className={styles.targetTitle}>
+                    <PauseCircle size={16} /> Not shipping now
+                    <span className={styles.count}>{board.held.length}</span>
+                  </div>
+                  <div className={styles.hint}>Cancelled, waiting for a decision or banned</div>
                   <div className={styles.cards}>
                     {board.held.map(order => (
                       <OrderCard key={order.number} order={order} lane={HOLD} busy={busy} run={run} />
@@ -265,12 +254,13 @@ export const UsShipmentsPage = (): JSX.Element => {
                 </DropZone>
 
                 <div className={styles.handLane}>
-                  <Text size={3} fontWeight="bold">
-                    Decide by hand ({board.hand.length})
-                  </Text>
-                  <Text size={2} color="default2">
+                  <div className={styles.laneTitle}>
+                    Decide by hand
+                    <span className={styles.count}>{board.hand.length}</span>
+                  </div>
+                  <div className={styles.hint}>
                     Flammable goods, or tablets together with a liquid. Split them, drag them to a route, or hold them.
-                  </Text>
+                  </div>
                   <div className={styles.cards}>
                     {board.hand.map(order => (
                       <OrderCard
@@ -282,7 +272,7 @@ export const UsShipmentsPage = (): JSX.Element => {
                         footer={
                           order.splitSuggestion && Object.values(order.splitSuggestion).every(Boolean) ? (
                             <div className={styles.suggest}>
-                              <Text size={2}>Suggested: {describeSplit(order, ROUTE_NAMES)}</Text>
+                              <div className={styles.meta}>Suggested: {describeSplit(order, ROUTE_NAMES)}</div>
                               <Button
                                 variant="secondary"
                                 size="small"
