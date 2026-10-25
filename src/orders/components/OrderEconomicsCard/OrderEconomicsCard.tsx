@@ -9,9 +9,10 @@ import {
   type CostCurrency,
   type EconomicsLine,
   fetchOrderEconomics,
+  HOLD,
   type LineUpdate,
   type OrderEconomicsDetail,
-  type RouteId,
+  type RouteChoice,
   saveOrderEconomics,
 } from "./api";
 import {
@@ -121,7 +122,7 @@ export const OrderEconomicsCard = ({ orderId }: OrderEconomicsCardProps): JSX.El
         lines: changedLines.map(line => ({ sku: line.sku, ...lineDrafts[line.sku] })),
         ...(routeChanged || weightChanged
           ? {
-              route: route === AUTO ? null : (route as RouteId),
+              route: route === AUTO ? null : (route as RouteChoice),
               parcelGrams: parcelGrams.trim() ? Number(parcelGrams) : null,
             }
           : {}),
@@ -279,9 +280,20 @@ export const OrderEconomicsCard = ({ orderId }: OrderEconomicsCardProps): JSX.El
             {plan && (
               <section className={styles.section}>
                 <Text fontWeight="bold">{intl.formatMessage(messages.routeTitle)}</Text>
-                {!plan.route && (
+                {plan.held ? (
                   <Text size={2} color="warning1">
-                    {intl.formatMessage(messages.routeHold)}
+                    {intl.formatMessage(messages.routeHeld)}
+                  </Text>
+                ) : (
+                  !plan.route && (
+                    <Text size={2} color="warning1">
+                      {intl.formatMessage(messages.routeHold)}
+                    </Text>
+                  )
+                )}
+                {plan.warning && (
+                  <Text size={2} color="warning1">
+                    {intl.formatMessage(messages.routeAgainstRules, { reason: plan.warning })}
                   </Text>
                 )}
                 <label className={styles.option}>
@@ -309,7 +321,7 @@ export const OrderEconomicsCard = ({ orderId }: OrderEconomicsCardProps): JSX.El
                       type="radio"
                       name="economics-route"
                       checked={route === option.route}
-                      disabled={!option.allowed || saving}
+                      disabled={saving}
                       onChange={() => {
                         setRoute(option.route);
                         setSaveResult(null);
@@ -320,12 +332,33 @@ export const OrderEconomicsCard = ({ orderId }: OrderEconomicsCardProps): JSX.El
                         {option.label}
                       </Text>
                       <Text size={2} color="default2">
-                        {option.allowed ? describeBox(option, order.number) : option.reason}
+                        {describeBox(option, order.number)}
                       </Text>
+                      {!option.allowed && option.reason && (
+                        <Text size={2} color="warning1">
+                          {option.reason}
+                        </Text>
+                      )}
                     </span>
-                    <Text size={3}>{option.allowed ? formatUsd(option.cost) : "—"}</Text>
+                    <Text size={3}>{formatUsd(option.cost)}</Text>
                   </label>
                 ))}
+                <label className={styles.option}>
+                  <input
+                    type="radio"
+                    name="economics-route"
+                    checked={route === HOLD}
+                    disabled={saving}
+                    onChange={() => {
+                      setRoute(HOLD);
+                      setSaveResult(null);
+                    }}
+                  />
+                  <span className={styles.optionText}>
+                    <Text size={3}>{intl.formatMessage(messages.routeHoldOption)}</Text>
+                  </span>
+                  <span />
+                </label>
                 <div className={styles.weight}>
                   <Input
                     name="economics-parcel-grams"

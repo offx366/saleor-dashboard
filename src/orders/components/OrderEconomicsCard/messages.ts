@@ -35,4 +35,7 @@ export const messages = defineMessages({
   saveFailed: { id: 'iWos2K', defaultMessage: "Not saved: {error}" },
   confirmed: { id: 'sWCC50', defaultMessage: "confirmed" },
   estimate: { id: 'cDm2kt', defaultMessage: "estimate" },
+  routeHoldOption: { id: 'aGW5hX', defaultMessage: "Not shipping now (cancelled, waiting or banned)" },
+  routeHeld: { id: 'k/6QMH', defaultMessage: "On hold: left out of every box." },
+  routeAgainstRules: { id: 'FY/K+X', defaultMessage: "Chosen by hand against the rule: {reason}" },
 });

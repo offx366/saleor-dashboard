@@ -3657,6 +3657,9 @@
   "FXtMVc": {
     "string": "A URL field within the extension's manifest has an invalid format. {docsLink} ({errorCode})"
   },
+  "FY/K+X": {
+    "string": "Chosen by hand against the rule: {reason}"
+  },
   "FYfoiF": {
     "context": "section name",
     "string": "Allocation strategy"
@@ -8216,6 +8219,9 @@
     "context": "submit button",
     "string": "Add manual capture"
   },
+  "aGW5hX": {
+    "string": "Not shipping now (cancelled, waiting or banned)"
+  },
   "aHIrs/": {
     "string": "Failed to load filter data. Please refresh page to try again."
   },
@@ -10303,6 +10309,9 @@
   "k+HcTv": {
     "context": "product type",
     "string": "Type"
+  },
+  "k/6QMH": {
+    "string": "On hold: left out of every box."
   },
   "k/mTEl": {
     "context": "distance units type",

@@ -4,6 +4,9 @@ const ORDER_OPS_API = "https://api.ruslibrary.com/order-ops/api";
 const authenticatedFetch = createFetch({ refreshOnUnauthorized: false });
 
 export type RouteId = "AM_box" | "KZ_box" | "KZ_single" | "UK_box";
+/** Not shipping now (cancelled, waiting, banned): the order leaves every box. */
+export const HOLD = "HOLD";
+export type RouteChoice = RouteId | typeof HOLD;
 export type CostCurrency = "BYN" | "USD";
 
 export interface ManualCost {
@@ -41,7 +44,9 @@ export interface RouteOption {
 export interface RoutePlan {
   route: RouteId | null;
   auto: boolean;
-  override: RouteId | null;
+  held?: boolean;
+  warning?: string | null;
+  override: RouteChoice | null;
   cost: number | null;
   parcel_grams: number;
   options: RouteOption[];
@@ -67,7 +72,7 @@ export interface OrderEconomicsDetail {
   lines: EconomicsLine[];
   route: RouteId | null;
   routePlan: RoutePlan | null;
-  override: { route: RouteId | null; parcelGrams: number | null };
+  override: { route: RouteChoice | null; parcelGrams: number | null };
   usdByn: number;
   computedAt: string | null;
 }
@@ -82,7 +87,7 @@ export interface LineUpdate {
 export interface OrderEconomicsUpdate {
   orderId: string;
   lines?: LineUpdate[];
-  route?: RouteId | null;
+  route?: RouteChoice | null;
   parcelGrams?: number | null;
 }
 
