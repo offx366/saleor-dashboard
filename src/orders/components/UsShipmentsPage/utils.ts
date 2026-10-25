@@ -1,0 +1,102 @@
+import { type BoardLine, type BoardOrder, type LineChange, type RouteId } from "./api";
+
+export const MARGIN_TARGET = 0.4;
+export const MARGIN_THIN = 0.35;
+
+export const usd = (amount: number | null | undefined): string =>
+  amount === null || amount === undefined
+    ? "—"
+    : `${amount < 0 ? "-" : ""}$${Math.abs(amount).toFixed(2)}`;
+
+export const kg = (grams: number): string => `${(grams / 1000).toFixed(1)} kg`;
+
+export const marginTone = (margin: number | null | undefined): "success1" | "warning1" | "critical1" | "default2" => {
+  if (margin === null || margin === undefined) {
+    return "default2";
+  }
+
+  return margin >= MARGIN_TARGET ? "success1" : margin >= MARGIN_THIN ? "warning1" : "critical1";
+};
+
+export const marginLabel = (order: BoardOrder): string => {
+  if (order.costStatus === "missing" || order.costStatus === "partial") {
+    return "no purchase cost";
+  }
+
+  return order.margin === null || order.margin === undefined
+    ? "margin —"
+    : `≈ ${Math.round(order.margin * 100)}%`;
+};
+
+/** Every line's current marks, with one line changed: the API stores the full state of each line it gets. */
+export const lineChanges = (
+  order: BoardOrder,
+  sku: string,
+  change: Partial<Omit<LineChange, "sku">>,
+): LineChange[] =>
+  order.lines
+    .filter(line => line.shipment === null)
+    .map(line => ({
+      sku: line.sku,
+      status: line.status,
+      eta: line.eta,
+      route: line.route,
+      ...(line.sku === sku ? change : {}),
+    }));
+
+/** Line routes that carry out the suggested split of an order no single route fits. */
+export const splitChanges = (order: BoardOrder): LineChange[] =>
+  order.lines
+    .filter(line => line.shipment === null)
+    .map(line => ({
+      sku: line.sku,
+      status: line.status,
+      eta: line.eta,
+      route: order.splitSuggestion?.[line.sku] ?? line.route,
+    }));
+
+export const describeSplit = (order: BoardOrder, names: Record<RouteId, string>): string => {
+  const byRoute = new Map<string, string[]>();
+
+  order.lines.forEach(line => {
+    const route = order.splitSuggestion?.[line.sku];
+    const key = route ? names[route] : "no route";
+
+    byRoute.set(key, [...(byRoute.get(key) ?? []), shortName(line)]);
+  });
+
+  return Array.from(byRoute.entries())
+    .map(([route, items]) => `${items.join(", ")} → ${route}`)
+    .join("; ");
+};
+
+export const shortName = (line: BoardLine): string => {
+  const name = line.name.split(/[,(:|]/)[0].trim();
+
+  return name.length > 32 ? `${name.slice(0, 31)}…` : name;
+};
+
+export const lineTags = (line: BoardLine): string[] =>
+  [
+    line.flammable ? "flammable" : null,
+    line.spray ? "spray" : line.drops ? "drops" : line.liquid ? "liquid" : null,
+    line.kind,
+  ].filter((tag): tag is string => Boolean(tag));
+
+export interface SelectionTotals {
+  orders: number;
+  grams: number;
+  goodsUsd: number;
+}
+
+export const selectionTotals = (orders: BoardOrder[], selected: Set<number>): SelectionTotals =>
+  orders
+    .filter(order => selected.has(order.number))
+    .reduce<SelectionTotals>(
+      (totals, order) => ({
+        orders: totals.orders + 1,
+        grams: totals.grams + (order.unit?.parcel_grams ?? 0),
+        goodsUsd: totals.goodsUsd + (order.unit?.goods_usd ?? 0),
+      }),
+      { orders: 0, grams: 0, goodsUsd: 0 },
+    );

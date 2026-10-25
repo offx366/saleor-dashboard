@@ -32,6 +32,7 @@ import {
   orderTransactionRefundPath,
   type OrderTransactionRefundUrlQueryParams,
   type OrderUrlQueryParams,
+  orderUsShipmentsPath,
 } from "./urls";
 import OrderDetailsComponent from "./views/OrderDetails";
 import OrderDraftListComponent from "./views/OrderDraftList";
@@ -45,6 +46,7 @@ import OrderReturnComponent from "./views/OrderReturn";
 import OrderSendRefundComponent from "./views/OrderSendRefund";
 import OrderTransactionRefundCreateComponent from "./views/OrderTransactionRefundCreate";
 import OrderTransactionRefundEditComponent from "./views/OrderTransactionRefundEdit";
+import UsShipmentsComponent from "./views/UsShipments";
 
 interface MatchParams {
   id?: string;
@@ -148,6 +150,7 @@ const Component = () => {
       <WindowTitle title={intl.formatMessage(sectionNames.orders)} />
       <Switch>
         <Route exact path={orderDraftListPath} component={OrderDraftList} />
+        <Route exact path={orderUsShipmentsPath} component={UsShipmentsComponent} />
         <Route exact path={orderListPath} component={OrderList} />
         <Route path={orderFulfillPath(":id")} component={OrderFulfill} />
         <Route path={orderReturnPath(":id")} component={OrderReturn} />

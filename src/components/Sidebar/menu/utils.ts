@@ -1,12 +1,18 @@
 import { isUrlAbsolute } from "@dashboard/extensions/isUrlAbsolute";
 import { type Extension } from "@dashboard/extensions/types";
 import { ExtensionsUrls } from "@dashboard/extensions/urls";
-import { orderDraftListUrl, orderDraftPath, orderListUrl, orderPath } from "@dashboard/orders/urls";
+import {
+  orderDraftListUrl,
+  orderDraftPath,
+  orderListUrl,
+  orderPath,
+  orderUsShipmentsPath,
+} from "@dashboard/orders/urls";
 import { matchPath } from "react-router";
 
 import { type SidebarMenuItem } from "./types";
 
-const ORDER_RESERVED_PATH_SEGMENTS = ["drafts", "settings"];
+const ORDER_RESERVED_PATH_SEGMENTS = ["drafts", "settings", "us-shipments"];
 
 const getOrderDetailId = (activeUrl: string): string | null => {
   const match = matchPath<{ orderId: string }>(activeUrl, {
@@ -91,7 +97,7 @@ export function isMenuActive(location: string, menuItem: SidebarMenuItem) {
 
   if (
     menuUrlsToCheck.some(url => url === orderListPath) &&
-    (activeUrl === orderDraftListPath || isDraftOrderDetailPage)
+    (activeUrl === orderDraftListPath || isDraftOrderDetailPage || activeUrl === orderUsShipmentsPath)
   ) {
     return false;
   }

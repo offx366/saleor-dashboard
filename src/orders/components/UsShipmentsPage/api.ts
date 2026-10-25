@@ -1,0 +1,145 @@
+import { createFetch } from "@dashboard/legacy-sdk";
+
+const ORDER_OPS_API = "https://api.ruslibrary.com/order-ops/api";
+const authenticatedFetch = createFetch({ refreshOnUnauthorized: false });
+
+export type RouteId = "AM_box" | "KZ_box" | "KZ_single" | "UK_box";
+export const HOLD = "HOLD";
+export type RouteChoice = RouteId | typeof HOLD;
+export const ROUTE_IDS: RouteId[] = ["KZ_box", "UK_box", "AM_box", "KZ_single"];
+export const ROUTE_NAMES: Record<RouteId, string> = {
+  KZ_box: "Kazakhstan box",
+  KZ_single: "Kazakhstan packet",
+  UK_box: "UK box",
+  AM_box: "Armenia box",
+};
+
+export interface BoardLine {
+  sku: string;
+  name: string;
+  qty: number;
+  status: "ready" | "waiting";
+  eta: string | null;
+  route: RouteId | null;
+  shipment: number | null;
+  kind: string;
+  liquid: boolean;
+  drops: boolean;
+  spray: boolean;
+  flammable: boolean;
+  grams: number;
+}
+
+export interface BoardUnit {
+  route: RouteId;
+  skus: string[];
+  parcel_grams: number;
+  goods_usd?: number;
+  status: "ready" | "waiting" | "shipped";
+  cost: number | null;
+  shipment: number | null;
+}
+
+export interface BoardOrder {
+  number: number;
+  orderId: string;
+  store: string;
+  customer: string;
+  created: string;
+  revenue?: number;
+  net?: number;
+  margin?: number | null;
+  costStatus?: string;
+  route: string | null;
+  status: "ready" | "waiting" | "hand" | "held" | "shipped";
+  override: RouteChoice | null;
+  auto: boolean;
+  warning: string | null;
+  notes: string[];
+  splitSuggestion: Record<string, RouteId | null> | null;
+  postage: number | null;
+  parcelGrams: number;
+  units: BoardUnit[];
+  lines: BoardLine[];
+  unit?: BoardUnit;
+}
+
+export interface RouteBox {
+  route: RouteId;
+  label: string;
+  ready: BoardOrder[];
+  waiting: BoardOrder[];
+  boxGrams: number;
+  cdekBoxes: number;
+  goodsUsd: number;
+  estCostUsd: number;
+  valueWarning: string | null;
+}
+
+export interface Shipment {
+  id: number;
+  route: RouteId;
+  label: string;
+  shippedAt: string;
+  tracking: string | null;
+  note: string | null;
+  createdBy: string | null;
+  boxGrams: number | null;
+  estCostUsd: number | null;
+  actualCostUsd: number | null;
+  orders: number[];
+}
+
+export interface Board {
+  routes: RouteBox[];
+  hand: BoardOrder[];
+  held: BoardOrder[];
+  shipments: Shipment[];
+  usdByn: number;
+}
+
+export interface LineChange {
+  sku: string;
+  status: "ready" | "waiting";
+  eta: string | null;
+  route: RouteId | null;
+}
+
+const post = async (path: string, body: unknown): Promise<Board> => {
+  const response = await authenticatedFetch(`${ORDER_OPS_API}/${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const payload = (await response.json().catch(() => ({}))) as { board?: Board; error?: string };
+
+  if (!response.ok || !payload.board) {
+    throw new Error(payload.error || `Request failed with ${response.status}`);
+  }
+
+  return payload.board;
+};
+
+export const fetchBoard = (): Promise<Board> => post("us-board", {});
+
+export const updateOrder = (body: {
+  orderNumber: number;
+  route?: RouteChoice | null;
+  lines?: LineChange[];
+}): Promise<Board> => post("us-order-update", body);
+
+export const createShipment = (body: {
+  route: RouteId;
+  orderNumbers: number[];
+  tracking: string;
+  note: string;
+}): Promise<Board> => post("us-shipment-create", body);
+
+export const updateShipment = (body: {
+  id: number;
+  tracking?: string;
+  note?: string;
+  actualCostUsd?: number | null;
+}): Promise<Board> => post("us-shipment-update", body);
+
+export const deleteShipment = (id: number): Promise<Board> => post("us-shipment-delete", { id });

@@ -32,7 +32,7 @@ import { TranslationsIcon } from "@dashboard/icons/Translations";
 import { commonMessages, sectionNames } from "@dashboard/intl";
 import { pageListPath } from "@dashboard/modeling/urls";
 import { pageTypeListUrl } from "@dashboard/modelTypes/urls";
-import { orderDraftListUrl, orderListUrl } from "@dashboard/orders/urls";
+import { orderDraftListUrl, orderListUrl, orderUsShipmentsUrl } from "@dashboard/orders/urls";
 import { productListUrl } from "@dashboard/products/urls";
 import { productTypeListUrl } from "@dashboard/productTypes/urls";
 import { Ripple } from "@dashboard/ripples/components/Ripple";
@@ -195,6 +195,13 @@ export function useMenuStructure() {
           permissions: [PermissionEnum.MANAGE_ORDERS],
           id: "order-drafts",
           url: orderDraftListUrl(),
+          type: "item",
+        },
+        {
+          label: "US shipments",
+          permissions: [PermissionEnum.MANAGE_ORDERS],
+          id: "order-us-shipments",
+          url: orderUsShipmentsUrl(),
           type: "item",
         },
         ...mapToExtensionsItems(extensions.NAVIGATION_ORDERS, appExtensionsHeaderItem),

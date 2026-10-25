@@ -198,6 +198,8 @@ export const orderListUrlWithChannel = (
 };
 
 export const orderDraftListPath = urlJoin(orderSectionUrl, "drafts");
+export const orderUsShipmentsPath = urlJoin(orderSectionUrl, "us-shipments");
+export const orderUsShipmentsUrl = (): string => orderUsShipmentsPath;
 export enum OrderDraftListUrlFiltersEnum {
   createdFrom = "createdFrom",
   createdTo = "createdTo",
