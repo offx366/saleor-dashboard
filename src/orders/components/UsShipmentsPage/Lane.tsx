@@ -95,13 +95,13 @@ export const Lane = ({ box, busy, run, selected, quote, onSelect, onDrop }: Lane
         <Text size={4} fontWeight="bold">
           {ROUTE_NAMES[box.route]}
         </Text>
-        <Text size={2} color="default2">
+        <Text size={3} color="default2">
           {box.ready.length} ready · {kg(box.boxGrams)} · goods {usd(box.goodsUsd)} · post ≈{" "}
           {usd(box.estCostUsd)}
           {box.cdekBoxes ? ` · ${box.cdekBoxes} CDEK box(es)` : ""}
         </Text>
         {box.valueWarning && (
-          <Text size={1} color="warning1">
+          <Text size={2} color="warning1">
             {box.valueWarning}
           </Text>
         )}
@@ -120,10 +120,10 @@ export const Lane = ({ box, busy, run, selected, quote, onSelect, onDrop }: Lane
           </Text>
         ) : (
           <>
-            <Text size={2}>
+            <Text size={3}>
               {totals.orders} order(s) · {kg(quote?.boxGrams ?? totals.grams)} · goods {usd(totals.goodsUsd)}
             </Text>
-            <Text size={2} fontWeight="bold">
+            <Text size={3} fontWeight="bold">
               Post for this box ≈ {quoteFits ? usd(quote.totalUsd) : "…"}
               {quoteFits && totals.orders ? ` (${usd(quote.totalUsd / totals.orders)} per order)` : ""}
               {quoteFits && quote.cdekBoxes ? ` · ${quote.cdekBoxes} CDEK box(es)` : ""}
@@ -134,7 +134,7 @@ export const Lane = ({ box, busy, run, selected, quote, onSelect, onDrop }: Lane
                   className={`${styles.capFill} ${totals.goodsUsd > UK_BOX_VALUE_CAP ? styles.capOver : ""}`}
                   style={{ width: `${capShare * 100}%` }}
                 />
-                <Text size={1} className={styles.capText}>
+                <Text size={2} className={styles.capText}>
                   {usd(totals.goodsUsd)} of ${UK_BOX_VALUE_CAP} UK limit
                 </Text>
               </div>

@@ -16,6 +16,7 @@ import {
   updateOrder,
 } from "./api";
 import { isControlClick, startLineDrag, startOrderDrag } from "./dnd";
+import { PreviewImage } from "./preview";
 import { type Run } from "./types";
 import styles from "./UsShipmentsPage.module.css";
 import { kg, lineChanges, lineTags, marginLabel, marginTone, shortName, usd } from "./utils";
@@ -43,16 +44,12 @@ const ItemRow = ({ order, line, busy, run }: ItemRowProps): JSX.Element => {
       onDragStart={event => startLineDrag(event, order.number, line.sku)}
       title={sent ? undefined : "Drag this item onto another route to split the order"}
     >
-      {line.image ? (
-        <img className={styles.itemImage} src={line.image} alt="" loading="lazy" />
-      ) : (
-        <span className={styles.itemImage} />
-      )}
+      <PreviewImage className={styles.itemImage} src={line.image} alt={line.name} />
       <div className={styles.itemText}>
-        <Text size={2}>
+        <Text size={3}>
           {line.name} <b>× {line.qty}</b>
         </Text>
-        <Text size={1} color="default2">
+        <Text size={2} color="default2">
           {lineTags(line).join(" · ")} · {line.grams} g
           {line.route ? ` · own route: ${ROUTE_NAMES[line.route]}` : ""}
           {sent ? ` · sent in box #${line.shipment}` : ""}
@@ -159,7 +156,7 @@ export const OrderCard = ({
           </span>
         )}
         <div className={styles.cardTitle}>
-          <Text size={3} fontWeight="bold">
+          <Text size={4} fontWeight="bold">
             #{order.number}
           </Text>
           {order.store === "books" && <span className={styles.badge}>books</span>}
@@ -174,35 +171,35 @@ export const OrderCard = ({
             <ExternalLink size={12} />
           </Link>
         </div>
-        <Text size={2} color={marginTone(order.margin)} className={styles.margin}>
+        <Text size={3} fontWeight="bold" color={marginTone(order.margin)} className={styles.margin}>
           {marginLabel(order)}
         </Text>
       </div>
-      <Text size={2} color="default2">
+      <Text size={3} color="default2">
         {order.customer || "—"} · {kg(unit?.parcel_grams ?? order.parcelGrams)}
         {unit ? ` · post ${usd(unit.cost)}` : ""}
       </Text>
       <div className={styles.thumbs}>
         {lines.slice(0, THUMBS).map(line => (
           <span key={line.sku} className={styles.thumb} title={`${line.name} × ${line.qty}`}>
-            {line.image ? <img src={line.image} alt="" loading="lazy" /> : null}
+            <PreviewImage src={line.image} alt={line.name} />
             {line.qty > 1 && <span className={styles.qty}>{line.qty}</span>}
           </span>
         ))}
         {lines.length > THUMBS && <span className={styles.more}>+{lines.length - THUMBS}</span>}
       </div>
       {waiting.length > 0 && (
-        <Text size={1} color="warning1">
+        <Text size={2} color="warning1">
           Not arrived: {waiting.map(line => `${shortName(line)}${line.eta ? ` (${line.eta})` : ""}`).join(", ")}
         </Text>
       )}
       {order.notes.map(note => (
-        <Text key={note} size={1} color="warning1">
+        <Text key={note} size={2} color="warning1">
           {note}
         </Text>
       ))}
       {!order.auto && order.warning && (
-        <Text size={1} color="warning1">
+        <Text size={2} color="warning1">
           Against the rule: {order.warning}
         </Text>
       )}

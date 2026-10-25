@@ -19,6 +19,7 @@ import {
 import { readDrop } from "./dnd";
 import { DropZone, Lane } from "./Lane";
 import { OrderCard } from "./OrderCard";
+import { PreviewProvider } from "./preview";
 import { SentBoxes } from "./SentBoxes";
 import { type Run } from "./types";
 import styles from "./UsShipmentsPage.module.css";
@@ -185,7 +186,7 @@ export const UsShipmentsPage = (): JSX.Element => {
   const packetEmpty = !packet || (packet.ready.length === 0 && packet.waiting.length === 0);
 
   return (
-    <>
+    <PreviewProvider>
       <TopNav title="US shipments">
         <Button
           variant="secondary"
@@ -198,7 +199,7 @@ export const UsShipmentsPage = (): JSX.Element => {
       </TopNav>
       <div className={styles.page}>
         <div className={styles.help}>
-          <Text size={2}>
+          <Text size={3}>
             <b>Drag</b> a card to another route · <b>click</b> cards to put them in the box being packed (or drop
             them on it) · open <b>Items</b> to mark goods that have not arrived, or drag one item to another route to
             split the order · <b>Send box…</b> freezes the postage of what you packed.
@@ -236,7 +237,7 @@ export const UsShipmentsPage = (): JSX.Element => {
                     <Text size={2} fontWeight="bold">
                       {ROUTE_NAMES.KZ_single}
                     </Text>
-                    <Text size={1} color="default2">
+                    <Text size={2} color="default2">
                       Drop here to send straight to the buyer by Kazpost
                     </Text>
                   </DropZone>
@@ -245,7 +246,7 @@ export const UsShipmentsPage = (): JSX.Element => {
                   <Text size={2} fontWeight="bold">
                     <RotateCcw size={12} /> Back to automatic
                   </Text>
-                  <Text size={1} color="default2">
+                  <Text size={2} color="default2">
                     Drop an order to drop its hand-picked route
                   </Text>
                 </DropZone>
@@ -253,7 +254,7 @@ export const UsShipmentsPage = (): JSX.Element => {
                   <Text size={2} fontWeight="bold">
                     <PauseCircle size={12} /> Not shipping now ({board.held.length})
                   </Text>
-                  <Text size={1} color="default2">
+                  <Text size={2} color="default2">
                     Cancelled, waiting for a decision or banned
                   </Text>
                   <div className={styles.cards}>
@@ -267,7 +268,7 @@ export const UsShipmentsPage = (): JSX.Element => {
                   <Text size={3} fontWeight="bold">
                     Decide by hand ({board.hand.length})
                   </Text>
-                  <Text size={1} color="default2">
+                  <Text size={2} color="default2">
                     Flammable goods, or tablets together with a liquid. Split them, drag them to a route, or hold them.
                   </Text>
                   <div className={styles.cards}>
@@ -281,7 +282,7 @@ export const UsShipmentsPage = (): JSX.Element => {
                         footer={
                           order.splitSuggestion && Object.values(order.splitSuggestion).every(Boolean) ? (
                             <div className={styles.suggest}>
-                              <Text size={1}>Suggested: {describeSplit(order, ROUTE_NAMES)}</Text>
+                              <Text size={2}>Suggested: {describeSplit(order, ROUTE_NAMES)}</Text>
                               <Button
                                 variant="secondary"
                                 size="small"
@@ -316,6 +317,6 @@ export const UsShipmentsPage = (): JSX.Element => {
           </>
         )}
       </div>
-    </>
+    </PreviewProvider>
   );
 };
