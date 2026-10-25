@@ -22,6 +22,7 @@ import { useLocation } from "react-router";
 import { OrderListMobile } from "../OrderListMobile/OrderListMobile";
 import { orderListStaticColumnAdapter, useGetCellContent } from "./datagrid";
 import { messages } from "./messages";
+import { useOrderEconomicsSummaries } from "./useOrderEconomicsSummaries";
 import { useOrderTrackingSummaries } from "./useOrderTrackingSummaries";
 import {
   canBeSorted,
@@ -71,7 +72,7 @@ export const OrderListDatagrid = ({
   const { handlers, staticColumns, visibleColumns, selectedColumns } = useColumns({
     // Version the persisted layout so staff accounts created before the
     // tracking column do not keep hiding it through legacy grid metadata.
-    gridName: "order_list_country_tracking_comments_v3",
+    gridName: "order_list_country_tracking_comments_margin_v4",
     staticColumns: memoizedStaticColumns,
     selectedColumns: settings?.columns ?? [],
     mapColumnsOnSave: orderOrderListColumns,
@@ -114,6 +115,8 @@ export const OrderListDatagrid = ({
   const orderIds = useMemo(() => orders?.map(order => order.id) ?? [], [orders]);
   const trackingEnabled = !isMobile && visibleColumns.some(column => column.id === "tracking");
   const tracking = useOrderTrackingSummaries(orderIds, trackingEnabled);
+  const economicsEnabled = !isMobile && visibleColumns.some(column => column.id === "margin");
+  const economics = useOrderEconomicsSummaries(orderIds, economicsEnabled);
   const handleColumnMove = useCallback(
     (startIndex: number, endIndex: number): void => {
       const countryIndex = visibleColumns.findIndex(column => column.id === "country");
@@ -140,6 +143,9 @@ export const OrderListDatagrid = ({
     trackingLoading: tracking.loading,
     trackingHasError: tracking.hasError,
     trackingProviderError: tracking.providerError,
+    economicsByOrderId: economics.orders,
+    economicsLoading: economics.loading,
+    economicsHasError: economics.hasError,
   });
   const selection = useMemo(
     () => ({

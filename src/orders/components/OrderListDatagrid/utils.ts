@@ -55,6 +55,7 @@ const CHANNEL_COLUMN_ID = "channel";
 const COUNTRY_COLUMN_ID = "country";
 const TRACKING_COLUMN_ID = "tracking";
 const COMMENTS_COLUMN_ID = "comments";
+const MARGIN_COLUMN_ID = "margin";
 
 export const oldDefaultOrderListColumns = [
   "number",
@@ -75,6 +76,7 @@ export const defaultOrderListColumnsWithCountryAndTracking = [
   "status",
   "net",
   "total",
+  MARGIN_COLUMN_ID,
   "channel",
   "country",
   "tracking",
@@ -88,7 +90,8 @@ export const shouldMigrateOrderListColumns = (
     columns?.length &&
       (!columns.includes(COUNTRY_COLUMN_ID) ||
         !columns.includes(TRACKING_COLUMN_ID) ||
-        !columns.includes(COMMENTS_COLUMN_ID)),
+        !columns.includes(COMMENTS_COLUMN_ID) ||
+        !columns.includes(MARGIN_COLUMN_ID)),
   );
 
 export const getOrderListColumns = (
@@ -108,6 +111,7 @@ export const getOrderListColumns = (
               ...(columns.includes(COMMENTS_COLUMN_ID)
                 ? []
                 : [COMMENTS_COLUMN_ID]),
+              ...(columns.includes(MARGIN_COLUMN_ID) ? [] : [MARGIN_COLUMN_ID]),
             ]
           : columns,
       )
@@ -115,7 +119,8 @@ export const getOrderListColumns = (
 
 /**
  * Column picker prepends newly toggled columns. Keep "net" immediately before
- * "total" (or before "channel" when total is hidden).
+ * "total" (or before "channel" when total is hidden), and "margin" right after
+ * the money columns.
  */
 export function orderOrderListColumns(columns: string[]): string[] {
   const hasCountry = columns.includes(COUNTRY_COLUMN_ID);
@@ -134,7 +139,7 @@ export function orderOrderListColumns(columns: string[]): string[] {
   );
 
   if (!orderedColumns.includes(NET_COLUMN_ID)) {
-    return [...orderedColumns, ...fixedColumns];
+    return [...placeMarginColumn(orderedColumns), ...fixedColumns];
   }
 
   const withoutNet = orderedColumns.filter(
@@ -152,5 +157,23 @@ export function orderOrderListColumns(columns: string[]): string[] {
     ...withoutNet.slice(insertBeforeIndex),
   ];
 
-  return [...orderedColumns, ...fixedColumns];
+  return [...placeMarginColumn(orderedColumns), ...fixedColumns];
+}
+
+function placeMarginColumn(columns: string[]): string[] {
+  if (!columns.includes(MARGIN_COLUMN_ID)) {
+    return columns;
+  }
+
+  const withoutMargin = columns.filter(columnId => columnId !== MARGIN_COLUMN_ID);
+  const anchor = [TOTAL_COLUMN_ID, NET_COLUMN_ID].find(columnId =>
+    withoutMargin.includes(columnId),
+  );
+  const insertAt = anchor
+    ? withoutMargin.indexOf(anchor) + 1
+    : withoutMargin.includes(CHANNEL_COLUMN_ID)
+      ? withoutMargin.indexOf(CHANNEL_COLUMN_ID)
+      : withoutMargin.length;
+
+  return [...withoutMargin.slice(0, insertAt), MARGIN_COLUMN_ID, ...withoutMargin.slice(insertAt)];
 }

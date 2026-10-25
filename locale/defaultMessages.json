@@ -690,6 +690,9 @@
     "context": "sale channel",
     "string": "Channel"
   },
+  "1FjohC": {
+    "string": "The result could not be confirmed. Refresh the list before trying again."
+  },
   "1H+V6k": {
     "context": "error message",
     "string": "Page with these attributes already exists."
@@ -1483,6 +1486,9 @@
     "context": "model label",
     "string": "Hidden"
   },
+  "5N+iI9": {
+    "string": "This only removes orders from the working list. Payments, customer details and order history are retained. You can restore orders from Trash. No refund, cancellation or customer email will be triggered."
+  },
   "5O8EIz": {
     "context": "Authorize transactions instead of charging",
     "string": "Authorize transactions instead of charging"
@@ -2004,6 +2010,9 @@
   "7hNjaI": {
     "context": "button",
     "string": "Delete Variant"
+  },
+  "7igv6p": {
+    "string": "Move to Trash"
   },
   "7jxSx8": {
     "context": "Installed extensions column name",
@@ -4826,6 +4835,9 @@
     "context": "quantity of fulfilled products",
     "string": "Quantity to fulfill"
   },
+  "Ki2g3t": {
+    "string": "Open in store"
+  },
   "KkQkcu": {
     "context": "Short tooltip for OrderSettings.deleteExpiredOrdersAfter (docs: order expiration)",
     "string": "Days after an order expires before it is permanently deleted. Allowed range: 1–120."
@@ -5240,6 +5252,19 @@
     "context": "metadata edit form, error message",
     "string": "Metadata keys must be unique, remove duplicate key"
   },
+  "Mg4rLd": {
+    "string": "Loading…"
+  },
+  "Mg4rNc": {
+    "string": "No purchase cost ({count, plural, one {# item} other {# items}})"
+  },
+  "Mg4rQn": {
+    "context": "orders list column: net profit after purchase, fees and postage",
+    "string": "Margin"
+  },
+  "Mg4rUn": {
+    "string": "Margin unavailable"
+  },
   "MgdgpT": {
     "context": "customer input label",
     "string": "Customer"
@@ -5380,6 +5405,9 @@
   },
   "NJ9ngY": {
     "string": "Visible Action"
+  },
+  "NKPfmm": {
+    "string": "{count} selected"
   },
   "NLnLoj": {
     "context": "voucher code label appended to a voucher factor",
@@ -7022,6 +7050,9 @@
     "context": "dialog header",
     "string": "Edit Shipping Method"
   },
+  "V01h1F": {
+    "string": "Select canceled on this page"
+  },
   "V1MytH": {
     "context": "shipping zones section name",
     "string": "Shipping Zones"
@@ -8345,6 +8376,9 @@
     "context": "voucher is active until date",
     "string": "Ends"
   },
+  "b6S3hZ": {
+    "string": "Trash is reversible. These orders are hidden from the working list; their status and financial records have not changed."
+  },
   "b810WJ": {
     "context": "product price",
     "string": "Price"
@@ -8912,6 +8946,9 @@
     "context": "button to open order-level granted refund editor",
     "string": "Review refund"
   },
+  "dM+0w9": {
+    "string": "The reply will be sent to {email} from {sender}."
+  },
   "dM86a2": {
     "string": "No categories found"
   },
@@ -9130,6 +9167,9 @@
   },
   "eu98dw": {
     "string": "Invalid password"
+  },
+  "ewQhoj": {
+    "string": "Select order #{number}"
   },
   "ey0lZj": {
     "context": "dialog header",
@@ -9966,6 +10006,9 @@
     "context": "order returned success message",
     "string": "Products returned"
   },
+  "j/I5tV": {
+    "string": "Trash"
+  },
   "j/Oo0B": {
     "context": "bulk actions button label",
     "string": "Publish"
@@ -10719,6 +10762,9 @@
   "m2Jb3P": {
     "string": "You don't have permission to manage authentication tokens. Contact your administrator for access."
   },
+  "m3v4VZ": {
+    "string": "Selected orders moved to Trash. All records retained."
+  },
   "m66R1V": {
     "context": "hint below tax class selector",
     "string": "You can create new tax classes in {taxSettingsLink}."
@@ -10855,9 +10901,6 @@
   "mn9eY+": {
     "context": "model type detail cogs menu, opens the delete-confirmation dialog",
     "string": "Delete model type"
-  },
-  "dM+0w9": {
-    "string": "The reply will be sent to {email} from {sender}."
   },
   "mqrPth": {
     "string": "Shipment journey"
@@ -11020,6 +11063,9 @@
     "context": "number of order",
     "string": "No. of Order"
   },
+  "nTQ7ix": {
+    "string": "Selected orders restored to the working list."
+  },
   "nTkUAI": {
     "context": "settings search alias",
     "string": "metadata webhooks"
@@ -11158,6 +11204,9 @@
   "oB0y5Y": {
     "context": "order status",
     "string": "Unfulfilled"
+  },
+  "oCATZb": {
+    "string": "Select at most 50 orders per operation."
   },
   "oEFc87": {
     "context": "Warning when no shipping zones configured",
@@ -12028,6 +12077,9 @@
     "context": "set expiry date selected label",
     "string": "Set gift card expiry date"
   },
+  "s+k2+3": {
+    "string": "Only canceled orders without shipment history can be moved to Trash. Remove other orders from the selection; cancel an active order separately if appropriate."
+  },
   "s+u2mc": {
     "context": "settings search alias",
     "string": "stock availability mode"
@@ -12408,6 +12460,12 @@
     "context": "usage summary when attribute is only on variant types",
     "string": "{count, plural, one {# variant type} other {# variant types}}"
   },
+  "trackingCheckPending": {
+    "string": "Waiting for carrier check"
+  },
+  "trackingNotCheckedYet": {
+    "string": "Not checked yet"
+  },
   "trx0Os": {
     "context": "settings search result kind badge",
     "string": "Section"
@@ -12535,6 +12593,9 @@
   "uL33aH": {
     "context": "Reassurance under verification badge when product is purchasable in direct mode",
     "string": "The public API confirms the product is purchasable. Stock availability is taken directly from the warehouse-channel link, regardless of shipping zones."
+  },
+  "uM9R+U": {
+    "string": "Type {phrase} to confirm these {count} selected orders."
   },
   "uN88fb": {
     "context": "button, submit form",
@@ -13056,6 +13117,9 @@
     "context": "no models placeholder",
     "string": "No models available"
   },
+  "wCgTu5": {
+    "string": "Comments"
+  },
   "wDUBLR": {
     "context": "order refund amount",
     "string": "Proposed refund amount"
@@ -13575,6 +13639,9 @@
   "yjN2GA": {
     "context": "bulk translation save error summary",
     "string": "{count, plural, one {# field could not be saved} other {# fields could not be saved}}"
+  },
+  "ylkuVn": {
+    "string": "Restore orders"
   },
   "ymo+cm": {
     "context": "voucher discount",

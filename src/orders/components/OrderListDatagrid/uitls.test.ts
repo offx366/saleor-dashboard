@@ -211,6 +211,7 @@ describe("OrderListDatagrid utils", () => {
         "number",
         "customer",
         "total",
+        "margin",
         "country",
         "tracking",
         "comments",
@@ -227,14 +228,15 @@ describe("OrderListDatagrid utils", () => {
         "number",
         "customer",
         "total",
+        "margin",
         "country",
         "tracking",
         "comments",
       ]);
     });
 
-    it("does not migrate when both fixed columns already exist", () => {
-      const columns = ["number", "country", "tracking", "comments"];
+    it("does not migrate when the fixed columns and margin already exist", () => {
+      const columns = ["number", "margin", "country", "tracking", "comments"];
 
       expect(shouldMigrateOrderListColumns(columns)).toBe(false);
       expect(getOrderListColumns(columns)).toEqual(columns);
@@ -244,6 +246,47 @@ describe("OrderListDatagrid utils", () => {
       expect(
         orderOrderListColumns(["comments", "tracking", "number", "country"]),
       ).toEqual(["number", "country", "tracking", "comments"]);
+    });
+
+    it("adds margin to a column list saved before the margin column existed", () => {
+      const columns = ["number", "total", "channel", "country", "tracking", "comments"];
+
+      expect(shouldMigrateOrderListColumns(columns)).toBe(true);
+      expect(getOrderListColumns(columns)).toEqual([
+        "number",
+        "total",
+        "margin",
+        "channel",
+        "country",
+        "tracking",
+        "comments",
+      ]);
+    });
+  });
+
+  describe("margin column position", () => {
+    it("keeps margin right after total when toggled on", () => {
+      expect(
+        orderOrderListColumns(["margin", "number", "net", "total", "channel", "tracking"]),
+      ).toEqual(["number", "net", "total", "margin", "channel", "tracking"]);
+    });
+
+    it("puts margin after net when total is hidden", () => {
+      expect(orderOrderListColumns(["margin", "number", "net", "channel"])).toEqual([
+        "number",
+        "net",
+        "margin",
+        "channel",
+      ]);
+    });
+
+    it("puts margin before channel when no money column is shown", () => {
+      expect(orderOrderListColumns(["margin", "number", "channel", "country"])).toEqual([
+        "number",
+        "margin",
+        "channel",
+        "country",
+      ]);
     });
   });
 });

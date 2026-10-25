@@ -62,6 +62,11 @@ export const columnsMessages = defineMessages({
     id: "MJ2jZQ",
     defaultMessage: "Total",
   },
+  margin: {
+    id: 'rm37is',
+    defaultMessage: "Margin",
+    description: "orders list column: net profit after purchase, fees and postage",
+  },
   channel: {
     defaultMessage: "Channel",
     id: "KeO51o",
@@ -120,5 +125,20 @@ export const trackingMessages = defineMessages({
   deliveredCount: {
     id: "Cr7DpP",
     defaultMessage: "{delivered}/{total} delivered",
+  },
+});
+
+export const marginMessages = defineMessages({
+  loading: {
+    id: 'T4VxQN',
+    defaultMessage: "Loading…",
+  },
+  unavailable: {
+    id: 'c014SH',
+    defaultMessage: "Margin unavailable",
+  },
+  noCost: {
+    id: 'hA6JcI',
+    defaultMessage: "No purchase cost ({count, plural, one {# item} other {# items}})",
   },
 });

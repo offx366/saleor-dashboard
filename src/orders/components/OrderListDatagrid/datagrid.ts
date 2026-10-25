@@ -29,8 +29,10 @@ import { type DefaultTheme, useTheme } from "@saleor/macaw-ui-next";
 import { type IntlShape, useIntl } from "react-intl";
 
 import { getCountryFlagDataUri } from "./countryFlag";
+import { getOrderMarginCellState } from "./margin";
 import { columnsMessages } from "./messages";
 import { getOrderTrackingCellState } from "./tracking";
+import { type OrderEconomicsSummary } from "./useOrderEconomicsSummaries";
 import { type OrderTrackingSummary } from "./useOrderTrackingSummaries";
 
 export const orderListStaticColumnAdapter = (
@@ -93,6 +95,11 @@ export const orderListStaticColumnAdapter = (
       headerAlign: "right" as const,
     },
     {
+      id: "margin",
+      title: intl.formatMessage(columnsMessages.margin),
+      width: 190,
+    },
+    {
       id: "channel",
       title: intl.formatMessage(columnsMessages.channel),
       width: 200,
@@ -109,6 +116,9 @@ interface GetCellContentProps {
   trackingLoading: boolean;
   trackingHasError: boolean;
   trackingProviderError: boolean;
+  economicsByOrderId?: Map<string, OrderEconomicsSummary>;
+  economicsLoading?: boolean;
+  economicsHasError?: boolean;
 }
 
 function getDatagridRowDataIndex(row, removeArray) {
@@ -122,6 +132,9 @@ export const useGetCellContent = ({
   trackingLoading,
   trackingHasError,
   trackingProviderError,
+  economicsByOrderId = new Map(),
+  economicsLoading = false,
+  economicsHasError = false,
 }: GetCellContentProps) => {
   const intl = useIntl();
   const { theme } = useTheme();
@@ -167,6 +180,14 @@ export const useGetCellContent = ({
         return getNetCellContent(rowData);
       case "total":
         return getTotalCellContent(rowData);
+      case "margin":
+        return getMarginCellContent(
+          intl,
+          rowData,
+          economicsByOrderId,
+          economicsLoading,
+          economicsHasError,
+        );
       case "channel":
         return getChannelCellContent(rowData);
       default:
@@ -231,6 +252,27 @@ export function getTrackingCellContent(
     loading,
     hasError,
     providerError,
+    intl,
+  });
+
+  if (state.tone) {
+    return statusCell(state.tone, state.label, COMMON_CELL_PROPS);
+  }
+
+  return readonlyTextCell(state.label);
+}
+
+export function getMarginCellContent(
+  intl: IntlShape,
+  rowData: RelayToFlat<OrderListQuery["orders"]>[number],
+  economicsByOrderId: Map<string, OrderEconomicsSummary>,
+  loading: boolean,
+  hasError: boolean,
+): GridCell {
+  const state = getOrderMarginCellState({
+    summary: economicsByOrderId.get(rowData.id),
+    loading,
+    hasError,
     intl,
   });
 
