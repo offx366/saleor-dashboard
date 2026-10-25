@@ -15,6 +15,7 @@ const line = (sku: string, name: string, overrides: Partial<BoardLine> = {}): Bo
   spray: false,
   flammable: false,
   grams: 100,
+  image: null,
   ...overrides,
 });
 

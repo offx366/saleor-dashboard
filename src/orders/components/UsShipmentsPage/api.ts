@@ -28,6 +28,7 @@ export interface BoardLine {
   spray: boolean;
   flammable: boolean;
   grams: number;
+  image: string | null;
 }
 
 export interface BoardUnit {
@@ -143,3 +144,27 @@ export const updateShipment = (body: {
 }): Promise<Board> => post("us-shipment-update", body);
 
 export const deleteShipment = (id: number): Promise<Board> => post("us-shipment-delete", { id });
+
+export interface BoxQuote {
+  route: RouteId;
+  orders: Record<string, number>;
+  totalUsd: number;
+  boxGrams: number;
+  goodsUsd: number;
+  cdekBoxes: number;
+}
+
+export const quoteBox = async (route: RouteId, orderNumbers: number[]): Promise<BoxQuote> => {
+  const response = await authenticatedFetch(`${ORDER_OPS_API}/us-box-quote`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ route, orderNumbers }),
+  });
+  const payload = (await response.json().catch(() => ({}))) as { quote?: BoxQuote; error?: string };
+
+  if (!response.ok || !payload.quote) {
+    throw new Error(payload.error || `Request failed with ${response.status}`);
+  }
+
+  return payload.quote;
+};

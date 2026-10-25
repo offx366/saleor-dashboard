@@ -1,486 +1,44 @@
 import { TopNav } from "@dashboard/components/AppLayout/TopNav";
 import { DashboardCard } from "@dashboard/components/Card";
-import { orderUrl } from "@dashboard/orders/urls";
-import { Button, Input, Skeleton, Text } from "@saleor/macaw-ui-next";
-import { ChevronDown, ChevronRight, RefreshCw } from "lucide-react";
-import { type ReactNode, useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Button, Skeleton, Text } from "@saleor/macaw-ui-next";
+import { PauseCircle, RefreshCw, RotateCcw } from "lucide-react";
+import { type DragEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
   type Board,
   type BoardOrder,
-  createShipment,
-  deleteShipment,
+  type BoxQuote,
   fetchBoard,
   HOLD,
-  type LineChange,
-  ROUTE_IDS,
+  quoteBox,
   ROUTE_NAMES,
-  type RouteBox,
   type RouteChoice,
   type RouteId,
-  type Shipment,
   updateOrder,
-  updateShipment,
 } from "./api";
+import { readDrop } from "./dnd";
+import { DropZone, Lane } from "./Lane";
+import { OrderCard } from "./OrderCard";
+import { SentBoxes } from "./SentBoxes";
+import { type Run } from "./types";
 import styles from "./UsShipmentsPage.module.css";
-import {
-  describeSplit,
-  kg,
-  lineChanges,
-  lineTags,
-  marginLabel,
-  marginTone,
-  selectionTotals,
-  shortName,
-  splitChanges,
-  usd,
-} from "./utils";
+import { describeSplit, lineChanges, splitChanges } from "./utils";
 
-const AUTO = "AUTO";
-const UK_BOX_VALUE_CAP = 700;
+type Selection = Partial<Record<RouteId, Set<number>>>;
 
-type Run = (action: () => Promise<Board>, done?: string) => Promise<boolean>;
-
-interface RouteSelectProps {
-  order: BoardOrder;
-  disabled: boolean;
-  onChange: (choice: RouteChoice | null) => void;
-}
-
-const RouteSelect = ({ order, disabled, onChange }: RouteSelectProps): JSX.Element => {
-  const current = order.override ?? AUTO;
-  const autoName =
-    order.auto && order.route && order.route in ROUTE_NAMES
-      ? ` · ${ROUTE_NAMES[order.route as RouteId]}`
-      : "";
-
-  return (
-    <select
-      className={styles.select}
-      aria-label={`Route of order #${order.number}`}
-      value={current}
-      disabled={disabled}
-      onChange={event =>
-        onChange(event.target.value === AUTO ? null : (event.target.value as RouteChoice))
-      }
-    >
-      <option value={AUTO}>Auto{autoName}</option>
-      {ROUTE_IDS.map(route => (
-        <option key={route} value={route}>
-          {ROUTE_NAMES[route]}
-        </option>
-      ))}
-      <option value={HOLD}>Not shipping now</option>
-    </select>
+const findOrder = (board: Board, number: number): BoardOrder | undefined =>
+  [...board.routes.flatMap(box => [...box.ready, ...box.waiting]), ...board.hand, ...board.held].find(
+    order => order.number === number,
   );
-};
-
-interface OrderRowProps {
-  order: BoardOrder;
-  busy: boolean;
-  run: Run;
-  selectable?: boolean;
-  selected?: boolean;
-  onSelect?: (checked: boolean) => void;
-  extra?: ReactNode;
-}
-
-const OrderRow = ({
-  order,
-  busy,
-  run,
-  selectable,
-  selected,
-  onSelect,
-  extra,
-}: OrderRowProps): JSX.Element => {
-  const [open, setOpen] = useState(order.status === "hand");
-  const unit = order.unit;
-  const waitingLines = order.lines.filter(line => line.status === "waiting" && line.shipment === null);
-  const changeLine = (sku: string, change: Partial<Omit<LineChange, "sku">>): void => {
-    void run(() => updateOrder({ orderNumber: order.number, lines: lineChanges(order, sku, change) }));
-  };
-
-  return (
-    <div className={styles.order}>
-      <div className={styles.orderHead}>
-        {selectable ? (
-          <input
-            type="checkbox"
-            aria-label={`Put order #${order.number} in this box`}
-            checked={Boolean(selected)}
-            disabled={busy}
-            onChange={event => onSelect?.(event.target.checked)}
-          />
-        ) : (
-          <span />
-        )}
-        <button
-          type="button"
-          className={styles.expand}
-          aria-expanded={open}
-          onClick={() => setOpen(value => !value)}
-        >
-          {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-        </button>
-        <div className={styles.orderMain}>
-          <Text size={3} fontWeight="bold">
-            <Link to={orderUrl(order.orderId)}>#{order.number}</Link>
-            {order.store === "books" ? " · books" : ""}
-          </Text>
-          <Text size={2} color="default2">
-            {order.customer || "—"} · {kg(unit?.parcel_grams ?? order.parcelGrams)}
-            {unit ? ` · post ${usd(unit.cost)}` : ""}
-            {unit && order.units.length > 1 ? " (part of a split order)" : ""}
-          </Text>
-          {waitingLines.length > 0 && (
-            <Text size={2} color="warning1">
-              Waiting: {waitingLines.map(line => `${shortName(line)}${line.eta ? ` (${line.eta})` : ""}`).join(", ")}
-            </Text>
-          )}
-          {order.notes.map(note => (
-            <Text key={note} size={2} color="warning1">
-              {note}
-            </Text>
-          ))}
-          {!order.auto && order.warning && (
-            <Text size={2} color="warning1">
-              Against the rule: {order.warning}
-            </Text>
-          )}
-        </div>
-        <Text size={2} color={marginTone(order.margin)} className={styles.margin}>
-          {marginLabel(order)}
-        </Text>
-        <RouteSelect
-          order={order}
-          disabled={busy}
-          onChange={choice => void run(() => updateOrder({ orderNumber: order.number, route: choice }))}
-        />
-      </div>
-      {extra}
-      {open && (
-        <div className={styles.lines}>
-          {order.lines.map(line => (
-            <div key={line.sku} className={styles.line}>
-              <div className={styles.lineName}>
-                <Text size={2}>
-                  {line.name} × {line.qty}
-                </Text>
-                <Text size={1} color="default2">
-                  {lineTags(line).join(" · ")} · {line.grams} g
-                  {line.shipment !== null ? ` · sent in box #${line.shipment}` : ""}
-                </Text>
-              </div>
-              {line.shipment === null && (
-                <>
-                  <select
-                    className={styles.select}
-                    aria-label="Goods"
-                    value={line.status}
-                    disabled={busy}
-                    onChange={event =>
-                      changeLine(line.sku, {
-                        status: event.target.value as "ready" | "waiting",
-                        eta: event.target.value === "ready" ? null : line.eta,
-                      })
-                    }
-                  >
-                    <option value="ready">In hand</option>
-                    <option value="waiting">Not arrived yet</option>
-                  </select>
-                  <input
-                    type="date"
-                    className={styles.date}
-                    aria-label="Expected"
-                    value={line.eta ?? ""}
-                    disabled={busy || line.status !== "waiting"}
-                    onChange={event => changeLine(line.sku, { eta: event.target.value || null })}
-                  />
-                  <select
-                    className={styles.select}
-                    aria-label="Route of this item"
-                    value={line.route ?? AUTO}
-                    disabled={busy}
-                    onChange={event =>
-                      changeLine(line.sku, {
-                        route: event.target.value === AUTO ? null : (event.target.value as RouteId),
-                      })
-                    }
-                  >
-                    <option value={AUTO}>With the order</option>
-                    {ROUTE_IDS.map(route => (
-                      <option key={route} value={route}>
-                        {ROUTE_NAMES[route]}
-                      </option>
-                    ))}
-                  </select>
-                </>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-};
-
-interface RouteColumnProps {
-  box: RouteBox;
-  busy: boolean;
-  run: Run;
-}
-
-const RouteColumn = ({ box, busy, run }: RouteColumnProps): JSX.Element => {
-  const [picked, setSelected] = useState<Set<number>>(new Set());
-  const [shipping, setShipping] = useState(false);
-  const [tracking, setTracking] = useState("");
-  const [note, setNote] = useState("");
-  // Orders that left the ready list (sent, moved, waiting again) drop out of the selection.
-  const selected = new Set(box.ready.map(order => order.number).filter(number => picked.has(number)));
-  const totals = selectionTotals(box.ready, selected);
-  const overCap =
-    box.route === "UK_box" &&
-    totals.goodsUsd > UK_BOX_VALUE_CAP &&
-    box.ready.some(order => selected.has(order.number) && order.store !== "books");
-
-  const ship = async (): Promise<void> => {
-    const ok = await run(
-      () =>
-        createShipment({
-          route: box.route,
-          orderNumbers: Array.from(selected),
-          tracking,
-          note,
-        }),
-      `Box sent: ${totals.orders} order(s) via ${ROUTE_NAMES[box.route]}`,
-    );
-
-    if (ok) {
-      setSelected(new Set());
-      setShipping(false);
-      setTracking("");
-      setNote("");
-    }
-  };
-
-  return (
-    <DashboardCard className={styles.column}>
-      <DashboardCard.Header>
-        <DashboardCard.Title>{ROUTE_NAMES[box.route]}</DashboardCard.Title>
-      </DashboardCard.Header>
-      <DashboardCard.Content>
-        <Text size={2} color="default2">
-          {box.ready.length} ready · {kg(box.boxGrams)} · goods {usd(box.goodsUsd)} · post ≈ {usd(box.estCostUsd)}
-          {box.cdekBoxes ? ` · ${box.cdekBoxes} CDEK box(es)` : ""}
-        </Text>
-        {box.valueWarning && (
-          <Text size={2} color="warning1">
-            {box.valueWarning}
-          </Text>
-        )}
-        {box.ready.length > 0 && (
-          <div className={styles.toolbar}>
-            <label className={styles.checkLabel}>
-              <input
-                type="checkbox"
-                checked={selected.size === box.ready.length}
-                disabled={busy}
-                onChange={event =>
-                  setSelected(
-                    event.target.checked ? new Set(box.ready.map(order => order.number)) : new Set(),
-                  )
-                }
-              />
-              <Text size={2}>All ready</Text>
-            </label>
-            <Button
-              variant="secondary"
-              size="small"
-              disabled={busy || selected.size === 0}
-              onClick={() => setShipping(value => !value)}
-            >
-              Send selected ({selected.size})
-            </Button>
-          </div>
-        )}
-        {selected.size > 0 && (
-          <Text size={2} color={overCap ? "warning1" : "default2"}>
-            Selected: {totals.orders} order(s) · {kg(totals.grams)} · goods {usd(totals.goodsUsd)}
-            {overCap ? ` · over the $${UK_BOX_VALUE_CAP} UK box limit` : ""}
-          </Text>
-        )}
-        {shipping && selected.size > 0 && (
-          <div className={styles.shipForm}>
-            <Input
-              name={`tracking-${box.route}`}
-              label="Tracking of the box (optional)"
-              value={tracking}
-              maxLength={100}
-              onChange={event => setTracking(event.target.value)}
-            />
-            <Input
-              name={`note-${box.route}`}
-              label="Note (optional)"
-              value={note}
-              maxLength={500}
-              onChange={event => setNote(event.target.value)}
-            />
-            <Button disabled={busy} onClick={() => void ship()}>
-              Mark {totals.orders} order(s) as sent in one box
-            </Button>
-          </div>
-        )}
-        <div className={styles.list}>
-          {box.ready.map(order => (
-            <OrderRow
-              key={`${order.number}-${box.route}`}
-              order={order}
-              busy={busy}
-              run={run}
-              selectable
-              selected={selected.has(order.number)}
-              onSelect={checked =>
-                setSelected(current => {
-                  const next = new Set(current);
-
-                  if (checked) {
-                    next.add(order.number);
-                  } else {
-                    next.delete(order.number);
-                  }
-
-                  return next;
-                })
-              }
-            />
-          ))}
-        </div>
-        {box.waiting.length > 0 && (
-          <>
-            <Text size={2} fontWeight="bold" className={styles.subhead}>
-              Waiting for goods ({box.waiting.length})
-            </Text>
-            <div className={styles.list}>
-              {box.waiting.map(order => (
-                <OrderRow key={`${order.number}-${box.route}-w`} order={order} busy={busy} run={run} />
-              ))}
-            </div>
-          </>
-        )}
-        {box.ready.length === 0 && box.waiting.length === 0 && (
-          <Text size={2} color="default2">
-            Nothing for this route.
-          </Text>
-        )}
-      </DashboardCard.Content>
-    </DashboardCard>
-  );
-};
-
-interface ShipmentRowProps {
-  shipment: Shipment;
-  busy: boolean;
-  run: Run;
-}
-
-const ShipmentRow = ({ shipment, busy, run }: ShipmentRowProps): JSX.Element => {
-  const [actual, setActual] = useState(
-    shipment.actualCostUsd !== null ? String(shipment.actualCostUsd) : "",
-  );
-  const [tracking, setTracking] = useState(shipment.tracking ?? "");
-  const [confirmUndo, setConfirmUndo] = useState(false);
-
-  return (
-    <tr>
-      <td>
-        <Text size={2}>#{shipment.id}</Text>
-      </td>
-      <td>
-        <Text size={2}>{new Date(shipment.shippedAt).toLocaleDateString("en-GB")}</Text>
-      </td>
-      <td>
-        <Text size={2}>{ROUTE_NAMES[shipment.route] ?? shipment.label}</Text>
-      </td>
-      <td>
-        <Text size={2}>{shipment.orders.map(number => `#${number}`).join(", ")}</Text>
-      </td>
-      <td>
-        <Text size={2}>{shipment.boxGrams ? kg(shipment.boxGrams) : "—"}</Text>
-      </td>
-      <td>
-        <Text size={2}>{usd(shipment.estCostUsd)}</Text>
-      </td>
-      <td>
-        <div className={styles.inline}>
-          <input
-            className={styles.smallInput}
-            aria-label="Real cost, USD"
-            placeholder="real $"
-            inputMode="decimal"
-            value={actual}
-            disabled={busy}
-            onChange={event => setActual(event.target.value)}
-          />
-          <input
-            className={styles.smallInput}
-            aria-label="Tracking"
-            placeholder="tracking"
-            value={tracking}
-            disabled={busy}
-            onChange={event => setTracking(event.target.value)}
-          />
-          <Button
-            variant="secondary"
-            size="small"
-            disabled={busy}
-            onClick={() =>
-              void run(
-                () =>
-                  updateShipment({
-                    id: shipment.id,
-                    tracking,
-                    actualCostUsd: actual.trim() ? Number(actual.replace(",", ".")) : null,
-                  }),
-                `Box #${shipment.id} saved`,
-              )
-            }
-          >
-            Save
-          </Button>
-        </div>
-      </td>
-      <td>
-        {confirmUndo ? (
-          <div className={styles.inline}>
-            <Button
-              variant="error"
-              size="small"
-              disabled={busy}
-              onClick={() => void run(() => deleteShipment(shipment.id), `Box #${shipment.id} undone`)}
-            >
-              Undo box
-            </Button>
-            <Button variant="secondary" size="small" onClick={() => setConfirmUndo(false)}>
-              Keep
-            </Button>
-          </div>
-        ) : (
-          <Button variant="secondary" size="small" disabled={busy} onClick={() => setConfirmUndo(true)}>
-            Undo…
-          </Button>
-        )}
-      </td>
-    </tr>
-  );
-};
 
 export const UsShipmentsPage = (): JSX.Element => {
   const [board, setBoard] = useState<Board | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [picked, setPicked] = useState<Selection>({});
+  const [quotes, setQuotes] = useState<Partial<Record<RouteId, BoxQuote | null>>>({});
+  const quoteTimer = useRef<number | undefined>(undefined);
 
   const load = useCallback(async (): Promise<void> => {
     setLoading(true);
@@ -523,10 +81,108 @@ export const UsShipmentsPage = (): JSX.Element => {
     }
   };
 
-  const columns = (board?.routes ?? []).filter(
+  // Only ready orders still in a lane can stay in its box.
+  const selection = useMemo(() => {
+    const out: Record<string, Set<number>> = {};
+
+    (board?.routes ?? []).forEach(box => {
+      const chosen = picked[box.route] ?? new Set<number>();
+
+      out[box.route] = new Set(box.ready.map(order => order.number).filter(number => chosen.has(number)));
+    });
+
+    return out;
+  }, [board, picked]);
+  const selectionKey = JSON.stringify(
+    Object.entries(selection).map(([route, numbers]) => [route, Array.from(numbers).sort()]),
+  );
+
+  useEffect(
+    function quoteBoxesBeingPacked() {
+      window.clearTimeout(quoteTimer.current);
+      quoteTimer.current = window.setTimeout(() => {
+        Object.entries(selection).forEach(([route, numbers]) => {
+          if (numbers.size === 0) {
+            return;
+          }
+
+          quoteBox(route as RouteId, Array.from(numbers))
+            .then(quote => setQuotes(current => ({ ...current, [route]: quote })))
+            .catch(() => setQuotes(current => ({ ...current, [route]: null })));
+        });
+      }, 300);
+
+      return function cancelQuote(): void {
+        window.clearTimeout(quoteTimer.current);
+      };
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [selectionKey, board],
+  );
+
+  const select = (route: RouteId, numbers: Set<number>): void =>
+    setPicked(current => ({ ...current, [route]: numbers }));
+
+  const moveTo = (target: RouteChoice | null, event: DragEvent, intoBox = false): void => {
+    if (!board) {
+      return;
+    }
+
+    const payload = readDrop(event);
+
+    if (!payload) {
+      return;
+    }
+
+    const order = findOrder(board, payload.number);
+
+    if (!order) {
+      return;
+    }
+
+    const label = target === null ? "automatic" : target === HOLD ? "not shipping now" : ROUTE_NAMES[target];
+
+    if (payload.type === "line") {
+      const line = order.lines.find(item => item.sku === payload.sku);
+
+      void run(
+        () =>
+          updateOrder({
+            orderNumber: order.number,
+            lines: lineChanges(order, payload.sku, {
+              route: target === null || target === HOLD ? null : target,
+            }),
+          }),
+        `#${order.number}: ${line?.name.slice(0, 40) ?? "item"} → ${label}`,
+      );
+
+      return;
+    }
+
+    const sameLane = payload.from === target;
+
+    if (!sameLane) {
+      void run(
+        () => updateOrder({ orderNumber: order.number, route: target }),
+        `#${order.number} → ${label}`,
+      );
+    }
+
+    if (intoBox && target && target !== HOLD) {
+      const route = target as RouteId;
+
+      setPicked(current => ({
+        ...current,
+        [route]: new Set([...(current[route] ?? []), order.number]),
+      }));
+    }
+  };
+
+  const lanes = (board?.routes ?? []).filter(
     box => box.route !== "KZ_single" || box.ready.length > 0 || box.waiting.length > 0,
   );
-  const openCount = (board?.routes ?? []).reduce((sum, box) => sum + box.ready.length + box.waiting.length, 0);
+  const packet = (board?.routes ?? []).find(box => box.route === "KZ_single");
+  const packetEmpty = !packet || (packet.ready.length === 0 && packet.waiting.length === 0);
 
   return (
     <>
@@ -541,12 +197,17 @@ export const UsShipmentsPage = (): JSX.Element => {
         </Button>
       </TopNav>
       <div className={styles.page}>
-        <Text size={2} color="default2">
-          Unshipped US orders laid out by route. Automatic routes: medicines, drops and dry supplements via
-          Kazakhstan; liquids, cosmetics and orthoses via the UK; books via Armenia. Change a route per order
-          or per item, mark goods that have not arrived, then tick the orders you pack and mark the box as
-          sent: their postage is frozen and the open box is recalculated.
-        </Text>
+        <div className={styles.help}>
+          <Text size={2}>
+            <b>Drag</b> a card to another route · <b>click</b> cards to put them in the box being packed (or drop
+            them on it) · open <b>Items</b> to mark goods that have not arrived, or drag one item to another route to
+            split the order · <b>Send box…</b> freezes the postage of what you packed.
+          </Text>
+          <Text size={2} color="default2">
+            Automatic: medicines, drops and dry supplements → Kazakhstan; liquids, cosmetics, orthoses → UK; books →
+            Armenia.
+          </Text>
+        </div>
         {message && (
           <Text size={2} color={message.ok ? "success1" : "critical1"}>
             {message.text}
@@ -555,38 +216,72 @@ export const UsShipmentsPage = (): JSX.Element => {
         {loading && !board && <Skeleton />}
         {board && (
           <>
-            <Text size={2} color="default2">
-              {openCount} order part(s) in open boxes · {board.hand.length} to decide · {board.held.length} on hold
-              {busy ? " · saving…" : ""}
-            </Text>
-            <div className={styles.columns}>
-              {columns.map(box => (
-                <RouteColumn key={box.route} box={box} busy={busy} run={run} />
+            <div className={styles.workspace}>
+              {lanes.map(box => (
+                <Lane
+                  key={box.route}
+                  box={box}
+                  busy={busy}
+                  run={run}
+                  selected={selection[box.route] ?? new Set()}
+                  quote={quotes[box.route] ?? null}
+                  onSelect={numbers => select(box.route, numbers)}
+                  onDrop={(event, intoBox) => moveTo(box.route, event, intoBox)}
+                />
               ))}
-            </div>
 
-            {board.hand.length > 0 && (
-              <DashboardCard>
-                <DashboardCard.Header>
-                  <DashboardCard.Title>Decide by hand ({board.hand.length})</DashboardCard.Title>
-                </DashboardCard.Header>
-                <DashboardCard.Content>
-                  <Text size={2} color="default2">
-                    No single route fits these orders: flammable goods, or tablets together with a liquid.
-                    Split them by item, pick a route, or hold them.
+              <div className={styles.side}>
+                {packetEmpty && (
+                  <DropZone className={styles.target} onDrop={event => moveTo("KZ_single", event)}>
+                    <Text size={2} fontWeight="bold">
+                      {ROUTE_NAMES.KZ_single}
+                    </Text>
+                    <Text size={1} color="default2">
+                      Drop here to send straight to the buyer by Kazpost
+                    </Text>
+                  </DropZone>
+                )}
+                <DropZone className={styles.target} onDrop={event => moveTo(null, event)}>
+                  <Text size={2} fontWeight="bold">
+                    <RotateCcw size={12} /> Back to automatic
                   </Text>
-                  <div className={styles.list}>
+                  <Text size={1} color="default2">
+                    Drop an order to drop its hand-picked route
+                  </Text>
+                </DropZone>
+                <DropZone className={`${styles.target} ${styles.holdTarget}`} onDrop={event => moveTo(HOLD, event)}>
+                  <Text size={2} fontWeight="bold">
+                    <PauseCircle size={12} /> Not shipping now ({board.held.length})
+                  </Text>
+                  <Text size={1} color="default2">
+                    Cancelled, waiting for a decision or banned
+                  </Text>
+                  <div className={styles.cards}>
+                    {board.held.map(order => (
+                      <OrderCard key={order.number} order={order} lane={HOLD} busy={busy} run={run} />
+                    ))}
+                  </div>
+                </DropZone>
+
+                <div className={styles.handLane}>
+                  <Text size={3} fontWeight="bold">
+                    Decide by hand ({board.hand.length})
+                  </Text>
+                  <Text size={1} color="default2">
+                    Flammable goods, or tablets together with a liquid. Split them, drag them to a route, or hold them.
+                  </Text>
+                  <div className={styles.cards}>
                     {board.hand.map(order => (
-                      <OrderRow
+                      <OrderCard
                         key={order.number}
                         order={order}
+                        lane={null}
                         busy={busy}
                         run={run}
-                        extra={
-                          order.splitSuggestion &&
-                          Object.values(order.splitSuggestion).every(Boolean) ? (
-                            <div className={styles.inline}>
-                              <Text size={2}>Suggested: {describeSplit(order, ROUTE_NAMES)}</Text>
+                        footer={
+                          order.splitSuggestion && Object.values(order.splitSuggestion).every(Boolean) ? (
+                            <div className={styles.suggest}>
+                              <Text size={1}>Suggested: {describeSplit(order, ROUTE_NAMES)}</Text>
                               <Button
                                 variant="secondary"
                                 size="small"
@@ -606,57 +301,16 @@ export const UsShipmentsPage = (): JSX.Element => {
                       />
                     ))}
                   </div>
-                </DashboardCard.Content>
-              </DashboardCard>
-            )}
-
-            {board.held.length > 0 && (
-              <DashboardCard>
-                <DashboardCard.Header>
-                  <DashboardCard.Title>Not shipping now ({board.held.length})</DashboardCard.Title>
-                </DashboardCard.Header>
-                <DashboardCard.Content>
-                  <div className={styles.list}>
-                    {board.held.map(order => (
-                      <OrderRow key={order.number} order={order} busy={busy} run={run} />
-                    ))}
-                  </div>
-                </DashboardCard.Content>
-              </DashboardCard>
-            )}
+                </div>
+              </div>
+            </div>
 
             <DashboardCard>
               <DashboardCard.Header>
                 <DashboardCard.Title>Sent boxes</DashboardCard.Title>
               </DashboardCard.Header>
               <DashboardCard.Content>
-                {board.shipments.length === 0 ? (
-                  <Text size={2} color="default2">
-                    No boxes sent yet. Tick orders in a route above and press “Send selected”.
-                  </Text>
-                ) : (
-                  <div className={styles.tableWrap}>
-                    <table className={styles.table}>
-                      <thead>
-                        <tr>
-                          <th>Box</th>
-                          <th>Sent</th>
-                          <th>Route</th>
-                          <th>Orders</th>
-                          <th>Weight</th>
-                          <th>Estimate</th>
-                          <th>Real cost · tracking</th>
-                          <th />
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {board.shipments.map(shipment => (
-                          <ShipmentRow key={shipment.id} shipment={shipment} busy={busy} run={run} />
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
+                <SentBoxes shipments={board.shipments} busy={busy} run={run} />
               </DashboardCard.Content>
             </DashboardCard>
           </>
