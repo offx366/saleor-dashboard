@@ -709,3 +709,12 @@
 .boxSelect {
   flex: 1;
 }
+
+.tierHint {
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--mu-colors-text-warning1);
+  background: color-mix(in srgb, var(--mu-colors-text-warning1) 12%, transparent);
+}

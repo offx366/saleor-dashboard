@@ -114,6 +114,12 @@ const BoxPanel = ({
               )}
             </b>
           </div>
+          {fresh && quote.tier && (
+            <div className={styles.tierHint}>
+              {kg(quote.tier.overGrams)} over the {kg(quote.tier.stepGrams)} price step: take out ~
+              {quote.tier.overGrams} g to save ≈ {usd(quote.tier.savingUsd)}
+            </div>
+          )}
           {fresh && quote.ordersWithoutCost.length > 0 && (
             <div className={styles.warn}>
               No purchase cost (left out of the margin):{" "}

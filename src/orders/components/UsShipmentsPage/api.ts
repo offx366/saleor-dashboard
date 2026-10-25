@@ -166,6 +166,8 @@ export interface BoxQuote {
   margin: number | null;
   ordersWithoutCost: number[];
   cdekBoxes: number;
+  /** The box is just over a price step: grams to take out and what that saves. */
+  tier: { stepGrams: number; overGrams: number; savingUsd: number } | null;
 }
 
 export const quoteBox = async (route: RouteId, orderNumbers: number[]): Promise<BoxQuote> => {
