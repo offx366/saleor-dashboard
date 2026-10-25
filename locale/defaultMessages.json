@@ -690,6 +690,9 @@
     "context": "sale channel",
     "string": "Channel"
   },
+  "1EKZsB": {
+    "string": "No route fits this order automatically."
+  },
   "1FjohC": {
     "string": "The result could not be confirmed. Refresh the list before trying again."
   },
@@ -1525,6 +1528,9 @@
     "context": "product attribute entity type",
     "string": "Products"
   },
+  "5U2GbC": {
+    "string": "Belpost tariff"
+  },
   "5Vwnu+": {
     "string": "You have reached your SKU limit, you will be no longer able to add SKUs to your store. If you would like to up your limit, contact your administration staff about raising your limits."
   },
@@ -2208,6 +2214,9 @@
     "context": "configuration menu item description for order settings",
     "string": "Configure order processing, fulfillment, checkout stock, and returns"
   },
+  "8m+6Z4": {
+    "string": "Real price per item"
+  },
   "8maISA": {
     "context": "deactivate customer dialog, header",
     "string": "Deactivate customer"
@@ -2484,6 +2493,9 @@
     "context": "Product category",
     "string": "Category"
   },
+  "9qTUrq": {
+    "string": "Payment fees"
+  },
   "9ruUqf": {
     "context": "create attribute dialog next step button",
     "string": "Next"
@@ -2514,6 +2526,9 @@
   "9xlPgt": {
     "context": "used staff users counter",
     "string": "{count}/{max} members"
+  },
+  "9yGxRs": {
+    "string": "Postage · {source}"
   },
   "A+g/VP": {
     "string": "Unsaved preset"
@@ -3032,6 +3047,9 @@
     "context": "gift card resend dialog email field label",
     "string": "Email address"
   },
+  "CTGl20": {
+    "string": "Save and recalculate"
+  },
   "CVVSkC": {
     "context": "product export dialog step one intro",
     "string": "Select the columns and details to include in your export file."
@@ -3346,6 +3364,9 @@
     "context": "fully paid checkout automatically completed message",
     "string": "Order created automatically from fully paid checkout"
   },
+  "E57vPE": {
+    "string": "Belpost receipt"
+  },
   "E8T3e+": {
     "string": "Cannot add and remove group the same time"
   },
@@ -3453,6 +3474,9 @@
   },
   "Ed2705": {
     "string": "Create new model type"
+  },
+  "EeUDP9": {
+    "string": "Saved. Margin recalculated."
   },
   "EewziG": {
     "context": "checkbox gift cards label description",
@@ -3905,6 +3929,9 @@
   "GYBoVb": {
     "context": "Tooltip explanation for legacy stock-availability mode",
     "string": "Stock is considered available only when the warehouse is both assigned to this channel and covered by an active shipping zone for the destination address."
+  },
+  "GZDDlZ": {
+    "string": "Catalog {cost} each · {source}"
   },
   "GbBCmr": {
     "context": "window title",
@@ -4497,6 +4524,9 @@
     "context": "success notification after saving refunds settings hub",
     "string": "Refunds and returns settings updated"
   },
+  "J6Eyds": {
+    "string": "Purchase"
+  },
   "J71slC": {
     "context": "settings search alias",
     "string": "customer registration"
@@ -4575,6 +4605,9 @@
   },
   "JRfJD9": {
     "string": "The plugin may stop working after this field is cleared. Are you sure you want to proceed?"
+  },
+  "JSklqB": {
+    "string": "Entered by {who}"
   },
   "JSr+vB": {
     "context": "settings search alias",
@@ -4779,6 +4812,9 @@
   "KN7zKn": {
     "string": "Error"
   },
+  "KNIbFB": {
+    "string": "Revenue (shipping paid {shipping})"
+  },
   "KOqZv3": {
     "context": "tooltip, submit form",
     "string": "You have to grant refund first."
@@ -4894,6 +4930,9 @@
     "context": "fallback when transaction refund failure has no provider message",
     "string": "The payment provider did not complete this refund. Open the refund to review and try again."
   },
+  "L+YnZU": {
+    "string": "Economics appear a few minutes after the order is paid."
+  },
   "L/O4LQ": {
     "context": "order refund amount",
     "string": "Authorized Amount"
@@ -4968,6 +5007,9 @@
   },
   "LKD6fB": {
     "string": "Remove product"
+  },
+  "LKfX/w": {
+    "string": "US partner route estimate"
   },
   "LKgNzC": {
     "context": "configuration section for model types and attributes",
@@ -5251,19 +5293,6 @@
   "MfWHGz": {
     "context": "metadata edit form, error message",
     "string": "Metadata keys must be unique, remove duplicate key"
-  },
-  "Mg4rLd": {
-    "string": "Loading…"
-  },
-  "Mg4rNc": {
-    "string": "No purchase cost ({count, plural, one {# item} other {# items}})"
-  },
-  "Mg4rQn": {
-    "context": "orders list column: net profit after purchase, fees and postage",
-    "string": "Margin"
-  },
-  "Mg4rUn": {
-    "string": "Margin unavailable"
   },
   "MgdgpT": {
     "context": "customer input label",
@@ -5708,6 +5737,9 @@
   "Om1LKj": {
     "context": "stock input label",
     "string": "Initial stock (all warehouses)"
+  },
+  "Oo6Ga6": {
+    "string": "No catalog cost"
   },
   "OpgSjI": {
     "context": "dialog header",
@@ -6566,6 +6598,9 @@
     "context": "error when no authorization exists",
     "string": "No payment has been authorized for this order. The full amount of {amount} cannot be captured."
   },
+  "So4Dlw": {
+    "string": "Economics & route"
+  },
   "SpngiS": {
     "context": "sale status",
     "string": "Status"
@@ -6606,6 +6641,9 @@
   },
   "T4GOiX": {
     "string": "End Date"
+  },
+  "T4VxQN": {
+    "string": "Loading…"
   },
   "T5nU7u": {
     "context": "header",
@@ -7068,6 +7106,9 @@
   },
   "V2JtVu": {
     "string": "Same as implicit AND, using explicit keyword"
+  },
+  "V3VeIz": {
+    "string": "Purchase per item"
   },
   "V4Pdx+": {
     "context": "product detail page, top-bar metadata button tooltip",
@@ -7899,6 +7940,9 @@
     "context": "card balance label",
     "string": "Card Balance"
   },
+  "Z/eZlg": {
+    "string": "Box and duty"
+  },
   "Z/jtCO": {
     "string": "Avatar deleted"
   },
@@ -8201,6 +8245,9 @@
   "aKSUWR": {
     "string": "Cannot create transaction to non-existing order"
   },
+  "aLEq4v": {
+    "string": "estimate for {route}"
+  },
   "aMWJ7/": {
     "context": "local error",
     "string": "This field cannot be blank for a new webhook"
@@ -8383,6 +8430,9 @@
     "context": "product price",
     "string": "Price"
   },
+  "b9ItLp": {
+    "string": "Recalculating…"
+  },
   "bADvk1": {
     "context": "configuration section label for store identity and accounts",
     "string": "Store"
@@ -8441,6 +8491,9 @@
   "bNw8PM": {
     "context": "number of products",
     "string": "Products ({quantity})"
+  },
+  "bOt0fe": {
+    "string": "US route"
   },
   "bPFp8B": {
     "context": "product type",
@@ -8617,6 +8670,9 @@
   "byP6IC": {
     "string": "Selected"
   },
+  "c014SH": {
+    "string": "Margin unavailable"
+  },
   "c0hLoI": {
     "string": "Attribute created"
   },
@@ -8665,6 +8721,9 @@
   "cD0BQQ": {
     "context": "sku preview example showing resulting SKU",
     "string": "→ {example}"
+  },
+  "cDm2kt": {
+    "string": "estimate"
   },
   "cEO6Yx": {
     "context": "dialog header",
@@ -9602,6 +9661,9 @@
   "h9aBq7": {
     "string": "Password changed"
   },
+  "hA6JcI": {
+    "string": "No purchase cost ({count, plural, one {# item} other {# items}})"
+  },
   "hASogc": {
     "string": "Order updated"
   },
@@ -9779,6 +9841,9 @@
   "hzSNj4": {
     "string": "Dashboard"
   },
+  "hztfim": {
+    "string": "Real parcel weight, g"
+  },
   "i+Vox0": {
     "context": "invoice generating has finished, header",
     "string": "Invoice Generated"
@@ -9903,6 +9968,9 @@
   "iWmfMe": {
     "context": "button",
     "string": "Create promotion"
+  },
+  "iWos2K": {
+    "string": "Not saved: {error}"
   },
   "iWtHOU": {
     "context": "subtitle when fulfill page opened for a single line from matrix",
@@ -10821,6 +10889,9 @@
     "context": "customer overview, value tooltip heading for shipping and refund breakdown",
     "string": "From these orders"
   },
+  "mLMwbz": {
+    "string": "Estimated {grams} g including packing"
+  },
   "mLZMb6": {
     "context": "ChannelsSection select field label",
     "string": "Channel"
@@ -11144,6 +11215,9 @@
   "nvpGUR": {
     "context": "shipping method types help example row three result",
     "string": "Price only"
+  },
+  "nwHYMV": {
+    "string": "Net"
   },
   "nwcJVT": {
     "context": "When enabled, all transactions would require an additional step to be charged.",
@@ -11501,6 +11575,9 @@
     "context": "gift card currency redemption info callout",
     "string": "This {currency} gift card can only be redeemed in channels that use {currency}. The delivery channel above only controls which email notification is sent."
   },
+  "pbC6J5": {
+    "string": "Could not load the order economics."
+  },
   "pc2Z1L": {
     "string": "Delivery time"
   },
@@ -11569,6 +11646,9 @@
   "puikeb": {
     "context": "button",
     "string": "Delete Address"
+  },
+  "pwg7l8": {
+    "string": "Bought as (Ozon / WB link)"
   },
   "pxCn3q": {
     "context": "button to clear lineId filter on return page",
@@ -12038,6 +12118,10 @@
     "context": "expires in label",
     "string": "Expires in"
   },
+  "rm37is": {
+    "context": "orders list column: net profit after purchase, fees and postage",
+    "string": "Margin"
+  },
   "roQH8c": {
     "context": "Description when product is not visible in listings",
     "string": "Customers can still access it via direct link."
@@ -12188,6 +12272,9 @@
   "sW9IyX": {
     "context": "dialog header",
     "string": "Assign Category"
+  },
+  "sWCC50": {
+    "string": "confirmed"
   },
   "sWvBZa": {
     "string": "Address created"
@@ -13683,6 +13770,9 @@
   "z/pKCq": {
     "context": "structure name",
     "string": "Name"
+  },
+  "z0RvOh": {
+    "string": "Automatic (rules: medicines via Kazakhstan, the rest via Armenia)"
   },
   "z0gGP+": {
     "context": "number of attributes",

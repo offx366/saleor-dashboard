@@ -43,6 +43,7 @@ import OrderCustomerNote from "../OrderCustomerNote";
 import { OrderDetailsItemsSection } from "../OrderDetailsItemsSection/OrderDetailsItemsSection";
 import OrderDraftDetails from "../OrderDraftDetails/OrderDraftDetails";
 import { type FormData as OrderDraftDetailsProductsFormData } from "../OrderDraftDetailsProducts/OrderDraftDetailsProducts";
+import { OrderEconomicsCard } from "../OrderEconomicsCard/OrderEconomicsCard";
 import { OrderFulfillmentCard } from "../OrderFulfillmentCard/OrderFulfillmentCard";
 import { type FormData as HistoryFormData, OrderHistory } from "../OrderHistory";
 import OrderInvoiceList from "../OrderInvoiceList";
@@ -317,6 +318,8 @@ const OrderDetailsPage = (props: OrderDetailsPageProps) => {
               onLegacyPaymentsApiRefund={onPaymentRefund}
               onLegacyPaymentsApiVoid={onPaymentVoid}
             />
+            <CardSpacer />
+            <OrderEconomicsCard orderId={order.id} />
 
             {orderShouldUseTransactions(order) && (
               <>
