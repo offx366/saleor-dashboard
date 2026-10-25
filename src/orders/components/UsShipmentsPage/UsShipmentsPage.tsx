@@ -16,7 +16,18 @@ import {
   type RouteId,
   updateOrder,
 } from "./api";
+import {
+  boxOf,
+  createBox,
+  type DraftBox,
+  loadBoxes,
+  pruneBoxes,
+  putInBox,
+  saveBoxes,
+  takeOut,
+} from "./boxes";
 import { readDrop } from "./dnd";
+import { Dock } from "./Dock";
 import { DropZone, Lane } from "./Lane";
 import { OrderCard } from "./OrderCard";
 import { PreviewProvider } from "./preview";
@@ -25,21 +36,37 @@ import { type Run } from "./types";
 import styles from "./UsShipmentsPage.module.css";
 import { describeSplit, lineChanges, splitChanges } from "./utils";
 
-type Selection = Partial<Record<RouteId, Set<number>>>;
+const EDGE_PX = 90;
+const MAX_SCROLL_STEP = 22;
 
 const findOrder = (board: Board, number: number): BoardOrder | undefined =>
   [...board.routes.flatMap(box => [...box.ready, ...box.waiting]), ...board.hand, ...board.held].find(
     order => order.number === number,
   );
 
+const scrollParent = (element: HTMLElement | null): HTMLElement | null => {
+  for (let node = element?.parentElement ?? null; node; node = node.parentElement) {
+    const style = window.getComputedStyle(node);
+
+    if (/(auto|scroll)/.test(style.overflowY) && node.scrollHeight > node.clientHeight) {
+      return node;
+    }
+  }
+
+  return (document.scrollingElement as HTMLElement | null) ?? null;
+};
+
 export const UsShipmentsPage = (): JSX.Element => {
   const [board, setBoard] = useState<Board | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
-  const [picked, setPicked] = useState<Selection>({});
-  const [quotes, setQuotes] = useState<Partial<Record<RouteId, BoxQuote | null>>>({});
+  const [rawBoxes, setRawBoxes] = useState<DraftBox[]>(() => loadBoxes());
+  const [activeBoxes, setActiveBoxes] = useState<Partial<Record<RouteId, string>>>({});
+  const [quotes, setQuotes] = useState<Record<string, BoxQuote | null>>({});
   const quoteTimer = useRef<number | undefined>(undefined);
+  const pageRef = useRef<HTMLDivElement>(null);
+  const [dockHeight, setDockHeight] = useState(0);
 
   const load = useCallback(async (): Promise<void> => {
     setLoading(true);
@@ -60,6 +87,74 @@ export const UsShipmentsPage = (): JSX.Element => {
     },
     [load],
   );
+
+  const setBoxes = (update: (current: DraftBox[]) => DraftBox[]): void =>
+    setRawBoxes(current => {
+      const next = update(current);
+
+      saveBoxes(next);
+
+      return next;
+    });
+
+  // Boxes only keep orders still ready on their route.
+  const boxes = useMemo(() => (board ? pruneBoxes(rawBoxes, board) : rawBoxes), [board, rawBoxes]);
+  const boxesKey = JSON.stringify(boxes.map(box => [box.id, box.route, [...box.orders].sort()]));
+
+  useEffect(
+    function quoteBoxesBeingPacked() {
+      window.clearTimeout(quoteTimer.current);
+      quoteTimer.current = window.setTimeout(() => {
+        boxes.forEach(box => {
+          if (box.orders.length === 0) {
+            return;
+          }
+
+          quoteBox(box.route, box.orders)
+            .then(quote => setQuotes(current => ({ ...current, [box.id]: quote })))
+            .catch(() => setQuotes(current => ({ ...current, [box.id]: null })));
+        });
+      }, 250);
+
+      return function cancelQuote(): void {
+        window.clearTimeout(quoteTimer.current);
+      };
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [boxesKey, board],
+  );
+
+  // Dragging near the top or bottom edge scrolls the page, so a card can travel to any lane or box.
+  useEffect(function autoScrollWhileDragging() {
+    let container: HTMLElement | null = null;
+    const onDragOver = (event: globalThis.DragEvent): void => {
+      container = container ?? scrollParent(pageRef.current);
+
+      if (!container) {
+        return;
+      }
+
+      const { clientY } = event;
+      const height = window.innerHeight;
+
+      if (clientY < EDGE_PX) {
+        container.scrollBy(0, -Math.ceil(((EDGE_PX - clientY) / EDGE_PX) * MAX_SCROLL_STEP));
+      } else if (clientY > height - EDGE_PX) {
+        container.scrollBy(0, Math.ceil(((clientY - (height - EDGE_PX)) / EDGE_PX) * MAX_SCROLL_STEP));
+      }
+    };
+    const forget = (): void => {
+      container = null;
+    };
+
+    document.addEventListener("dragover", onDragOver);
+    document.addEventListener("dragend", forget);
+
+    return function stopAutoScroll(): void {
+      document.removeEventListener("dragover", onDragOver);
+      document.removeEventListener("dragend", forget);
+    };
+  }, []);
 
   const run: Run = async (action, done) => {
     setBusy(true);
@@ -82,71 +177,74 @@ export const UsShipmentsPage = (): JSX.Element => {
     }
   };
 
-  // Only ready orders still in a lane can stay in its box.
-  const selection = useMemo(() => {
-    const out: Record<string, Set<number>> = {};
+  const newBox = (route: RouteId): DraftBox => {
+    const created = createBox(rawBoxes, route);
 
-    (board?.routes ?? []).forEach(box => {
-      const chosen = picked[box.route] ?? new Set<number>();
+    setBoxes(() => created.boxes);
+    setActiveBoxes(current => ({ ...current, [route]: created.box.id }));
 
-      out[box.route] = new Set(box.ready.map(order => order.number).filter(number => chosen.has(number)));
-    });
+    return created.box;
+  };
 
-    return out;
-  }, [board, picked]);
-  const selectionKey = JSON.stringify(
-    Object.entries(selection).map(([route, numbers]) => [route, Array.from(numbers).sort()]),
-  );
+  /** The box clicks go to on a route: the one marked, else the last one, else a new one. */
+  const clickBox = (route: RouteId): string => {
+    const marked = activeBoxes[route];
 
-  useEffect(
-    function quoteBoxesBeingPacked() {
-      window.clearTimeout(quoteTimer.current);
-      quoteTimer.current = window.setTimeout(() => {
-        Object.entries(selection).forEach(([route, numbers]) => {
-          if (numbers.size === 0) {
-            return;
-          }
+    if (marked && rawBoxes.some(box => box.id === marked)) {
+      return marked;
+    }
 
-          quoteBox(route as RouteId, Array.from(numbers))
-            .then(quote => setQuotes(current => ({ ...current, [route]: quote })))
-            .catch(() => setQuotes(current => ({ ...current, [route]: null })));
-        });
-      }, 300);
+    const last = [...rawBoxes].reverse().find(box => box.route === route);
 
-      return function cancelQuote(): void {
-        window.clearTimeout(quoteTimer.current);
-      };
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [selectionKey, board],
-  );
+    if (last) {
+      setActiveBoxes(current => ({ ...current, [route]: last.id }));
 
-  const select = (route: RouteId, numbers: Set<number>): void =>
-    setPicked(current => ({ ...current, [route]: numbers }));
+      return last.id;
+    }
 
-  const moveTo = (target: RouteChoice | null, event: DragEvent, intoBox = false): void => {
+    return newBox(route).id;
+  };
+
+  const toggle = (route: RouteId, number: number): void => {
+    if (boxOf(boxes, number, route)) {
+      setBoxes(current => takeOut(current, number));
+    } else {
+      const target = clickBox(route);
+
+      setBoxes(current => putInBox(current, target, number));
+    }
+  };
+
+  const pickBox = (route: RouteId, number: number, boxId: string): void => {
+    if (!boxId) {
+      setBoxes(current => takeOut(current, number));
+    } else if (boxId === "new") {
+      const created = createBox(rawBoxes, route);
+
+      setBoxes(() => putInBox(created.boxes, created.box.id, number));
+      setActiveBoxes(current => ({ ...current, [route]: created.box.id }));
+    } else {
+      setBoxes(current => putInBox(current, boxId, number));
+    }
+  };
+
+  const changeRoute = async (target: RouteChoice | null, event: DragEvent): Promise<number | null> => {
     if (!board) {
-      return;
+      return null;
     }
 
     const payload = readDrop(event);
+    const order = payload ? findOrder(board, payload.number) : undefined;
 
-    if (!payload) {
-      return;
-    }
-
-    const order = findOrder(board, payload.number);
-
-    if (!order) {
-      return;
+    if (!payload || !order) {
+      return null;
     }
 
     const label = target === null ? "automatic" : target === HOLD ? "not shipping now" : ROUTE_NAMES[target];
 
     if (payload.type === "line") {
       const line = order.lines.find(item => item.sku === payload.sku);
-
-      void run(
+      const ok = await run(
         () =>
           updateOrder({
             orderNumber: order.number,
@@ -157,25 +255,26 @@ export const UsShipmentsPage = (): JSX.Element => {
         `#${order.number}: ${line?.name.slice(0, 40) ?? "item"} → ${label}`,
       );
 
-      return;
+      return ok ? order.number : null;
     }
 
-    const sameLane = payload.from === target;
-
-    if (!sameLane) {
-      void run(
-        () => updateOrder({ orderNumber: order.number, route: target }),
-        `#${order.number} → ${label}`,
-      );
+    if (payload.from === target) {
+      return order.number;
     }
 
-    if (intoBox && target && target !== HOLD) {
-      const route = target as RouteId;
+    const ok = await run(
+      () => updateOrder({ orderNumber: order.number, route: target }),
+      `#${order.number} → ${label}`,
+    );
 
-      setPicked(current => ({
-        ...current,
-        [route]: new Set([...(current[route] ?? []), order.number]),
-      }));
+    return ok ? order.number : null;
+  };
+
+  const dropOnBox = async (box: DraftBox, event: DragEvent): Promise<void> => {
+    const number = await changeRoute(box.route, event);
+
+    if (number !== null) {
+      setBoxes(current => putInBox(current, box.id, number));
     }
   };
 
@@ -184,6 +283,13 @@ export const UsShipmentsPage = (): JSX.Element => {
   );
   const packet = (board?.routes ?? []).find(box => box.route === "KZ_single");
   const packetEmpty = !packet || (packet.ready.length === 0 && packet.waiting.length === 0);
+  const ordersByBox = Object.fromEntries(
+    boxes.map(box => {
+      const lane = board?.routes.find(route => route.route === box.route);
+
+      return [box.id, (lane?.ready ?? []).filter(order => box.orders.includes(order.number))];
+    }),
+  );
 
   return (
     <PreviewProvider>
@@ -197,12 +303,12 @@ export const UsShipmentsPage = (): JSX.Element => {
           Refresh
         </Button>
       </TopNav>
-      <div className={styles.page}>
+      <div className={styles.page} ref={pageRef} style={{ paddingBottom: dockHeight + 32 }}>
         <div className={styles.help}>
           <div>
-            <b>Drag</b> a card to another route · <b>click</b> cards to put them in the box being packed · open{" "}
-            <b>Items</b> to mark goods that have not arrived, or drag one item to another route to split the order ·{" "}
-            <b>Send box…</b> freezes the postage of what you packed.
+            <b>Click</b> a card to put it in a box (or pick the box on the card) · <b>drag</b> a card onto a box
+            at the bottom or onto another route · open <b>Items</b> to mark goods that have not arrived, or drag one
+            item to another route to split the order · <b>Send this box…</b> freezes the postage of what you packed.
           </div>
           <div className={styles.hint}>
             Automatic: medicines, drops and dry supplements → Kazakhstan · liquids, cosmetics, orthoses → UK · books →
@@ -220,27 +326,31 @@ export const UsShipmentsPage = (): JSX.Element => {
                   box={box}
                   busy={busy}
                   run={run}
-                  selected={selection[box.route] ?? new Set()}
-                  quote={quotes[box.route] ?? null}
-                  onSelect={numbers => select(box.route, numbers)}
-                  onDrop={(event, intoBox) => moveTo(box.route, event, intoBox)}
+                  boxes={boxes}
+                  boxOf={number => boxOf(boxes, number, box.route)}
+                  onToggle={number => toggle(box.route, number)}
+                  onPickBox={(number, boxId) => pickBox(box.route, number, boxId)}
+                  onDrop={event => void changeRoute(box.route, event)}
                 />
               ))}
 
               <div className={styles.side}>
                 {packetEmpty && (
-                  <DropZone className={styles.target} onDrop={event => moveTo("KZ_single", event)}>
+                  <DropZone className={styles.target} onDrop={event => void changeRoute("KZ_single", event)}>
                     <div className={styles.targetTitle}>{ROUTE_NAMES.KZ_single}</div>
                     <div className={styles.hint}>Drop here to send straight to the buyer by Kazpost</div>
                   </DropZone>
                 )}
-                <DropZone className={styles.target} onDrop={event => moveTo(null, event)}>
+                <DropZone className={styles.target} onDrop={event => void changeRoute(null, event)}>
                   <div className={styles.targetTitle}>
                     <RotateCcw size={16} /> Back to automatic
                   </div>
                   <div className={styles.hint}>Drop an order here to undo its hand-picked route</div>
                 </DropZone>
-                <DropZone className={`${styles.target} ${styles.holdTarget}`} onDrop={event => moveTo(HOLD, event)}>
+                <DropZone
+                  className={`${styles.target} ${styles.holdTarget}`}
+                  onDrop={event => void changeRoute(HOLD, event)}
+                >
                   <div className={styles.targetTitle}>
                     <PauseCircle size={16} /> Not shipping now
                     <span className={styles.count}>{board.held.length}</span>
@@ -295,6 +405,29 @@ export const UsShipmentsPage = (): JSX.Element => {
                 </div>
               </div>
             </div>
+
+            <Dock
+              anchor={pageRef}
+              onHeight={setDockHeight}
+              boxes={boxes}
+              ordersByBox={ordersByBox}
+              quotes={quotes}
+              activeBoxes={activeBoxes}
+              busy={busy}
+              run={run}
+              onCreate={route => void newBox(route)}
+              onActivate={box => setActiveBoxes(current => ({ ...current, [box.route]: box.id }))}
+              onRemoveOrder={(box, number) =>
+                setBoxes(current =>
+                  current.map(item =>
+                    item.id === box.id ? { ...item, orders: item.orders.filter(n => n !== number) } : item,
+                  ),
+                )
+              }
+              onDelete={box => setBoxes(current => current.filter(item => item.id !== box.id))}
+              onSent={box => setBoxes(current => current.filter(item => item.id !== box.id))}
+              onDrop={(box, event) => void dropOnBox(box, event)}
+            />
 
             <DashboardCard>
               <DashboardCard.Header>

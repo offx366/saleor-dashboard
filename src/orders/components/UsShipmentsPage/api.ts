@@ -145,12 +145,26 @@ export const updateShipment = (body: {
 
 export const deleteShipment = (id: number): Promise<Board> => post("us-shipment-delete", { id });
 
+export interface BoxQuoteLine {
+  postNow: number | null;
+  postInBox: number;
+  revenue: number | null;
+  netInBox: number | null;
+  marginInBox: number | null;
+  costMissing: boolean;
+}
+
 export interface BoxQuote {
   route: RouteId;
   orders: Record<string, number>;
+  details: Record<string, BoxQuoteLine>;
   totalUsd: number;
   boxGrams: number;
   goodsUsd: number;
+  revenueUsd: number;
+  netUsd: number;
+  margin: number | null;
+  ordersWithoutCost: number[];
   cdekBoxes: number;
 }
 

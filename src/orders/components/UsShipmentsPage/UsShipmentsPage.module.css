@@ -577,3 +577,135 @@
   height: 100%;
   object-fit: contain;
 }
+
+/* Boxes being packed: fixed to the bottom of the screen at the left edge and width of the page (set in Dock). */
+.dock {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px 12px 0 0;
+  border: 1px solid var(--mu-colors-border-default1);
+  border-bottom: 0;
+  background: var(--mu-colors-background-default1);
+  box-shadow: 0 -10px 30px rgb(0 0 0 / 12%);
+}
+
+.dockHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.dockRow {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  max-height: 42vh;
+  align-items: flex-start;
+}
+
+.boxPanel {
+  flex: 0 0 330px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 10px;
+  border: 2px dashed var(--mu-colors-border-default1);
+  background: var(--mu-colors-background-default2);
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
+.boxPanelActive {
+  border-style: solid;
+  border-color: var(--mu-colors-border-accent1);
+}
+
+.boxPanelHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.boxName {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.activeTag {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mu-colors-text-default2);
+}
+
+.iconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: none;
+  padding: 2px;
+  border-radius: 6px;
+  cursor: pointer;
+  color: var(--mu-colors-text-default2);
+}
+
+.iconButton:hover {
+  color: var(--mu-colors-text-default1);
+  background: var(--mu-colors-background-default1);
+}
+
+.boxOrders {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.boxOrder {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px 2px 8px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  background: var(--mu-colors-background-default1);
+  border: 1px solid var(--mu-colors-border-default1);
+}
+
+.pillSmall {
+  padding: 0 6px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.boxBadge {
+  padding: 1px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff;
+  background: var(--mu-colors-border-accent1);
+  white-space: nowrap;
+}
+
+.boxPick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--mu-colors-text-default2);
+}
+
+.boxSelect {
+  flex: 1;
+}

@@ -1,5 +1,5 @@
 import { orderUrl } from "@dashboard/orders/urls";
-import { Check, ChevronDown, ChevronRight, ExternalLink } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, ExternalLink, Package } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -14,6 +14,7 @@ import {
   type RouteId,
   updateOrder,
 } from "./api";
+import { type DraftBox } from "./boxes";
 import { isControlClick, startLineDrag, startOrderDrag } from "./dnd";
 import { PreviewImage } from "./preview";
 import { type Run } from "./types";
@@ -115,9 +116,12 @@ interface OrderCardProps {
   lane: string | null;
   busy: boolean;
   run: Run;
-  selected?: boolean;
   selectable?: boolean;
+  box?: DraftBox;
+  boxes?: DraftBox[];
   onToggle?: () => void;
+  /** "" takes the order out of its box, "new" starts a new box for its route. */
+  onPickBox?: (boxId: string) => void;
   footer?: ReactNode;
 }
 
@@ -126,11 +130,15 @@ export const OrderCard = ({
   lane,
   busy,
   run,
-  selected = false,
   selectable = false,
+  box,
+  boxes = [],
   onToggle,
+  onPickBox,
   footer,
 }: OrderCardProps): JSX.Element => {
+  const selected = Boolean(box);
+  const routeBoxes = boxes.filter(item => item.route === lane);
   const [open, setOpen] = useState(order.status === "hand");
   const unit = order.unit;
   const lines = unit ? order.lines.filter(line => unit.skus.includes(line.sku)) : order.lines;
@@ -162,6 +170,7 @@ export const OrderCard = ({
         )}
         <span className={styles.number}>#{order.number}</span>
         {order.store === "books" && <span className={styles.badge}>books</span>}
+        {box && <span className={styles.boxBadge}>{box.name}</span>}
         {order.units.length > 1 && <span className={styles.badge}>split</span>}
         <Link
           to={orderUrl(order.orderId)}
@@ -237,6 +246,26 @@ export const OrderCard = ({
           <option value={HOLD}>Not shipping now</option>
         </select>
       </div>
+      {selectable && onPickBox && (
+        <div className={styles.boxPick}>
+          <Package size={16} />
+          <select
+            className={`${styles.select} ${styles.boxSelect}`}
+            aria-label={`Box for order #${order.number}`}
+            value={box?.id ?? ""}
+            disabled={busy}
+            onChange={event => onPickBox(event.target.value)}
+          >
+            <option value="">Not in a box</option>
+            {routeBoxes.map(item => (
+              <option key={item.id} value={item.id}>
+                {item.name} ({item.orders.length})
+              </option>
+            ))}
+            <option value="new">+ New box</option>
+          </select>
+        </div>
+      )}
       {footer}
       {open && (
         <div className={styles.items}>

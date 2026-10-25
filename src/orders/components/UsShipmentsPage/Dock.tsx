@@ -1,0 +1,336 @@
+import { Button, Input } from "@saleor/macaw-ui-next";
+import { ChevronDown, ChevronUp, Package, Plus, Trash2, X } from "lucide-react";
+import { type DragEvent, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
+
+import { type BoardOrder, type BoxQuote, createShipment, ROUTE_NAMES, type RouteId } from "./api";
+import { type DraftBox } from "./boxes";
+import { DropZone, UK_BOX_VALUE_CAP } from "./Lane";
+import { type Run } from "./types";
+import styles from "./UsShipmentsPage.module.css";
+import { kg, marginTone, usd, usd0 } from "./utils";
+
+const TONE_CLASS = {
+  success1: styles.pillGood,
+  warning1: styles.pillThin,
+  critical1: styles.pillBad,
+  default2: styles.pillNone,
+};
+
+const ROUTES_WITH_BOXES: RouteId[] = ["KZ_box", "UK_box", "AM_box", "KZ_single"];
+
+interface BoxPanelProps {
+  box: DraftBox;
+  orders: BoardOrder[];
+  quote: BoxQuote | null;
+  active: boolean;
+  busy: boolean;
+  run: Run;
+  onActivate: () => void;
+  onRemoveOrder: (number: number) => void;
+  onDelete: () => void;
+  onSent: () => void;
+  onDrop: (event: DragEvent) => void;
+}
+
+const BoxPanel = ({
+  box,
+  orders,
+  quote,
+  active,
+  busy,
+  run,
+  onActivate,
+  onRemoveOrder,
+  onDelete,
+  onSent,
+  onDrop,
+}: BoxPanelProps): JSX.Element => {
+  const [sending, setSending] = useState(false);
+  const [tracking, setTracking] = useState("");
+  const [note, setNote] = useState("");
+  const fresh = quote !== null && Object.keys(quote.orders).length === box.orders.length;
+  const goods = orders.reduce((sum, order) => sum + (order.unit?.goods_usd ?? 0), 0);
+  const capped = box.route === "UK_box" && orders.some(order => order.store !== "books");
+
+  const send = async (): Promise<void> => {
+    const ok = await run(
+      () => createShipment({ route: box.route, orderNumbers: box.orders, tracking, note }),
+      `${box.name} sent: ${box.orders.length} order(s)`,
+    );
+
+    if (ok) {
+      onSent();
+    }
+  };
+
+  return (
+    <DropZone
+      className={`${styles.boxPanel} ${active ? styles.boxPanelActive : ""}`}
+      onDrop={onDrop}
+    >
+      <div className={styles.boxPanelHead}>
+        <Package size={18} />
+        <span className={styles.boxName}>{box.name}</span>
+        <span className={styles.count}>{box.orders.length}</span>
+        <span className={styles.spacer} />
+        {!active && (
+          <button type="button" className={styles.linkButton} onClick={onActivate} title="Clicked cards go here">
+            Use for clicks
+          </button>
+        )}
+        {active && <span className={styles.activeTag}>clicks go here</span>}
+        <button type="button" className={styles.iconButton} onClick={onDelete} aria-label={`Delete ${box.name}`}>
+          <Trash2 size={16} />
+        </button>
+      </div>
+
+      {box.orders.length === 0 ? (
+        <div className={styles.hint}>Drop cards here, or pick this box on a card.</div>
+      ) : (
+        <>
+          <div className={styles.stats}>
+            <span>Weight · goods</span>
+            <b>
+              {kg(fresh ? quote.boxGrams : orders.reduce((sum, order) => sum + (order.unit?.parcel_grams ?? 0), 0))} ·{" "}
+              {usd0(goods)}
+            </b>
+            <span>Postage</span>
+            <b>
+              {fresh ? usd(quote.totalUsd) : "…"}
+              {fresh && box.orders.length > 1 ? ` · ${usd(quote.totalUsd / box.orders.length)} each` : ""}
+              {fresh && quote.cdekBoxes > 0 ? ` · ${quote.cdekBoxes} CDEK` : ""}
+            </b>
+            <span>Net in this box</span>
+            <b>
+              {fresh ? (
+                <>
+                  {usd(quote.netUsd)}{" "}
+                  <span className={`${styles.pill} ${TONE_CLASS[marginTone(quote.margin)]}`}>
+                    {quote.margin === null ? "margin —" : `${Math.round(quote.margin * 100)}%`}
+                  </span>
+                </>
+              ) : (
+                "…"
+              )}
+            </b>
+          </div>
+          {fresh && quote.ordersWithoutCost.length > 0 && (
+            <div className={styles.warn}>
+              No purchase cost (left out of the margin):{" "}
+              {quote.ordersWithoutCost.map(number => `#${number}`).join(", ")}
+            </div>
+          )}
+          {capped && (
+            <div className={styles.cap} title={`UK box goods limit $${UK_BOX_VALUE_CAP}`}>
+              <span
+                className={`${styles.capFill} ${goods > UK_BOX_VALUE_CAP ? styles.capOver : ""}`}
+                style={{ width: `${Math.min(1, goods / UK_BOX_VALUE_CAP) * 100}%` }}
+              />
+              <span className={styles.capText}>
+                {usd0(goods)} of ${UK_BOX_VALUE_CAP} UK limit
+              </span>
+            </div>
+          )}
+          <div className={styles.boxOrders}>
+            {box.orders.map(number => {
+              const detail = fresh ? quote.details[String(number)] : undefined;
+
+              return (
+                <span key={number} className={styles.boxOrder}>
+                  #{number}
+                  {detail && (
+                    <span className={`${styles.pillSmall} ${TONE_CLASS[marginTone(detail.marginInBox)]}`}>
+                      {detail.marginInBox === null ? "?" : `${Math.round(detail.marginInBox * 100)}%`}
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    className={styles.iconButton}
+                    aria-label={`Take #${number} out of ${box.name}`}
+                    onClick={() => onRemoveOrder(number)}
+                  >
+                    <X size={14} />
+                  </button>
+                </span>
+              );
+            })}
+          </div>
+          <div className={styles.boxActions}>
+            <span className={styles.spacer} />
+            <Button size="small" disabled={busy} onClick={() => setSending(value => !value)}>
+              Send this box…
+            </Button>
+          </div>
+          {sending && (
+            <div className={styles.sendForm}>
+              <Input
+                name={`tracking-${box.id}`}
+                label="Tracking of the box (optional)"
+                value={tracking}
+                maxLength={100}
+                onChange={event => setTracking(event.target.value)}
+              />
+              <Input
+                name={`note-${box.id}`}
+                label="Note (optional)"
+                value={note}
+                maxLength={500}
+                onChange={event => setNote(event.target.value)}
+              />
+              <Button disabled={busy} onClick={() => void send()}>
+                Mark {box.orders.length} order(s) as sent in {box.name}
+              </Button>
+            </div>
+          )}
+        </>
+      )}
+    </DropZone>
+  );
+};
+
+interface DockProps {
+  /** The page the dock spans: it is fixed to the bottom of the screen at the page's left edge and width. */
+  anchor: RefObject<HTMLDivElement>;
+  onHeight: (height: number) => void;
+  boxes: DraftBox[];
+  ordersByBox: Record<string, BoardOrder[]>;
+  quotes: Record<string, BoxQuote | null>;
+  activeBoxes: Partial<Record<RouteId, string>>;
+  busy: boolean;
+  run: Run;
+  onCreate: (route: RouteId) => void;
+  onActivate: (box: DraftBox) => void;
+  onRemoveOrder: (box: DraftBox, number: number) => void;
+  onDelete: (box: DraftBox) => void;
+  onSent: (box: DraftBox) => void;
+  onDrop: (box: DraftBox, event: DragEvent) => void;
+}
+
+/** The boxes being packed, docked at the bottom of the screen so cards can be dropped on them from anywhere. */
+export const Dock = ({
+  anchor,
+  onHeight,
+  boxes,
+  ordersByBox,
+  quotes,
+  activeBoxes,
+  busy,
+  run,
+  onCreate,
+  onActivate,
+  onRemoveOrder,
+  onDelete,
+  onSent,
+  onDrop,
+}: DockProps): JSX.Element => {
+  const [open, setOpen] = useState(true);
+  const [frame, setFrame] = useState<{ left: number; width: number } | null>(null);
+  const dockRef = useRef<HTMLDivElement>(null);
+  const packed = boxes.reduce((sum, box) => sum + box.orders.length, 0);
+
+  useLayoutEffect(
+    function followThePage() {
+      const measure = (): void => {
+        const rect = anchor.current?.getBoundingClientRect();
+
+        if (rect) {
+          setFrame({ left: rect.left, width: rect.width });
+        }
+      };
+      const observer = new ResizeObserver(measure);
+
+      if (anchor.current) {
+        observer.observe(anchor.current);
+      }
+
+      window.addEventListener("resize", measure);
+      measure();
+
+      return function stopFollowing(): void {
+        observer.disconnect();
+        window.removeEventListener("resize", measure);
+      };
+    },
+    [anchor],
+  );
+
+  useEffect(
+    function reportHeight() {
+      const node = dockRef.current;
+
+      if (!node) {
+        return;
+      }
+
+      const observer = new ResizeObserver(() => onHeight(node.offsetHeight));
+
+      observer.observe(node);
+      onHeight(node.offsetHeight);
+
+      return function stopReporting(): void {
+        observer.disconnect();
+      };
+    },
+    [onHeight],
+  );
+
+  return (
+    <div
+      ref={dockRef}
+      className={styles.dock}
+      style={frame ? { left: frame.left, width: frame.width } : undefined}
+    >
+      <div className={styles.dockHead}>
+        <span className={styles.boxName}>Boxes being packed</span>
+        <span className={styles.count}>{boxes.length}</span>
+        <span className={styles.hint}>{packed} order(s) packed · drop cards on a box from anywhere</span>
+        <span className={styles.spacer} />
+        {ROUTES_WITH_BOXES.map(route => (
+          <Button
+            key={route}
+            variant="secondary"
+            size="small"
+            disabled={busy}
+            onClick={() => onCreate(route)}
+            icon={<Plus size={14} />}
+          >
+            {ROUTE_NAMES[route]}
+          </Button>
+        ))}
+        <button
+          type="button"
+          className={styles.iconButton}
+          aria-label={open ? "Collapse the boxes" : "Expand the boxes"}
+          onClick={() => setOpen(value => !value)}
+        >
+          {open ? <ChevronDown size={18} /> : <ChevronUp size={18} />}
+        </button>
+      </div>
+      {open && (
+        <div className={styles.dockRow}>
+          {boxes.length === 0 && (
+            <div className={styles.hint}>
+              No boxes yet. Add one with the buttons above, or click a card: it starts a box for its route.
+            </div>
+          )}
+          {boxes.map(box => (
+            <BoxPanel
+              key={box.id}
+              box={box}
+              orders={ordersByBox[box.id] ?? []}
+              quote={quotes[box.id] ?? null}
+              active={activeBoxes[box.route] === box.id}
+              busy={busy}
+              run={run}
+              onActivate={() => onActivate(box)}
+              onRemoveOrder={number => onRemoveOrder(box, number)}
+              onDelete={() => onDelete(box)}
+              onSent={() => onSent(box)}
+              onDrop={event => onDrop(box, event)}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
