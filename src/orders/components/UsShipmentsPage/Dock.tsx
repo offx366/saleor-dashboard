@@ -4,6 +4,7 @@ import { type DragEvent, type ReactNode, type RefObject, useEffect, useLayoutEff
 
 import { type BoardOrder, type BoxQuote, createShipment, ROUTE_NAMES, type RouteId } from "./api";
 import { type DraftBox } from "./boxes";
+import { BreakdownInfo } from "./Breakdown";
 import { DropZone, UK_BOX_VALUE_CAP } from "./Lane";
 import { type Run } from "./types";
 import styles from "./UsShipmentsPage.module.css";
@@ -143,10 +144,11 @@ const BoxPanel = ({
               {parseKg(weight) === undefined && <span className={styles.warn}>0.1–60 kg</span>}
             </span>
             <span>Postage</span>
-            <b>
+            <b className={styles.withInfo}>
               {fresh ? usd(quote.totalUsd) : "…"}
               {fresh && box.orders.length > 1 ? ` · ${usd(quote.totalUsd / box.orders.length)} each` : ""}
               {fresh && quote.cdekBoxes > 0 ? ` · ${quote.cdekBoxes} CDEK` : ""}
+              {fresh && <BreakdownInfo breakdown={quote.breakdown} />}
             </b>
             <span>Net in this box</span>
             <b>

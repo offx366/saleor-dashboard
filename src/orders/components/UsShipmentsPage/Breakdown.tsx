@@ -1,0 +1,124 @@
+import { Info } from "lucide-react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+
+import { type CostBreakdown, ROUTE_NAMES } from "./api";
+import styles from "./UsShipmentsPage.module.css";
+import { kg, usd } from "./utils";
+
+const WIDTH_PX = 460;
+const GAP = 8;
+
+interface Place {
+  left: number;
+  top?: number;
+  bottom?: number;
+}
+
+/** Below the icon, or above it when the icon sits in the lower half of the screen (the dock). */
+const placeNear = (rect: DOMRect): Place => {
+  const left = Math.min(Math.max(GAP * 2, rect.left - WIDTH_PX / 2), window.innerWidth - WIDTH_PX - GAP * 2);
+
+  return rect.top > window.innerHeight / 2
+    ? { left, bottom: window.innerHeight - rect.top + GAP }
+    : { left, top: rect.bottom + GAP };
+};
+
+/** An info icon that shows what a box costs, leg by leg, while hovered (or after a click). */
+export const BreakdownInfo = ({ breakdown }: { breakdown: CostBreakdown | null | undefined }): JSX.Element | null => {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [hover, setHover] = useState(false);
+  const [pinned, setPinned] = useState(false);
+  const [place, setPlace] = useState<Place | null>(null);
+  const open = (hover || pinned) && Boolean(breakdown);
+
+  useLayoutEffect(
+    function placePanel() {
+      if (open && trigger.current) {
+        setPlace(placeNear(trigger.current.getBoundingClientRect()));
+      }
+    },
+    [open],
+  );
+
+  if (!breakdown) {
+    return null;
+  }
+
+  return (
+    <>
+      <button
+        ref={trigger}
+        type="button"
+        className={styles.infoButton}
+        aria-label="What this postage is made of"
+        aria-expanded={open}
+        onMouseEnter={() => setHover(true)}
+        onMouseLeave={() => setHover(false)}
+        onFocus={() => setHover(true)}
+        onBlur={() => {
+          setHover(false);
+          setPinned(false);
+        }}
+        onClick={() => setPinned(value => !value)}
+      >
+        <Info size={15} />
+      </button>
+      {open &&
+        place &&
+        createPortal(
+          <div className={styles.breakdown} style={{ ...place, width: WIDTH_PX }} role="tooltip">
+            <div className={styles.breakdownHead}>
+              {ROUTE_NAMES[breakdown.route] ?? breakdown.route} · {kg(breakdown.boxGrams)} ·{" "}
+              {breakdown.orders.length} order(s)
+            </div>
+            <table className={styles.breakdownTable}>
+              <tbody>
+                {breakdown.items.map(item => (
+                  <tr key={item.label}>
+                    <td>
+                      {item.label}
+                      {item.detail && <div className={styles.breakdownDetail}>{item.detail}</div>}
+                    </td>
+                    <td className={styles.breakdownUsd}>{usd(item.usd)}</td>
+                  </tr>
+                ))}
+                <tr className={styles.breakdownTotal}>
+                  <td>Total to the buyers</td>
+                  <td className={styles.breakdownUsd}>
+                    {usd(breakdown.totalUsd)}
+                    {breakdown.orders.length > 1 && (
+                      <div className={styles.breakdownDetail}>
+                        {usd(breakdown.totalUsd / breakdown.orders.length)} per order
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+            <div className={styles.breakdownSub}>Per order</div>
+            <table className={styles.breakdownTable}>
+              <tbody>
+                {breakdown.orders.map(order => (
+                  <tr key={order.number}>
+                    <td>
+                      #{order.number} · {kg(order.grams)}
+                      <div className={styles.breakdownDetail}>
+                        {order.prepUsd > 0 ? `prep ${usd(order.prepUsd)} · ` : ""}
+                        {order.lastLabel}
+                      </div>
+                    </td>
+                    <td className={styles.breakdownUsd}>{usd(order.prepUsd + order.lastUsd)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <div className={styles.breakdownDetail}>
+              The shared legs ({usd(breakdown.sharedUsd)}) are split between the orders by weight.
+            </div>
+          </div>,
+          document.body,
+        )}
+    </>
+  );
+};

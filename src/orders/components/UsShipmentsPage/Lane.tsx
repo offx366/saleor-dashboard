@@ -2,6 +2,7 @@ import { type DragEvent, type ReactNode, useEffect, useState } from "react";
 
 import { ROUTE_NAMES, type RouteBox } from "./api";
 import { type DraftBox } from "./boxes";
+import { BreakdownInfo } from "./Breakdown";
 import { isOurDrag } from "./dnd";
 import { OrderCard } from "./OrderCard";
 import { type Run } from "./types";
@@ -84,7 +85,10 @@ export const Lane = ({ box, busy, run, boxes, boxOf, onToggle, onPickBox, onDrop
         <div className={styles.chips}>
           <span className={styles.chip}>{kg(box.boxGrams)}</span>
           <span className={styles.chip}>goods {usd0(box.goodsUsd)}</span>
-          <span className={styles.chip}>post ≈ {usd0(box.estCostUsd)}</span>
+          <span className={`${styles.chip} ${styles.withInfo}`}>
+            post ≈ {usd0(box.estCostUsd)}
+            <BreakdownInfo breakdown={box.breakdown} />
+          </span>
           {box.cdekBoxes > 0 && <span className={styles.chip}>{box.cdekBoxes} CDEK</span>}
         </div>
         {box.valueWarning && <div className={styles.warn}>{box.valueWarning}</div>}

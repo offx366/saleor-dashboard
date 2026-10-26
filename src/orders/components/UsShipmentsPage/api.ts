@@ -66,11 +66,36 @@ export interface BoardOrder {
   unit?: BoardUnit;
 }
 
+export interface BreakdownItem {
+  label: string;
+  usd: number;
+  detail: string;
+}
+
+export interface BreakdownOrder {
+  number: number;
+  grams: number;
+  prepUsd: number;
+  lastUsd: number;
+  lastLabel: string;
+}
+
+/** What a box costs, leg by leg; the items add up to totalUsd. */
+export interface CostBreakdown {
+  route: RouteId;
+  boxGrams: number;
+  sharedUsd: number;
+  items: BreakdownItem[];
+  orders: BreakdownOrder[];
+  totalUsd: number;
+}
+
 export interface RouteBox {
   route: RouteId;
   label: string;
   ready: BoardOrder[];
   waiting: BoardOrder[];
+  breakdown?: CostBreakdown | null;
   boxGrams: number;
   cdekBoxes: number;
   goodsUsd: number;
@@ -164,6 +189,7 @@ export interface BoxQuote {
   boxGrams: number;
   /** boxGrams is the weighed weight, not the estimate. */
   weighed?: boolean;
+  breakdown?: CostBreakdown | null;
   goodsUsd: number;
   revenueUsd: number;
   netUsd: number;
