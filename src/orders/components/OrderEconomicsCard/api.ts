@@ -3,7 +3,7 @@ import { createFetch } from "@dashboard/legacy-sdk";
 const ORDER_OPS_API = "https://api.ruslibrary.com/order-ops/api";
 const authenticatedFetch = createFetch({ refreshOnUnauthorized: false });
 
-export type RouteId = "AM_box" | "KZ_box" | "KZ_single" | "UK_box";
+export type RouteId = "AM_box" | "KZ_box" | "KZ_single" | "UK_box" | "PL_box";
 /** Not shipping now (cancelled, waiting, banned): the order leaves every box. */
 export const HOLD = "HOLD";
 export type RouteChoice = RouteId | typeof HOLD;

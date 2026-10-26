@@ -3,15 +3,16 @@ import { createFetch } from "@dashboard/legacy-sdk";
 const ORDER_OPS_API = "https://api.ruslibrary.com/order-ops/api";
 const authenticatedFetch = createFetch({ refreshOnUnauthorized: false });
 
-export type RouteId = "AM_box" | "KZ_box" | "KZ_single" | "UK_box";
+export type RouteId = "AM_box" | "KZ_box" | "KZ_single" | "UK_box" | "PL_box";
 export const HOLD = "HOLD";
 export type RouteChoice = RouteId | typeof HOLD;
-export const ROUTE_IDS: RouteId[] = ["KZ_box", "UK_box", "AM_box", "KZ_single"];
+export const ROUTE_IDS: RouteId[] = ["KZ_box", "UK_box", "PL_box", "AM_box", "KZ_single"];
 export const ROUTE_NAMES: Record<RouteId, string> = {
   KZ_box: "Kazakhstan box",
   KZ_single: "Kazakhstan packet",
   UK_box: "UK box",
   AM_box: "Armenia box",
+  PL_box: "Poland box (Meest)",
 };
 
 export interface BoardLine {

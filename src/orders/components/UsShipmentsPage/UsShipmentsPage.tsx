@@ -42,6 +42,8 @@ import { type Run } from "./types";
 import styles from "./UsShipmentsPage.module.css";
 import { describeSplit, lineChanges, splitChanges } from "./utils";
 
+const SPARE_ROUTES: RouteId[] = ["KZ_single", "AM_box"];
+
 const EDGE_PX = 90;
 const MAX_SCROLL_STEP = 22;
 
@@ -332,11 +334,13 @@ export const UsShipmentsPage = (): JSX.Element => {
     }
   };
 
+  // Kazakhstan packets and Armenia (books, now mostly via Poland) get a lane only when they hold orders.
   const lanes = (board?.routes ?? []).filter(
-    box => box.route !== "KZ_single" || box.ready.length > 0 || box.waiting.length > 0,
+    box => !SPARE_ROUTES.includes(box.route) || box.ready.length > 0 || box.waiting.length > 0,
   );
-  const packet = (board?.routes ?? []).find(box => box.route === "KZ_single");
-  const packetEmpty = !packet || (packet.ready.length === 0 && packet.waiting.length === 0);
+  const isEmpty = (route: RouteId): boolean => !lanes.some(box => box.route === route);
+  const packetEmpty = isEmpty("KZ_single");
+  const armeniaEmpty = isEmpty("AM_box");
   const ordersByBox = Object.fromEntries(
     boxes.map(box => {
       const lane = board?.routes.find(route => route.route === box.route);
@@ -393,6 +397,12 @@ export const UsShipmentsPage = (): JSX.Element => {
                   <DropZone className={styles.target} onDrop={event => void changeRoute("KZ_single", event)}>
                     <div className={styles.targetTitle}>{ROUTE_NAMES.KZ_single}</div>
                     <div className={styles.hint}>Drop here to send straight to the buyer by Kazpost</div>
+                  </DropZone>
+                )}
+                {armeniaEmpty && (
+                  <DropZone className={styles.target} onDrop={event => void changeRoute("AM_box", event)}>
+                    <div className={styles.targetTitle}>{ROUTE_NAMES.AM_box}</div>
+                    <div className={styles.hint}>Drop a book order here to send it via Armenia</div>
                   </DropZone>
                 )}
                 <DropZone className={styles.target} onDrop={event => void changeRoute(null, event)}>
