@@ -7,6 +7,7 @@ import {
   pruneBoxes,
   putInBox,
   repairName,
+  setBoxGrams,
   takeOut,
 } from "./boxes";
 
@@ -65,5 +66,16 @@ describe("repairName", () => {
 
     expect(repairName(box).name).toBe("Poland box (Meest) 1");
     expect(repairName({ ...box, name: "Poland box (Meest) 2" }).name).toBe("Poland box (Meest) 2");
+  });
+});
+
+describe("weighed boxes", () => {
+  it("keeps the weight until the box contents change", () => {
+    const { boxes, box } = createBox(empty, "PL_box");
+    const filled = setBoxGrams(putInBox(putInBox(boxes, box.id, 774), box.id, 776), box.id, 4950);
+
+    expect(filled[0].grams).toBe(4950);
+    expect(putInBox(filled, box.id, 776)[0].grams).toBe(4950);
+    expect(takeOut(filled, 776)[0].grams).toBeNull();
   });
 });

@@ -27,10 +27,22 @@ interface BoxPanelProps {
   run: Run;
   onActivate: () => void;
   onRemoveOrder: (number: number) => void;
+  onWeigh: (grams: number | null) => void;
   onDelete: () => void;
   onSent: () => void;
   onDrop: (event: DragEvent) => void;
 }
+
+/** "4.95" or "4,95" kg -> grams; empty clears the weighed weight. */
+const parseKg = (text: string): number | null | undefined => {
+  const value = Number(text.trim().replace(",", "."));
+
+  if (text.trim() === "") {
+    return null;
+  }
+
+  return Number.isFinite(value) && value >= 0.1 && value <= 60 ? Math.round(value * 1000) : undefined;
+};
 
 const BoxPanel = ({
   box,
@@ -41,11 +53,28 @@ const BoxPanel = ({
   run,
   onActivate,
   onRemoveOrder,
+  onWeigh,
   onDelete,
   onSent,
   onDrop,
 }: BoxPanelProps): JSX.Element => {
   const [sending, setSending] = useState(false);
+  const [weight, setWeight] = useState(box.grams ? String(box.grams / 1000) : "");
+
+  useEffect(
+    function followBoxWeight() {
+      setWeight(box.grams ? String(box.grams / 1000) : "");
+    },
+    [box.grams],
+  );
+
+  const commitWeight = (): void => {
+    const grams = parseKg(weight);
+
+    if (grams !== undefined && grams !== (box.grams ?? null)) {
+      onWeigh(grams);
+    }
+  };
   const [tracking, setTracking] = useState("");
   const [note, setNote] = useState("");
   const fresh = quote !== null && Object.keys(quote.orders).length === box.orders.length;
@@ -54,7 +83,7 @@ const BoxPanel = ({
 
   const send = async (): Promise<void> => {
     const ok = await run(
-      () => createShipment({ route: box.route, orderNumbers: box.orders, tracking, note }),
+      () => createShipment({ route: box.route, orderNumbers: box.orders, tracking, note, boxGrams: box.grams }),
       `${box.name} sent: ${box.orders.length} order(s)`,
     );
 
@@ -91,9 +120,28 @@ const BoxPanel = ({
           <div className={styles.stats}>
             <span>Weight · goods</span>
             <b>
-              {kg(fresh ? quote.boxGrams : orders.reduce((sum, order) => sum + (order.unit?.parcel_grams ?? 0), 0))} ·{" "}
-              {usd0(goods)}
+              {kg(fresh ? quote.boxGrams : orders.reduce((sum, order) => sum + (order.unit?.parcel_grams ?? 0), 0))}
+              {fresh && quote.weighed ? " weighed" : " est."} · {usd0(goods)}
             </b>
+            <span>On the scales</span>
+            <span className={styles.weighRow}>
+              <input
+                className={`${styles.select} ${styles.weighInput}`}
+                inputMode="decimal"
+                placeholder="kg"
+                aria-label={`Weighed weight of ${box.name}, kg`}
+                value={weight}
+                disabled={busy}
+                onChange={event => setWeight(event.target.value)}
+                onBlur={commitWeight}
+                onKeyDown={event => {
+                  if (event.key === "Enter") {
+                    commitWeight();
+                  }
+                }}
+              />
+              {parseKg(weight) === undefined && <span className={styles.warn}>0.1–60 kg</span>}
+            </span>
             <span>Postage</span>
             <b>
               {fresh ? usd(quote.totalUsd) : "…"}
@@ -211,6 +259,7 @@ interface DockProps {
   onCreate: (route: RouteId) => void;
   onActivate: (box: DraftBox) => void;
   onRemoveOrder: (box: DraftBox, number: number) => void;
+  onWeigh: (box: DraftBox, grams: number | null) => void;
   onDelete: (box: DraftBox) => void;
   onSent: (box: DraftBox) => void;
   onDrop: (box: DraftBox, event: DragEvent) => void;
@@ -232,6 +281,7 @@ export const Dock = ({
   onCreate,
   onActivate,
   onRemoveOrder,
+  onWeigh,
   onDelete,
   onSent,
   onDrop,
@@ -344,6 +394,7 @@ export const Dock = ({
               run={run}
               onActivate={() => onActivate(box)}
               onRemoveOrder={number => onRemoveOrder(box, number)}
+              onWeigh={grams => onWeigh(box, grams)}
               onDelete={() => onDelete(box)}
               onSent={() => onSent(box)}
               onDrop={event => onDrop(box, event)}

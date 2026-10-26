@@ -29,7 +29,9 @@ import {
   pruneBoxes,
   putInBox,
   saveBoxes,
+  setBoxGrams,
   takeOut,
+  withOrders,
 } from "./boxes";
 import { readDrop } from "./dnd";
 import { Dock } from "./Dock";
@@ -110,7 +112,7 @@ export const UsShipmentsPage = (): JSX.Element => {
 
   // Boxes only keep orders still ready on their route.
   const boxes = useMemo(() => (board ? pruneBoxes(rawBoxes, board) : rawBoxes), [board, rawBoxes]);
-  const boxesKey = JSON.stringify(boxes.map(box => [box.id, box.route, [...box.orders].sort()]));
+  const boxesKey = JSON.stringify(boxes.map(box => [box.id, box.route, [...box.orders].sort(), box.grams ?? null]));
 
   useEffect(
     function quoteBoxesBeingPacked() {
@@ -121,7 +123,7 @@ export const UsShipmentsPage = (): JSX.Element => {
             return;
           }
 
-          quoteBox(box.route, box.orders)
+          quoteBox(box.route, box.orders, box.grams)
             .then(quote => setQuotes(current => ({ ...current, [box.id]: quote })))
             .catch(() => setQuotes(current => ({ ...current, [box.id]: null })));
         });
@@ -506,10 +508,11 @@ export const UsShipmentsPage = (): JSX.Element => {
               onRemoveOrder={(box, number) =>
                 setBoxes(current =>
                   current.map(item =>
-                    item.id === box.id ? { ...item, orders: item.orders.filter(n => n !== number) } : item,
+                    item.id === box.id ? withOrders(item, item.orders.filter(n => n !== number)) : item,
                   ),
                 )
               }
+              onWeigh={(box, grams) => setBoxes(current => setBoxGrams(current, box.id, grams))}
               onDelete={box => setBoxes(current => current.filter(item => item.id !== box.id))}
               onSent={box => setBoxes(current => current.filter(item => item.id !== box.id))}
               onDrop={(box, event) => void dropOnBox(box, event)}

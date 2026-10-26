@@ -763,3 +763,13 @@
   background: var(--mu-colors-background-default1);
   font-size: 14px;
 }
+
+.weighRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.weighInput {
+  width: 90px;
+}

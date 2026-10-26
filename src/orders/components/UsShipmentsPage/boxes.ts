@@ -6,6 +6,8 @@ export interface DraftBox {
   route: RouteId;
   name: string;
   orders: number[];
+  /** Weight of the packed box on the scales, grams; null while only estimated. */
+  grams?: number | null;
 }
 
 const STORAGE_KEY = "ghw-us-shipments-boxes-v1";
@@ -52,15 +54,21 @@ export const createBox = (boxes: DraftBox[], route: RouteId): { boxes: DraftBox[
 };
 
 /** An order sits in at most one box: putting it in one takes it out of the others. */
+/** New contents: a weight taken on the scales no longer holds once an order goes in or out. */
+export const withOrders = (box: DraftBox, orders: number[]): DraftBox =>
+  orders.length === box.orders.length && orders.every(number => box.orders.includes(number))
+    ? box
+    : { ...box, orders, grams: null };
+
 export const putInBox = (boxes: DraftBox[], boxId: string, number: number): DraftBox[] =>
   boxes.map(box =>
     box.id === boxId
-      ? { ...box, orders: box.orders.includes(number) ? box.orders : [...box.orders, number] }
-      : { ...box, orders: box.orders.filter(n => n !== number) },
+      ? withOrders(box, box.orders.includes(number) ? box.orders : [...box.orders, number])
+      : withOrders(box, box.orders.filter(n => n !== number)),
   );
 
 export const takeOut = (boxes: DraftBox[], number: number): DraftBox[] =>
-  boxes.map(box => ({ ...box, orders: box.orders.filter(n => n !== number) }));
+  boxes.map(box => withOrders(box, box.orders.filter(n => n !== number)));
 
 export const boxOf = (boxes: DraftBox[], number: number, route: RouteId): DraftBox | undefined =>
   boxes.find(box => box.route === route && box.orders.includes(number));
@@ -71,7 +79,7 @@ export const pruneBoxes = (boxes: DraftBox[], board: Board): DraftBox[] =>
     const lane = board.routes.find(route => route.route === box.route);
     const ready = new Set((lane?.ready ?? []).map(order => order.number));
 
-    return { ...box, orders: box.orders.filter(number => ready.has(number)) };
+    return withOrders(box, box.orders.filter(number => ready.has(number)));
   });
 
 /** Draft boxes laid out as the automatic distribution proposes, numbered per route. */
@@ -81,3 +89,6 @@ export const boxesFromProposal = (proposal: ProposalBox[]): DraftBox[] =>
 
     return [...created.boxes.slice(0, -1), { ...created.box, orders: [...item.orders] }];
   }, []);
+
+export const setBoxGrams = (boxes: DraftBox[], boxId: string, grams: number | null): DraftBox[] =>
+  boxes.map(box => (box.id === boxId ? { ...box, grams } : box));

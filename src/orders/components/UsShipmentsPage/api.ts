@@ -135,6 +135,7 @@ export const createShipment = (body: {
   orderNumbers: number[];
   tracking: string;
   note: string;
+  boxGrams?: number | null;
 }): Promise<Board> => post("us-shipment-create", body);
 
 export const updateShipment = (body: {
@@ -161,6 +162,8 @@ export interface BoxQuote {
   details: Record<string, BoxQuoteLine>;
   totalUsd: number;
   boxGrams: number;
+  /** boxGrams is the weighed weight, not the estimate. */
+  weighed?: boolean;
   goodsUsd: number;
   revenueUsd: number;
   netUsd: number;
@@ -171,11 +174,15 @@ export interface BoxQuote {
   tier: { stepGrams: number; overGrams: number; savingUsd: number } | null;
 }
 
-export const quoteBox = async (route: RouteId, orderNumbers: number[]): Promise<BoxQuote> => {
+export const quoteBox = async (
+  route: RouteId,
+  orderNumbers: number[],
+  boxGrams?: number | null,
+): Promise<BoxQuote> => {
   const response = await authenticatedFetch(`${ORDER_OPS_API}/us-box-quote`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ route, orderNumbers }),
+    body: JSON.stringify({ route, orderNumbers, boxGrams: boxGrams ?? null }),
   });
   const payload = (await response.json().catch(() => ({}))) as { quote?: BoxQuote; error?: string };
 
