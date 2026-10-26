@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
-import { type Shipment } from "./api";
+import { type RouteBox, type Shipment } from "./api";
 import { SentBoxes } from "./SentBoxes";
 
 const shipment: Shipment = {
@@ -63,5 +63,34 @@ describe("SentBoxes", () => {
 
     fireEvent.click(screen.getByText("Delivered · 0"));
     expect(screen.queryByText("Box #2")).toBeNull();
+  });
+});
+
+describe("SentBoxes: adding to a sent box", () => {
+  it("offers the ready orders of the box's route and adds the chosen one", () => {
+    const run = jest.fn().mockResolvedValue(true);
+    const routes = [
+      {
+        route: "UK_box",
+        label: "UK",
+        ready: [{ number: 839, customer: "Lienisdey Hernandez", parcelGrams: 300, unit: null }],
+        waiting: [],
+        boxGrams: 0,
+        cdekBoxes: 0,
+        goodsUsd: 0,
+        estCostUsd: 0,
+        valueWarning: null,
+      },
+    ] as unknown as RouteBox[];
+
+    render(
+      <MemoryRouter>
+        <SentBoxes shipments={[shipment]} routes={routes} busy={false} run={run} />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Box #2/ }));
+    fireEvent.change(screen.getByLabelText("Add an order to Box #2"), { target: { value: "839" } });
+
+    expect(run).toHaveBeenCalledWith(expect.any(Function), "#839 added to Box #2; the box is priced again");
   });
 });

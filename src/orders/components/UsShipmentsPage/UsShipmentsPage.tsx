@@ -12,6 +12,7 @@ import {
   type Board,
   type BoardOrder,
   type BoxQuote,
+  changeShipment,
   fetchBoard,
   HOLD,
   quoteBox,
@@ -281,7 +282,12 @@ export const UsShipmentsPage = (): JSX.Element => {
   };
 
   const pickBox = (route: RouteId, number: number, boxId: string): void => {
-    if (!boxId) {
+    if (boxId.startsWith("sent:")) {
+      const id = Number(boxId.slice(5));
+
+      setBoxes(current => takeOut(current, number));
+      void run(() => changeShipment(id, { add: [number] }), `#${number} added to Box #${id}; the box is priced again`);
+    } else if (!boxId) {
       setBoxes(current => takeOut(current, number));
     } else if (boxId === "new") {
       const created = createBox(rawBoxes, route);
@@ -344,6 +350,7 @@ export const UsShipmentsPage = (): JSX.Element => {
   };
 
   // Kazakhstan packets and Armenia (books, now mostly via Poland) get a lane only when they hold orders.
+  const openShipments = (board?.shipments ?? []).filter(item => item.status !== "delivered");
   const lanes = (board?.routes ?? []).filter(
     box => !SPARE_ROUTES.includes(box.route) || box.ready.length > 0 || box.waiting.length > 0,
   );
@@ -410,6 +417,7 @@ export const UsShipmentsPage = (): JSX.Element => {
                       busy={busy}
                       run={run}
                       boxes={boxes}
+                      sentBoxes={openShipments.filter(item => item.route === box.route)}
                       boxOf={number => boxOf(boxes, number, box.route)}
                       onToggle={number => toggle(box.route, number)}
                       onPickBox={(number, boxId) => pickBox(box.route, number, boxId)}
@@ -546,7 +554,7 @@ export const UsShipmentsPage = (): JSX.Element => {
                     <DashboardCard.Title>Sent boxes</DashboardCard.Title>
                   </DashboardCard.Header>
                   <DashboardCard.Content>
-                    <SentBoxes shipments={board.shipments} busy={busy} run={run} />
+                    <SentBoxes shipments={board.shipments} routes={board.routes} busy={busy} run={run} />
                   </DashboardCard.Content>
                 </DashboardCard>
               </>

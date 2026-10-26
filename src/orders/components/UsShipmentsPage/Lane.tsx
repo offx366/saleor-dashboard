@@ -1,6 +1,6 @@
 import { type DragEvent, type ReactNode, useEffect, useState } from "react";
 
-import { ROUTE_NAMES, type RouteBox } from "./api";
+import { ROUTE_NAMES, type RouteBox, type Shipment } from "./api";
 import { type DraftBox } from "./boxes";
 import { BreakdownInfo } from "./Breakdown";
 import { isOurDrag } from "./dnd";
@@ -65,13 +65,24 @@ interface LaneProps {
   busy: boolean;
   run: Run;
   boxes: DraftBox[];
+  sentBoxes?: Shipment[];
   boxOf: (number: number) => DraftBox | undefined;
   onToggle: (number: number) => void;
   onPickBox: (number: number, boxId: string) => void;
   onDrop: (event: DragEvent) => void;
 }
 
-export const Lane = ({ box, busy, run, boxes, boxOf, onToggle, onPickBox, onDrop }: LaneProps): JSX.Element => {
+export const Lane = ({
+  box,
+  busy,
+  run,
+  boxes,
+  sentBoxes = [],
+  boxOf,
+  onToggle,
+  onPickBox,
+  onDrop,
+}: LaneProps): JSX.Element => {
   const packed = box.ready.filter(order => boxOf(order.number)).length;
 
   return (
@@ -105,6 +116,7 @@ export const Lane = ({ box, busy, run, boxes, boxOf, onToggle, onPickBox, onDrop
             selectable
             box={boxOf(order.number)}
             boxes={boxes}
+            sentBoxes={sentBoxes}
             onToggle={() => onToggle(order.number)}
             onPickBox={boxId => onPickBox(order.number, boxId)}
           />

@@ -1,14 +1,17 @@
 import { orderUrl } from "@dashboard/orders/urls";
 import { Button, Text } from "@saleor/macaw-ui-next";
-import { ChevronDown, ChevronRight, ExternalLink, MessageSquare, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronRight, ExternalLink, MessageSquare, Plus, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import {
   addComment,
+  type BoardOrder,
+  changeShipment,
   deleteComment,
   deleteShipment,
   ROUTE_NAMES,
+  type RouteBox,
   type Shipment,
   SHIPMENT_STATUS_NAMES,
   SHIPMENT_STATUSES,
@@ -17,6 +20,8 @@ import {
   updateShipment,
 } from "./api";
 import { BreakdownTable } from "./Breakdown";
+import { readDrop } from "./dnd";
+import { DropZone } from "./Lane";
 import { PreviewImage } from "./preview";
 import { type Run } from "./types";
 import styles from "./UsShipmentsPage.module.css";
@@ -58,7 +63,13 @@ const boxMargin = (orders: ShipmentOrder[]): { net: number; margin: number } | n
   return { net, margin: net / revenue };
 };
 
-const OrderBlock = ({ order }: { order: ShipmentOrder }): JSX.Element => (
+interface OrderBlockProps {
+  order: ShipmentOrder;
+  busy: boolean;
+  onTakeOut?: () => void;
+}
+
+const OrderBlock = ({ order, busy, onTakeOut }: OrderBlockProps): JSX.Element => (
   <div className={styles.sentOrder}>
     <div className={styles.sentOrderHead}>
       <b>#{order.number}</b>
@@ -85,6 +96,18 @@ const OrderBlock = ({ order }: { order: ShipmentOrder }): JSX.Element => (
           {order.margin === null ? "margin —" : `${Math.round(order.margin * 100)}%`}
         </span>
       )}
+      {onTakeOut && (
+        <button
+          type="button"
+          className={styles.iconButton}
+          aria-label={`Take #${order.number} out of the box`}
+          title="Take out of this box: the order goes back to the open boxes"
+          disabled={busy}
+          onClick={onTakeOut}
+        >
+          <X size={14} />
+        </button>
+      )}
     </div>
     <div className={styles.sentItems}>
       {order.lines.map(line => (
@@ -102,11 +125,13 @@ const OrderBlock = ({ order }: { order: ShipmentOrder }): JSX.Element => (
 
 interface ShipmentCardProps {
   shipment: Shipment;
+  /** Ready orders on the box's route that could still go in. */
+  candidates: BoardOrder[];
   busy: boolean;
   run: Run;
 }
 
-const ShipmentCard = ({ shipment, busy, run }: ShipmentCardProps): JSX.Element => {
+const ShipmentCard = ({ shipment, candidates, busy, run }: ShipmentCardProps): JSX.Element => {
   const [open, setOpen] = useState(false);
   const [actual, setActual] = useState(shipment.actualCostUsd !== null ? String(shipment.actualCostUsd) : "");
   const [tracking, setTracking] = useState(shipment.tracking ?? "");
@@ -119,6 +144,14 @@ const ShipmentCard = ({ shipment, busy, run }: ShipmentCardProps): JSX.Element =
   const result = boxMargin(details);
   const cost = shipment.actualCostUsd ?? shipment.estCostUsd;
   const name = `Box #${shipment.id}`;
+  const open_ = status !== "delivered";
+  const add = (numbers: number[]): void =>
+    void run(
+      () => changeShipment(shipment.id, { add: numbers }),
+      `${numbers.map(n => `#${n}`).join(", ")} added to ${name}; the box is priced again`,
+    );
+  const takeOut = (number: number): void =>
+    void run(() => changeShipment(shipment.id, { remove: [number] }), `#${number} taken out of ${name}`);
 
   const save = (): void =>
     void run(
@@ -138,7 +171,16 @@ const ShipmentCard = ({ shipment, busy, run }: ShipmentCardProps): JSX.Element =
   };
 
   return (
-    <div className={`${styles.sentCard} ${open ? styles.sentCardOpen : ""}`}>
+    <DropZone
+      className={`${styles.sentCard} ${open ? styles.sentCardOpen : ""}`}
+      onDrop={event => {
+        const payload = readDrop(event);
+
+        if (payload?.type === "order" && open_ && !shipment.orders.includes(payload.number)) {
+          add([payload.number]);
+        }
+      }}
+    >
       <div
         className={styles.sentHead}
         role="button"
@@ -212,9 +254,40 @@ const ShipmentCard = ({ shipment, busy, run }: ShipmentCardProps): JSX.Element =
         <div className={styles.sentBody}>
           <div className={styles.sentOrders}>
             {details.length > 0 ? (
-              details.map(order => <OrderBlock key={order.number} order={order} />)
+              details.map(order => (
+                <OrderBlock
+                  key={order.number}
+                  order={order}
+                  busy={busy}
+                  onTakeOut={open_ ? () => takeOut(order.number) : undefined}
+                />
+              ))
             ) : (
               <Text size={2}>{shipment.orders.map(number => `#${number}`).join(", ")}</Text>
+            )}
+            {open_ && (
+              <div className={styles.sentAdd}>
+                <Plus size={16} />
+                <select
+                  className={styles.select}
+                  aria-label={`Add an order to ${name}`}
+                  value=""
+                  disabled={busy || candidates.length === 0}
+                  onChange={event => event.target.value && add([Number(event.target.value)])}
+                >
+                  <option value="">
+                    {candidates.length
+                      ? `Add an order to this box (${candidates.length} ready on this route)…`
+                      : "No ready orders on this route to add"}
+                  </option>
+                  {candidates.map(order => (
+                    <option key={order.number} value={order.number}>
+                      #{order.number} · {order.customer || "—"} · {kg(order.unit?.parcel_grams ?? order.parcelGrams)}
+                    </option>
+                  ))}
+                </select>
+                <span className={styles.hint}>or drag a card onto this box</span>
+              </div>
             )}
           </div>
 
@@ -347,7 +420,7 @@ const ShipmentCard = ({ shipment, busy, run }: ShipmentCardProps): JSX.Element =
           </div>
         </div>
       )}
-    </div>
+    </DropZone>
   );
 };
 
@@ -355,11 +428,13 @@ type Filter = "all" | "moving" | "delivered";
 
 interface SentBoxesProps {
   shipments: Shipment[];
+  /** The open lanes: their ready orders can still go into a sent box. */
+  routes?: RouteBox[];
   busy: boolean;
   run: Run;
 }
 
-export const SentBoxes = ({ shipments, busy, run }: SentBoxesProps): JSX.Element => {
+export const SentBoxes = ({ shipments, routes = [], busy, run }: SentBoxesProps): JSX.Element => {
   const [filter, setFilter] = useState<Filter>("all");
 
   if (shipments.length === 0) {
@@ -398,7 +473,13 @@ export const SentBoxes = ({ shipments, busy, run }: SentBoxesProps): JSX.Element
         ))}
       </div>
       {shown.map(shipment => (
-        <ShipmentCard key={shipment.id} shipment={shipment} busy={busy} run={run} />
+        <ShipmentCard
+          key={shipment.id}
+          shipment={shipment}
+          candidates={routes.find(route => route.route === shipment.route)?.ready ?? []}
+          busy={busy}
+          run={run}
+        />
       ))}
     </div>
   );

@@ -13,6 +13,7 @@ import {
   ROUTE_NAMES,
   type RouteChoice,
   type RouteId,
+  type Shipment,
   updateOrder,
 } from "./api";
 import { type DraftBox } from "./boxes";
@@ -118,6 +119,8 @@ interface OrderCardProps {
   selectable?: boolean;
   box?: DraftBox;
   boxes?: DraftBox[];
+  /** Boxes on this route already sent and not delivered: the order can still go in. */
+  sentBoxes?: Shipment[];
   onToggle?: () => void;
   /** "" takes the order out of its box, "new" starts a new box for its route. */
   onPickBox?: (boxId: string) => void;
@@ -132,6 +135,7 @@ export const OrderCard = ({
   selectable = false,
   box,
   boxes = [],
+  sentBoxes = [],
   onToggle,
   onPickBox,
   footer,
@@ -262,6 +266,11 @@ export const OrderCard = ({
               </option>
             ))}
             <option value="new">+ New box</option>
+            {sentBoxes.map(item => (
+              <option key={`sent-${item.id}`} value={`sent:${item.id}`}>
+                Box #{item.id} · already sent ({item.orders.length}) — add to it
+              </option>
+            ))}
           </select>
         </div>
       )}

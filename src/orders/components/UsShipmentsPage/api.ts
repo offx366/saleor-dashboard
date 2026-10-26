@@ -229,6 +229,10 @@ export const updateShipment = (body: {
   status?: ShipmentStatus;
 }): Promise<Board> => post("us-shipment-update", body);
 
+/** Put more orders into a box already sent, or take some out; the box is priced again. */
+export const changeShipment = (id: number, change: { add?: number[]; remove?: number[] }): Promise<Board> =>
+  post("us-shipment-change", { id, ...change });
+
 export const addComment = (id: number, body: string): Promise<Board> => post("us-shipment-comment", { id, body });
 
 export const deleteComment = (commentId: number): Promise<Board> =>

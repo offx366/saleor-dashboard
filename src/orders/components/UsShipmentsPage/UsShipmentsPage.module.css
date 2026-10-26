@@ -1144,3 +1144,13 @@
   width: 100%;
   padding-right: 10px;
 }
+
+.sentAdd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px dashed var(--mu-colors-border-default1);
+}
