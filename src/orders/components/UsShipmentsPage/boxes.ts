@@ -10,12 +10,20 @@ export interface DraftBox {
 
 const STORAGE_KEY = "ghw-us-shipments-boxes-v1";
 
+/** A page older than a new route names its boxes "undefined 1": rename them once the route is known. */
+export const repairName = (box: DraftBox): DraftBox =>
+  box.name.startsWith("undefined") && ROUTE_NAMES[box.route]
+    ? { ...box, name: box.name.replace(/^undefined/, ROUTE_NAMES[box.route]) }
+    : box;
+
 export const loadBoxes = (): DraftBox[] => {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     const parsed = raw ? (JSON.parse(raw) as DraftBox[]) : [];
 
-    return Array.isArray(parsed) ? parsed.filter(box => box && box.id && box.route && Array.isArray(box.orders)) : [];
+    return Array.isArray(parsed)
+      ? parsed.filter(box => box && box.id && box.route && Array.isArray(box.orders)).map(repairName)
+      : [];
   } catch {
     return [];
   }

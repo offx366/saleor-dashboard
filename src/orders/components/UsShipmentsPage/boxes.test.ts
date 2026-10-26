@@ -1,5 +1,14 @@
 import { type Board, type BoardOrder } from "./api";
-import { boxesFromProposal, boxOf, createBox, type DraftBox, pruneBoxes, putInBox, takeOut } from "./boxes";
+import {
+  boxesFromProposal,
+  boxOf,
+  createBox,
+  type DraftBox,
+  pruneBoxes,
+  putInBox,
+  repairName,
+  takeOut,
+} from "./boxes";
 
 const empty: DraftBox[] = [];
 
@@ -47,5 +56,14 @@ describe("boxes from the automatic distribution", () => {
       ["Kazakhstan box 1", [3]],
       ["UK box 2", [4]],
     ]);
+  });
+});
+
+describe("repairName", () => {
+  it("names a box made by a page that did not know its route yet", () => {
+    const box = { id: "x", route: "PL_box" as const, name: "undefined 1", orders: [774] };
+
+    expect(repairName(box).name).toBe("Poland box (Meest) 1");
+    expect(repairName({ ...box, name: "Poland box (Meest) 2" }).name).toBe("Poland box (Meest) 2");
   });
 });
