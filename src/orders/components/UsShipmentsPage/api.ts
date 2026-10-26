@@ -103,6 +103,46 @@ export interface RouteBox {
   valueWarning: string | null;
 }
 
+export type ShipmentStatus = "sent" | "at_hub" | "at_prep" | "delivered";
+
+export const SHIPMENT_STATUSES: ShipmentStatus[] = ["sent", "at_hub", "at_prep", "delivered"];
+
+export const SHIPMENT_STATUS_NAMES: Record<ShipmentStatus, string> = {
+  sent: "Left Minsk",
+  at_hub: "At the intermediary",
+  at_prep: "At the US prep",
+  delivered: "Delivered to buyers",
+};
+
+export interface ShipmentLine {
+  sku: string;
+  name: string;
+  qty: number;
+  price: number;
+  image: string | null;
+}
+
+export interface ShipmentOrder {
+  number: number;
+  orderId: string | null;
+  store: "pharmacy" | "books";
+  customer: string;
+  parcelGrams: number;
+  estCostUsd: number;
+  costUsd: number;
+  revenue?: number | null;
+  net?: number | null;
+  margin?: number | null;
+  lines: ShipmentLine[];
+}
+
+export interface ShipmentComment {
+  id: number;
+  body: string;
+  by: string | null;
+  at: string;
+}
+
 export interface Shipment {
   id: number;
   route: RouteId;
@@ -115,6 +155,12 @@ export interface Shipment {
   estCostUsd: number | null;
   actualCostUsd: number | null;
   orders: number[];
+  status?: ShipmentStatus;
+  details?: ShipmentOrder[];
+  breakdown?: CostBreakdown | null;
+  /** Sent before breakdowns were kept: rebuilt from the frozen weights at today's tariffs. */
+  breakdownRecomputed?: boolean;
+  comments?: ShipmentComment[];
 }
 
 export interface Board {
@@ -168,7 +214,13 @@ export const updateShipment = (body: {
   tracking?: string;
   note?: string;
   actualCostUsd?: number | null;
+  status?: ShipmentStatus;
 }): Promise<Board> => post("us-shipment-update", body);
+
+export const addComment = (id: number, body: string): Promise<Board> => post("us-shipment-comment", { id, body });
+
+export const deleteComment = (commentId: number): Promise<Board> =>
+  post("us-shipment-comment", { deleteId: commentId });
 
 export const deleteShipment = (id: number): Promise<Board> => post("us-shipment-delete", { id });
 
@@ -263,3 +315,67 @@ export const applyRoutes = (routeChanges: RouteChange[]): Promise<Board> =>
   post("us-auto-apply", { routeChanges });
 
 export const resetToAutomatic = (): Promise<Board> => post("us-reset", {});
+
+export type TariffRow = [number, number];
+export type TariffValue = number | TariffRow[];
+
+export interface TariffField {
+  key: string;
+  label: string;
+  unit: string;
+  help: string;
+  kind: "number" | "table";
+  columns: string[] | null;
+  default: TariffValue;
+  value: TariffValue;
+  changed: boolean;
+  updatedBy: string | null;
+  updatedAt: string | null;
+}
+
+export interface TariffGroup {
+  id: string;
+  title: string;
+  formula: string;
+  fields: TariffField[];
+}
+
+export interface TariffChange {
+  key: string;
+  label: string;
+  old: TariffValue | null;
+  new: TariffValue | null;
+  by: string | null;
+  at: string;
+}
+
+export interface Tariffs {
+  groups: TariffGroup[];
+  history: TariffChange[];
+  bynPerUsd: number | null;
+}
+
+const readTariffs = async (response: Response): Promise<{ tariffs: Tariffs; changed?: number }> => {
+  const payload = (await response.json().catch(() => ({}))) as { tariffs?: Tariffs; changed?: number; error?: string };
+
+  if (!response.ok || !payload.tariffs) {
+    throw new Error(payload.error || `Request failed with ${response.status}`);
+  }
+
+  return { tariffs: payload.tariffs, changed: payload.changed };
+};
+
+export const fetchTariffs = async (): Promise<Tariffs> =>
+  (await readTariffs(await authenticatedFetch(`${ORDER_OPS_API}/us-tariffs`, { method: "GET" }))).tariffs;
+
+/** null puts a tariff back to its default. */
+export const saveTariffs = async (
+  changes: Record<string, TariffValue | null>,
+): Promise<{ tariffs: Tariffs; changed?: number }> =>
+  readTariffs(
+    await authenticatedFetch(`${ORDER_OPS_API}/us-tariffs`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ changes }),
+    }),
+  );

@@ -1,0 +1,67 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+
+import { type Shipment } from "./api";
+import { SentBoxes } from "./SentBoxes";
+
+const shipment: Shipment = {
+  id: 2,
+  route: "UK_box",
+  label: "UK Postbox box → US prep → USPS",
+  shippedAt: "2026-10-26T12:00:00+00:00",
+  tracking: null,
+  note: "test box",
+  createdBy: "owner@example.com",
+  boxGrams: 998,
+  estCostUsd: 111.46,
+  actualCostUsd: null,
+  orders: [773],
+  status: "at_prep",
+  details: [
+    {
+      number: 773,
+      orderId: "T3JkZXI6MQ==",
+      store: "pharmacy",
+      customer: "Melandee Brown",
+      parcelGrams: 180,
+      estCostUsd: 22.05,
+      costUsd: 22.05,
+      revenue: 113,
+      net: 50,
+      margin: 0.44,
+      lines: [{ sku: "A", name: "Smecta", qty: 2, price: 9.5, image: null }],
+    },
+  ],
+  breakdown: null,
+  comments: [{ id: 1, body: "Arrived dry", by: "owner@example.com", at: "2026-10-27T09:00:00+00:00" }],
+};
+
+describe("SentBoxes", () => {
+  it("opens a box to show its orders, items, note and comments", () => {
+    render(
+      <MemoryRouter>
+        <SentBoxes shipments={[shipment]} busy={false} run={jest.fn()} />
+      </MemoryRouter>,
+    );
+
+    expect(screen.queryByText("Melandee Brown")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Box #2/ }));
+
+    expect(screen.getByText("Melandee Brown")).toBeTruthy();
+    expect(screen.getByText(/Smecta/)).toBeTruthy();
+    expect(screen.getByText("test box")).toBeTruthy();
+    expect(screen.getByText("Arrived dry")).toBeTruthy();
+    expect((screen.getByLabelText("Status of Box #2") as HTMLSelectElement).value).toBe("at_prep");
+  });
+
+  it("filters delivered boxes", () => {
+    render(
+      <MemoryRouter>
+        <SentBoxes shipments={[shipment]} busy={false} run={jest.fn()} />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByText("Delivered · 0"));
+    expect(screen.queryByText("Box #2")).toBeNull();
+  });
+});

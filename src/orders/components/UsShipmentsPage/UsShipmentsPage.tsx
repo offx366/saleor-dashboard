@@ -1,8 +1,9 @@
 import { TopNav } from "@dashboard/components/AppLayout/TopNav";
 import { DashboardCard } from "@dashboard/components/Card";
 import { Button, Skeleton } from "@saleor/macaw-ui-next";
-import { PauseCircle, RefreshCw, RotateCcw } from "lucide-react";
+import { PauseCircle, RefreshCw, RotateCcw, SlidersHorizontal } from "lucide-react";
 import { type DragEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useHistory, useLocation } from "react-router";
 
 import {
   applyRoutes,
@@ -40,6 +41,7 @@ import { OrderCard } from "./OrderCard";
 import { ProposalPanel, ResetPanel } from "./Planner";
 import { PreviewProvider } from "./preview";
 import { SentBoxes } from "./SentBoxes";
+import { TariffsPage } from "./TariffsPage";
 import { type Run } from "./types";
 import styles from "./UsShipmentsPage.module.css";
 import { describeSplit, lineChanges, splitChanges } from "./utils";
@@ -70,6 +72,11 @@ export const UsShipmentsPage = (): JSX.Element => {
   const [board, setBoard] = useState<Board | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const location = useLocation();
+  const history = useHistory();
+  const tab = new URLSearchParams(location.search).get("tab") === "tariffs" ? "tariffs" : "boxes";
+  const openTab = (next: "boxes" | "tariffs"): void =>
+    history.replace({ search: next === "tariffs" ? "?tab=tariffs" : "" });
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [rawBoxes, setRawBoxes] = useState<DraftBox[]>(() => loadBoxes());
   const [activeBoxes, setActiveBoxes] = useState<Partial<Record<RouteId, string>>>({});
@@ -354,6 +361,18 @@ export const UsShipmentsPage = (): JSX.Element => {
   return (
     <PreviewProvider>
       <TopNav title="US shipments">
+        <div className={styles.tabs}>
+          <Button variant={tab === "boxes" ? "primary" : "secondary"} onClick={() => openTab("boxes")}>
+            Boxes
+          </Button>
+          <Button
+            variant={tab === "tariffs" ? "primary" : "secondary"}
+            onClick={() => openTab("tariffs")}
+            icon={<SlidersHorizontal size={16} />}
+          >
+            Tariffs
+          </Button>
+        </div>
         <Button
           variant="secondary"
           disabled={loading || busy}
@@ -363,169 +382,175 @@ export const UsShipmentsPage = (): JSX.Element => {
           Refresh
         </Button>
       </TopNav>
-      <div className={styles.page} ref={pageRef} style={{ paddingBottom: dockHeight + 32 }}>
-        <div className={styles.help}>
-          <div>
-            <b>Click</b> a card to put it in a box (or pick the box on the card) · <b>drag</b> a card onto a box
-            at the bottom or onto another route · open <b>Items</b> to mark goods that have not arrived, or drag one
-            item to another route to split the order · <b>Send this box…</b> freezes the postage of what you packed.
-          </div>
-          <div className={styles.hint}>
-            Automatic: medicines, drops and dry supplements → Kazakhstan · liquids, cosmetics, orthoses → UK · books →
-            Poland (Meest), up to 5 kg a box.
-          </div>
-        </div>
-        {message && <div className={message.ok ? styles.ok : styles.error}>{message.text}</div>}
-        {loading && !board && <Skeleton />}
-        {board && (
+      <div className={styles.page} ref={pageRef} style={{ paddingBottom: tab === "boxes" ? dockHeight + 32 : 32 }}>
+        {tab === "tariffs" ? (
+          <TariffsPage onSaved={() => void load()} />
+        ) : (
           <>
-            <div className={styles.workspace}>
-              {lanes.map(box => (
-                <Lane
-                  key={box.route}
-                  box={box}
-                  busy={busy}
-                  run={run}
-                  boxes={boxes}
-                  boxOf={number => boxOf(boxes, number, box.route)}
-                  onToggle={number => toggle(box.route, number)}
-                  onPickBox={(number, boxId) => pickBox(box.route, number, boxId)}
-                  onDrop={event => void changeRoute(box.route, event)}
-                />
-              ))}
-
-              <div className={styles.side}>
-                {packetEmpty && (
-                  <DropZone className={styles.target} onDrop={event => void changeRoute("KZ_single", event)}>
-                    <div className={styles.targetTitle}>{ROUTE_NAMES.KZ_single}</div>
-                    <div className={styles.hint}>Drop here to send straight to the buyer by Kazpost</div>
-                  </DropZone>
-                )}
-                {armeniaEmpty && (
-                  <DropZone className={styles.target} onDrop={event => void changeRoute("AM_box", event)}>
-                    <div className={styles.targetTitle}>{ROUTE_NAMES.AM_box}</div>
-                    <div className={styles.hint}>Drop a book order here to send it via Armenia</div>
-                  </DropZone>
-                )}
-                <DropZone className={styles.target} onDrop={event => void changeRoute(null, event)}>
-                  <div className={styles.targetTitle}>
-                    <RotateCcw size={16} /> Back to automatic
-                  </div>
-                  <div className={styles.hint}>Drop an order here to undo its hand-picked route</div>
-                </DropZone>
-                <DropZone
-                  className={`${styles.target} ${styles.holdTarget}`}
-                  onDrop={event => void changeRoute(HOLD, event)}
-                >
-                  <div className={styles.targetTitle}>
-                    <PauseCircle size={16} /> Not shipping now
-                    <span className={styles.count}>{board.held.length}</span>
-                  </div>
-                  <div className={styles.hint}>Cancelled, waiting for a decision or banned</div>
-                  <div className={styles.cards}>
-                    {board.held.map(order => (
-                      <OrderCard key={order.number} order={order} lane={HOLD} busy={busy} run={run} />
-                    ))}
-                  </div>
-                </DropZone>
-
-                <div className={styles.handLane}>
-                  <div className={styles.laneTitle}>
-                    Decide by hand
-                    <span className={styles.count}>{board.hand.length}</span>
-                  </div>
-                  <div className={styles.hint}>
-                    Flammable goods, or tablets together with a liquid. Split them, drag them to a route, or hold them.
-                  </div>
-                  <div className={styles.cards}>
-                    {board.hand.map(order => (
-                      <OrderCard
-                        key={order.number}
-                        order={order}
-                        lane={null}
-                        busy={busy}
-                        run={run}
-                        footer={
-                          order.splitSuggestion && Object.values(order.splitSuggestion).every(Boolean) ? (
-                            <div className={styles.suggest}>
-                              <div className={styles.meta}>Suggested: {describeSplit(order, ROUTE_NAMES)}</div>
-                              <Button
-                                variant="secondary"
-                                size="small"
-                                disabled={busy}
-                                onClick={() =>
-                                  void run(
-                                    () => updateOrder({ orderNumber: order.number, lines: splitChanges(order) }),
-                                    `#${order.number} split`,
-                                  )
-                                }
-                              >
-                                Apply split
-                              </Button>
-                            </div>
-                          ) : null
-                        }
-                      />
-                    ))}
-                  </div>
-                </div>
+            <div className={styles.help}>
+              <div>
+                <b>Click</b> a card to put it in a box (or pick the box on the card) · <b>drag</b> a card onto a box
+                at the bottom or onto another route · open <b>Items</b> to mark goods that have not arrived, or drag one
+                item to another route to split the order · <b>Send this box…</b> freezes the postage of what you packed.
+              </div>
+              <div className={styles.hint}>
+                Automatic: medicines, drops and dry supplements → Kazakhstan · liquids, cosmetics, orthoses → UK · books →
+                Poland (Meest), up to 5 kg a box.
               </div>
             </div>
+            {message && <div className={message.ok ? styles.ok : styles.error}>{message.text}</div>}
+            {loading && !board && <Skeleton />}
+            {board && (
+              <>
+                <div className={styles.workspace}>
+                  {lanes.map(box => (
+                    <Lane
+                      key={box.route}
+                      box={box}
+                      busy={busy}
+                      run={run}
+                      boxes={boxes}
+                      boxOf={number => boxOf(boxes, number, box.route)}
+                      onToggle={number => toggle(box.route, number)}
+                      onPickBox={(number, boxId) => pickBox(box.route, number, boxId)}
+                      onDrop={event => void changeRoute(box.route, event)}
+                    />
+                  ))}
 
-            <Dock
-              anchor={pageRef}
-              onHeight={setDockHeight}
-              planner={
-                proposal ? (
-                  <ProposalPanel
-                    proposal={proposal}
-                    keepHandRoutes={keepHandRoutes}
-                    busy={busy}
-                    onKeepHandRoutes={keep => {
-                      setKeepHandRoutes(keep);
-                      void propose(keep);
-                    }}
-                    onApply={() => void applyProposal()}
-                    onCancel={() => setProposal(null)}
-                  />
-                ) : confirmReset ? (
-                  <ResetPanel busy={busy} onConfirm={() => void reset()} onCancel={() => setConfirmReset(false)} />
-                ) : null
-              }
-              onAuto={() => void propose(keepHandRoutes)}
-              onReset={() => {
-                setProposal(null);
-                setConfirmReset(true);
-              }}
-              boxes={boxes}
-              ordersByBox={ordersByBox}
-              quotes={quotes}
-              activeBoxes={activeBoxes}
-              busy={busy}
-              run={run}
-              onCreate={route => void newBox(route)}
-              onActivate={box => setActiveBoxes(current => ({ ...current, [box.route]: box.id }))}
-              onRemoveOrder={(box, number) =>
-                setBoxes(current =>
-                  current.map(item =>
-                    item.id === box.id ? withOrders(item, item.orders.filter(n => n !== number)) : item,
-                  ),
-                )
-              }
-              onWeigh={(box, grams) => setBoxes(current => setBoxGrams(current, box.id, grams))}
-              onDelete={box => setBoxes(current => current.filter(item => item.id !== box.id))}
-              onSent={box => setBoxes(current => current.filter(item => item.id !== box.id))}
-              onDrop={(box, event) => void dropOnBox(box, event)}
-            />
+                  <div className={styles.side}>
+                    {packetEmpty && (
+                      <DropZone className={styles.target} onDrop={event => void changeRoute("KZ_single", event)}>
+                        <div className={styles.targetTitle}>{ROUTE_NAMES.KZ_single}</div>
+                        <div className={styles.hint}>Drop here to send straight to the buyer by Kazpost</div>
+                      </DropZone>
+                    )}
+                    {armeniaEmpty && (
+                      <DropZone className={styles.target} onDrop={event => void changeRoute("AM_box", event)}>
+                        <div className={styles.targetTitle}>{ROUTE_NAMES.AM_box}</div>
+                        <div className={styles.hint}>Drop a book order here to send it via Armenia</div>
+                      </DropZone>
+                    )}
+                    <DropZone className={styles.target} onDrop={event => void changeRoute(null, event)}>
+                      <div className={styles.targetTitle}>
+                        <RotateCcw size={16} /> Back to automatic
+                      </div>
+                      <div className={styles.hint}>Drop an order here to undo its hand-picked route</div>
+                    </DropZone>
+                    <DropZone
+                      className={`${styles.target} ${styles.holdTarget}`}
+                      onDrop={event => void changeRoute(HOLD, event)}
+                    >
+                      <div className={styles.targetTitle}>
+                        <PauseCircle size={16} /> Not shipping now
+                        <span className={styles.count}>{board.held.length}</span>
+                      </div>
+                      <div className={styles.hint}>Cancelled, waiting for a decision or banned</div>
+                      <div className={styles.cards}>
+                        {board.held.map(order => (
+                          <OrderCard key={order.number} order={order} lane={HOLD} busy={busy} run={run} />
+                        ))}
+                      </div>
+                    </DropZone>
 
-            <DashboardCard>
-              <DashboardCard.Header>
-                <DashboardCard.Title>Sent boxes</DashboardCard.Title>
-              </DashboardCard.Header>
-              <DashboardCard.Content>
-                <SentBoxes shipments={board.shipments} busy={busy} run={run} />
-              </DashboardCard.Content>
-            </DashboardCard>
+                    <div className={styles.handLane}>
+                      <div className={styles.laneTitle}>
+                        Decide by hand
+                        <span className={styles.count}>{board.hand.length}</span>
+                      </div>
+                      <div className={styles.hint}>
+                        Flammable goods, or tablets together with a liquid. Split them, drag them to a route, or hold them.
+                      </div>
+                      <div className={styles.cards}>
+                        {board.hand.map(order => (
+                          <OrderCard
+                            key={order.number}
+                            order={order}
+                            lane={null}
+                            busy={busy}
+                            run={run}
+                            footer={
+                              order.splitSuggestion && Object.values(order.splitSuggestion).every(Boolean) ? (
+                                <div className={styles.suggest}>
+                                  <div className={styles.meta}>Suggested: {describeSplit(order, ROUTE_NAMES)}</div>
+                                  <Button
+                                    variant="secondary"
+                                    size="small"
+                                    disabled={busy}
+                                    onClick={() =>
+                                      void run(
+                                        () => updateOrder({ orderNumber: order.number, lines: splitChanges(order) }),
+                                        `#${order.number} split`,
+                                      )
+                                    }
+                                  >
+                                    Apply split
+                                  </Button>
+                                </div>
+                              ) : null
+                            }
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <Dock
+                  anchor={pageRef}
+                  onHeight={setDockHeight}
+                  planner={
+                    proposal ? (
+                      <ProposalPanel
+                        proposal={proposal}
+                        keepHandRoutes={keepHandRoutes}
+                        busy={busy}
+                        onKeepHandRoutes={keep => {
+                          setKeepHandRoutes(keep);
+                          void propose(keep);
+                        }}
+                        onApply={() => void applyProposal()}
+                        onCancel={() => setProposal(null)}
+                      />
+                    ) : confirmReset ? (
+                      <ResetPanel busy={busy} onConfirm={() => void reset()} onCancel={() => setConfirmReset(false)} />
+                    ) : null
+                  }
+                  onAuto={() => void propose(keepHandRoutes)}
+                  onReset={() => {
+                    setProposal(null);
+                    setConfirmReset(true);
+                  }}
+                  boxes={boxes}
+                  ordersByBox={ordersByBox}
+                  quotes={quotes}
+                  activeBoxes={activeBoxes}
+                  busy={busy}
+                  run={run}
+                  onCreate={route => void newBox(route)}
+                  onActivate={box => setActiveBoxes(current => ({ ...current, [box.route]: box.id }))}
+                  onRemoveOrder={(box, number) =>
+                    setBoxes(current =>
+                      current.map(item =>
+                        item.id === box.id ? withOrders(item, item.orders.filter(n => n !== number)) : item,
+                      ),
+                    )
+                  }
+                  onWeigh={(box, grams) => setBoxes(current => setBoxGrams(current, box.id, grams))}
+                  onDelete={box => setBoxes(current => current.filter(item => item.id !== box.id))}
+                  onSent={box => setBoxes(current => current.filter(item => item.id !== box.id))}
+                  onDrop={(box, event) => void dropOnBox(box, event)}
+                />
+
+                <DashboardCard>
+                  <DashboardCard.Header>
+                    <DashboardCard.Title>Sent boxes</DashboardCard.Title>
+                  </DashboardCard.Header>
+                  <DashboardCard.Content>
+                    <SentBoxes shipments={board.shipments} busy={busy} run={run} />
+                  </DashboardCard.Content>
+                </DashboardCard>
+              </>
+            )}
           </>
         )}
       </div>

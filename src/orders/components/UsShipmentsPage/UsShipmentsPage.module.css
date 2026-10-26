@@ -851,3 +851,296 @@
   font-size: 12px;
   color: var(--mu-colors-text-default2);
 }
+
+/* Boxes | Tariffs switch in the top bar */
+.tabs {
+  display: inline-flex;
+  gap: 6px;
+  margin-right: 12px;
+}
+
+/* Sent boxes: one expandable card per box */
+.sentList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.filterChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.filterChip {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 15px;
+  border: 1px solid var(--mu-colors-border-default1);
+  background: var(--mu-colors-background-default1);
+  color: var(--mu-colors-text-default1);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.filterChipOn {
+  border-color: var(--mu-colors-border-accent1);
+  background: color-mix(in srgb, var(--mu-colors-border-accent1) 10%, var(--mu-colors-background-default1));
+  font-weight: 600;
+}
+
+.sentCard {
+  border-radius: 12px;
+  border: 1px solid var(--mu-colors-border-default1);
+  background: var(--mu-colors-background-default1);
+  overflow: hidden;
+}
+
+.sentCardOpen {
+  border-color: var(--mu-colors-border-accent1);
+}
+
+.sentHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.sentHead:hover {
+  background: var(--mu-colors-background-default2);
+}
+
+.statusSelect {
+  font-weight: 600;
+}
+
+.statusSent {
+  color: var(--mu-colors-text-default1);
+}
+
+.statusHub {
+  color: var(--mu-colors-text-warning1);
+}
+
+.statusPrep {
+  color: var(--mu-colors-text-warning1);
+  border-color: var(--mu-colors-border-warning1);
+}
+
+.statusDone {
+  color: var(--mu-colors-text-success1);
+}
+
+.sentThumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 14px 12px 42px;
+}
+
+.sentBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(320px, 1fr);
+  gap: 16px;
+  padding: 4px 14px 14px;
+  border-top: 1px solid var(--mu-colors-border-default1);
+}
+
+@media (max-width: 1100px) {
+  .sentBody {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.sentOrders,
+.sentSide {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 12px;
+  min-width: 0;
+}
+
+.sentOrder {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--mu-colors-background-default2);
+}
+
+.sentOrderHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.sentCustomer {
+  color: var(--mu-colors-text-default2);
+}
+
+.sentItems {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sentItem {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.sentItem .itemImage {
+  width: 48px;
+  height: 48px;
+}
+
+.sentSection {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--mu-colors-border-default1);
+  font-size: 14px;
+}
+
+.sentSectionTitle {
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.comment {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--mu-colors-background-default2);
+  white-space: pre-wrap;
+}
+
+.commentMeta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--mu-colors-text-default2);
+}
+
+.textarea {
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 10px;
+  border: 1px solid var(--mu-colors-border-default1);
+  border-radius: 8px;
+  background: var(--mu-colors-background-default1);
+  color: var(--mu-colors-text-default1);
+  font: inherit;
+  font-size: 14px;
+  resize: vertical;
+}
+
+/* Tariffs */
+.tariffs {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.tariffSaveBar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--mu-colors-border-accent1);
+  background: color-mix(in srgb, var(--mu-colors-border-accent1) 8%, var(--mu-colors-background-default1));
+  font-size: 14px;
+}
+
+.tariffGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid var(--mu-colors-border-default1);
+  background: var(--mu-colors-background-default1);
+}
+
+.tariffGroupTitle {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.tariffFormula {
+  font-size: 14px;
+  color: var(--mu-colors-text-default2);
+  max-width: 80ch;
+}
+
+.tariffFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 10px;
+}
+
+.tariffField {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--mu-colors-background-default2);
+  font-size: 14px;
+}
+
+.tariffDirty {
+  outline: 2px solid var(--mu-colors-border-accent1);
+}
+
+.tariffLabel {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tariffInput {
+  width: 120px;
+  padding-right: 10px;
+}
+
+.tariffTable {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tariffRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr 24px;
+  align-items: center;
+  gap: 6px;
+}
+
+.tariffRow .select {
+  width: 100%;
+  padding-right: 10px;
+}

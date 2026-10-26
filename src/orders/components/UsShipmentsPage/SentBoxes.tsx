@@ -1,105 +1,357 @@
+import { orderUrl } from "@dashboard/orders/urls";
 import { Button, Text } from "@saleor/macaw-ui-next";
+import { ChevronDown, ChevronRight, ExternalLink, MessageSquare, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { Link } from "react-router-dom";
 
-import { deleteShipment, ROUTE_NAMES, type Shipment, updateShipment } from "./api";
+import {
+  addComment,
+  deleteComment,
+  deleteShipment,
+  ROUTE_NAMES,
+  type Shipment,
+  SHIPMENT_STATUS_NAMES,
+  SHIPMENT_STATUSES,
+  type ShipmentOrder,
+  type ShipmentStatus,
+  updateShipment,
+} from "./api";
+import { BreakdownTable } from "./Breakdown";
+import { PreviewImage } from "./preview";
 import { type Run } from "./types";
 import styles from "./UsShipmentsPage.module.css";
-import { kg, usd } from "./utils";
+import { kg, marginTone, usd } from "./utils";
 
-interface ShipmentRowProps {
+const THUMBS = 10;
+
+const TONE_CLASS = {
+  success1: styles.pillGood,
+  warning1: styles.pillThin,
+  critical1: styles.pillBad,
+  default2: styles.pillNone,
+};
+
+const STATUS_CLASS: Record<ShipmentStatus, string> = {
+  sent: styles.statusSent,
+  at_hub: styles.statusHub,
+  at_prep: styles.statusPrep,
+  delivered: styles.statusDone,
+};
+
+const when = (iso: string): string =>
+  new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
+const day = (iso: string): string =>
+  new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+
+/** Net and margin of the box's orders together (orders without a known net are left out). */
+const boxMargin = (orders: ShipmentOrder[]): { net: number; margin: number } | null => {
+  const known = orders.filter(order => order.net !== null && order.net !== undefined && order.revenue);
+  const revenue = known.reduce((sum, order) => sum + (order.revenue ?? 0), 0);
+
+  if (!revenue) {
+    return null;
+  }
+
+  const net = known.reduce((sum, order) => sum + (order.net ?? 0), 0);
+
+  return { net, margin: net / revenue };
+};
+
+const OrderBlock = ({ order }: { order: ShipmentOrder }): JSX.Element => (
+  <div className={styles.sentOrder}>
+    <div className={styles.sentOrderHead}>
+      <b>#{order.number}</b>
+      {order.orderId && (
+        <Link
+          to={orderUrl(order.orderId)}
+          target="_blank"
+          rel="noreferrer"
+          className={styles.open}
+          aria-label={`Open order #${order.number}`}
+        >
+          <ExternalLink size={14} />
+        </Link>
+      )}
+      {order.store === "books" && <span className={styles.badge}>books</span>}
+      <span className={styles.sentCustomer}>{order.customer || "—"}</span>
+      <span className={styles.spacer} />
+      <span className={styles.meta}>
+        {kg(order.parcelGrams)} · post {usd(order.costUsd)}
+        {order.costUsd !== order.estCostUsd ? ` (est. ${usd(order.estCostUsd)})` : ""}
+      </span>
+      {order.margin !== undefined && (
+        <span className={`${styles.pill} ${TONE_CLASS[marginTone(order.margin)]}`}>
+          {order.margin === null ? "margin —" : `${Math.round(order.margin * 100)}%`}
+        </span>
+      )}
+    </div>
+    <div className={styles.sentItems}>
+      {order.lines.map(line => (
+        <div key={line.sku || line.name} className={styles.sentItem}>
+          <PreviewImage className={styles.itemImage} src={line.image} alt={line.name} />
+          <span className={styles.itemName}>
+            {line.name} <b>× {line.qty}</b>
+          </span>
+          <span className={styles.meta}>{usd(line.price)}</span>
+        </div>
+      ))}
+    </div>
+  </div>
+);
+
+interface ShipmentCardProps {
   shipment: Shipment;
   busy: boolean;
   run: Run;
 }
 
-const ShipmentRow = ({ shipment, busy, run }: ShipmentRowProps): JSX.Element => {
+const ShipmentCard = ({ shipment, busy, run }: ShipmentCardProps): JSX.Element => {
+  const [open, setOpen] = useState(false);
   const [actual, setActual] = useState(shipment.actualCostUsd !== null ? String(shipment.actualCostUsd) : "");
   const [tracking, setTracking] = useState(shipment.tracking ?? "");
+  const [comment, setComment] = useState("");
   const [confirmUndo, setConfirmUndo] = useState(false);
+  const status = shipment.status ?? "sent";
+  const details = shipment.details ?? [];
+  const comments = shipment.comments ?? [];
+  const lines = details.flatMap(order => order.lines);
+  const result = boxMargin(details);
+  const cost = shipment.actualCostUsd ?? shipment.estCostUsd;
+  const name = `Box #${shipment.id}`;
+
+  const save = (): void =>
+    void run(
+      () =>
+        updateShipment({
+          id: shipment.id,
+          tracking,
+          actualCostUsd: actual.trim() ? Number(actual.replace(",", ".")) : null,
+        }),
+      `${name} saved`,
+    );
+
+  const postComment = async (): Promise<void> => {
+    if (comment.trim() && (await run(() => addComment(shipment.id, comment.trim())))) {
+      setComment("");
+    }
+  };
 
   return (
-    <tr>
-      <td>
-        <Text size={2}>#{shipment.id}</Text>
-      </td>
-      <td>
-        <Text size={2}>{new Date(shipment.shippedAt).toLocaleDateString("en-GB")}</Text>
-      </td>
-      <td>
-        <Text size={2}>{ROUTE_NAMES[shipment.route] ?? shipment.label}</Text>
-      </td>
-      <td>
-        <Text size={2}>{shipment.orders.map(number => `#${number}`).join(", ")}</Text>
-      </td>
-      <td>
-        <Text size={2}>{shipment.boxGrams ? kg(shipment.boxGrams) : "—"}</Text>
-      </td>
-      <td>
-        <Text size={2}>{usd(shipment.estCostUsd)}</Text>
-      </td>
-      <td>
-        <div className={styles.inline}>
-          <input
-            className={styles.select}
-            aria-label="Real cost, USD"
-            placeholder="real $"
-            inputMode="decimal"
-            value={actual}
-            disabled={busy}
-            onChange={event => setActual(event.target.value)}
-          />
-          <input
-            className={styles.select}
-            aria-label="Tracking"
-            placeholder="tracking"
-            value={tracking}
-            disabled={busy}
-            onChange={event => setTracking(event.target.value)}
-          />
-          <Button
-            variant="secondary"
-            size="small"
-            disabled={busy}
-            onClick={() =>
-              void run(
-                () =>
-                  updateShipment({
-                    id: shipment.id,
-                    tracking,
-                    actualCostUsd: actual.trim() ? Number(actual.replace(",", ".")) : null,
-                  }),
-                `Box #${shipment.id} saved`,
-              )
-            }
-          >
-            Save
-          </Button>
-        </div>
-      </td>
-      <td>
-        {confirmUndo ? (
-          <div className={styles.inline}>
-            <Button
-              variant="error"
-              size="small"
-              disabled={busy}
-              onClick={() => void run(() => deleteShipment(shipment.id), `Box #${shipment.id} undone`)}
-            >
-              Undo box
-            </Button>
-            <Button variant="secondary" size="small" onClick={() => setConfirmUndo(false)}>
-              Keep
-            </Button>
-          </div>
-        ) : (
-          <Button variant="secondary" size="small" disabled={busy} onClick={() => setConfirmUndo(true)}>
-            Undo…
-          </Button>
+    <div className={`${styles.sentCard} ${open ? styles.sentCardOpen : ""}`}>
+      <div
+        className={styles.sentHead}
+        role="button"
+        tabIndex={0}
+        aria-expanded={open}
+        onClick={() => setOpen(value => !value)}
+        onKeyDown={event => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            setOpen(value => !value);
+          }
+        }}
+      >
+        {open ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
+        <span className={styles.boxName}>{name}</span>
+        <span className={styles.chip}>{ROUTE_NAMES[shipment.route] ?? shipment.label}</span>
+        <span className={styles.meta}>{day(shipment.shippedAt)}</span>
+        <span className={styles.meta}>
+          {shipment.orders.length} order(s){shipment.boxGrams ? ` · ${kg(shipment.boxGrams)}` : ""}
+        </span>
+        <span className={styles.meta}>
+          {usd(cost)}
+          {shipment.actualCostUsd !== null ? " real" : " est."}
+        </span>
+        {result && (
+          <span className={`${styles.pill} ${TONE_CLASS[marginTone(result.margin)]}`}>
+            net {usd(result.net)} · {Math.round(result.margin * 100)}%
+          </span>
         )}
-      </td>
-    </tr>
+        {comments.length > 0 && (
+          <span className={`${styles.meta} ${styles.withInfo}`} title={`${comments.length} comment(s)`}>
+            <MessageSquare size={14} /> {comments.length}
+          </span>
+        )}
+        <span className={styles.spacer} />
+        <select
+          className={`${styles.select} ${styles.statusSelect} ${STATUS_CLASS[status]}`}
+          aria-label={`Status of ${name}`}
+          value={status}
+          disabled={busy}
+          onClick={event => event.stopPropagation()}
+          onKeyDown={event => event.stopPropagation()}
+          onChange={event =>
+            void run(
+              () => updateShipment({ id: shipment.id, status: event.target.value as ShipmentStatus }),
+              `${name}: ${SHIPMENT_STATUS_NAMES[event.target.value as ShipmentStatus]}`,
+            )
+          }
+        >
+          {SHIPMENT_STATUSES.map(value => (
+            <option key={value} value={value}>
+              {SHIPMENT_STATUS_NAMES[value]}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {!open && lines.length > 0 && (
+        <div className={styles.sentThumbs}>
+          {lines.slice(0, THUMBS).map((line, index) => (
+            <span key={`${line.sku}-${index}`} className={styles.thumb} title={`${line.name} × ${line.qty}`}>
+              <PreviewImage src={line.image} alt={line.name} />
+              {line.qty > 1 && <span className={styles.qty}>×{line.qty}</span>}
+            </span>
+          ))}
+          {lines.length > THUMBS && <span className={styles.more}>+{lines.length - THUMBS}</span>}
+        </div>
+      )}
+
+      {open && (
+        <div className={styles.sentBody}>
+          <div className={styles.sentOrders}>
+            {details.length > 0 ? (
+              details.map(order => <OrderBlock key={order.number} order={order} />)
+            ) : (
+              <Text size={2}>{shipment.orders.map(number => `#${number}`).join(", ")}</Text>
+            )}
+          </div>
+
+          <div className={styles.sentSide}>
+            <section className={styles.sentSection}>
+              <div className={styles.sentSectionTitle}>What the postage is made of</div>
+              {shipment.breakdown ? (
+                <>
+                  <BreakdownTable breakdown={shipment.breakdown} />
+                  {shipment.breakdownRecomputed && (
+                    <div className={styles.hint}>
+                      Sent before breakdowns were kept: shown at today&apos;s tariffs. The frozen estimate is{" "}
+                      {usd(shipment.estCostUsd)}.
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div className={styles.hint}>Estimate {usd(shipment.estCostUsd)}.</div>
+              )}
+            </section>
+
+            <section className={styles.sentSection}>
+              <div className={styles.sentSectionTitle}>Real cost and tracking</div>
+              <div className={styles.inline}>
+                <input
+                  className={styles.select}
+                  aria-label="Real cost, USD"
+                  placeholder="real cost, $"
+                  inputMode="decimal"
+                  value={actual}
+                  disabled={busy}
+                  onChange={event => setActual(event.target.value)}
+                />
+                <input
+                  className={styles.select}
+                  aria-label="Tracking"
+                  placeholder="tracking"
+                  value={tracking}
+                  disabled={busy}
+                  onChange={event => setTracking(event.target.value)}
+                />
+                <Button variant="secondary" size="small" disabled={busy} onClick={save}>
+                  Save
+                </Button>
+              </div>
+              {shipment.actualCostUsd !== null && shipment.estCostUsd !== null && (
+                <div className={styles.hint}>
+                  Real {usd(shipment.actualCostUsd)} vs estimate {usd(shipment.estCostUsd)} (
+                  {shipment.actualCostUsd >= shipment.estCostUsd ? "+" : ""}
+                  {usd(shipment.actualCostUsd - shipment.estCostUsd)}), spread over the orders by weight.
+                </div>
+              )}
+            </section>
+
+            <section className={styles.sentSection}>
+              <div className={styles.sentSectionTitle}>Comments</div>
+              {shipment.note && (
+                <div className={styles.comment}>
+                  <div className={styles.commentMeta}>
+                    Note when sent{shipment.createdBy ? ` · ${shipment.createdBy}` : ""}
+                  </div>
+                  {shipment.note}
+                </div>
+              )}
+              {comments.map(item => (
+                <div key={item.id} className={styles.comment}>
+                  <div className={styles.commentMeta}>
+                    {when(item.at)}
+                    {item.by ? ` · ${item.by}` : ""}
+                    <span className={styles.spacer} />
+                    <button
+                      type="button"
+                      className={styles.iconButton}
+                      aria-label="Delete this comment"
+                      disabled={busy}
+                      onClick={() => void run(() => deleteComment(item.id), "Comment deleted")}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                  {item.body}
+                </div>
+              ))}
+              <textarea
+                className={styles.textarea}
+                aria-label={`Comment on ${name}`}
+                placeholder="Write a comment: what happened, what to check…"
+                rows={2}
+                value={comment}
+                disabled={busy}
+                onChange={event => setComment(event.target.value)}
+                onKeyDown={event => {
+                  if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+                    void postComment();
+                  }
+                }}
+              />
+              <div className={styles.boxActions}>
+                <span className={styles.hint}>Ctrl+Enter to add</span>
+                <span className={styles.spacer} />
+                <Button size="small" disabled={busy || !comment.trim()} onClick={() => void postComment()}>
+                  Add comment
+                </Button>
+              </div>
+            </section>
+
+            <div className={styles.boxActions}>
+              <span className={styles.spacer} />
+              {confirmUndo ? (
+                <>
+                  <span className={styles.hint}>The orders go back to the open boxes.</span>
+                  <Button
+                    variant="error"
+                    size="small"
+                    disabled={busy}
+                    onClick={() => void run(() => deleteShipment(shipment.id), `${name} undone`)}
+                  >
+                    Undo box
+                  </Button>
+                  <Button variant="secondary" size="small" onClick={() => setConfirmUndo(false)}>
+                    Keep
+                  </Button>
+                </>
+              ) : (
+                <Button variant="secondary" size="small" disabled={busy} onClick={() => setConfirmUndo(true)}>
+                  Undo…
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
   );
 };
+
+type Filter = "all" | "moving" | "delivered";
 
 interface SentBoxesProps {
   shipments: Shipment[];
@@ -107,31 +359,47 @@ interface SentBoxesProps {
   run: Run;
 }
 
-export const SentBoxes = ({ shipments, busy, run }: SentBoxesProps): JSX.Element =>
-  shipments.length === 0 ? (
-    <Text size={2} color="default2">
-      No boxes sent yet. Put orders in a box above and press “Send box…”.
-    </Text>
-  ) : (
-    <div className={styles.tableWrap}>
-      <table className={styles.table}>
-        <thead>
-          <tr>
-            <th>Box</th>
-            <th>Sent</th>
-            <th>Route</th>
-            <th>Orders</th>
-            <th>Weight</th>
-            <th>Estimate</th>
-            <th>Real cost · tracking</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          {shipments.map(shipment => (
-            <ShipmentRow key={shipment.id} shipment={shipment} busy={busy} run={run} />
-          ))}
-        </tbody>
-      </table>
+export const SentBoxes = ({ shipments, busy, run }: SentBoxesProps): JSX.Element => {
+  const [filter, setFilter] = useState<Filter>("all");
+
+  if (shipments.length === 0) {
+    return (
+      <Text size={2} color="default2">
+        No boxes sent yet. Put orders in a box below and press “Send this box…”.
+      </Text>
+    );
+  }
+
+  const delivered = shipments.filter(shipment => shipment.status === "delivered");
+  const shown =
+    filter === "all"
+      ? shipments
+      : filter === "delivered"
+        ? delivered
+        : shipments.filter(shipment => shipment.status !== "delivered");
+  const filters: Array<[Filter, string, number]> = [
+    ["all", "All", shipments.length],
+    ["moving", "On the way", shipments.length - delivered.length],
+    ["delivered", "Delivered", delivered.length],
+  ];
+
+  return (
+    <div className={styles.sentList}>
+      <div className={styles.filterChips}>
+        {filters.map(([value, label, count]) => (
+          <button
+            key={value}
+            type="button"
+            className={`${styles.filterChip} ${filter === value ? styles.filterChipOn : ""}`}
+            onClick={() => setFilter(value)}
+          >
+            {label} · {count}
+          </button>
+        ))}
+      </div>
+      {shown.map(shipment => (
+        <ShipmentCard key={shipment.id} shipment={shipment} busy={busy} run={run} />
+      ))}
     </div>
   );
+};

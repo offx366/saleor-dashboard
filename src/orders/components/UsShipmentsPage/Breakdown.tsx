@@ -24,6 +24,60 @@ const placeNear = (rect: DOMRect): Place => {
     : { left, top: rect.bottom + GAP };
 };
 
+/** Every leg of a box, the total and each order's own prep and label. */
+export const BreakdownTable = ({ breakdown }: { breakdown: CostBreakdown }): JSX.Element => (
+  <>
+    <div className={styles.breakdownHead}>
+      {ROUTE_NAMES[breakdown.route] ?? breakdown.route} · {kg(breakdown.boxGrams)} · {breakdown.orders.length}{" "}
+      order(s)
+    </div>
+    <table className={styles.breakdownTable}>
+      <tbody>
+        {breakdown.items.map(item => (
+          <tr key={item.label}>
+            <td>
+              {item.label}
+              {item.detail && <div className={styles.breakdownDetail}>{item.detail}</div>}
+            </td>
+            <td className={styles.breakdownUsd}>{usd(item.usd)}</td>
+          </tr>
+        ))}
+        <tr className={styles.breakdownTotal}>
+          <td>Total to the buyers</td>
+          <td className={styles.breakdownUsd}>
+            {usd(breakdown.totalUsd)}
+            {breakdown.orders.length > 1 && (
+              <div className={styles.breakdownDetail}>
+                {usd(breakdown.totalUsd / breakdown.orders.length)} per order
+              </div>
+            )}
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <div className={styles.breakdownSub}>Per order</div>
+    <table className={styles.breakdownTable}>
+      <tbody>
+        {breakdown.orders.map(order => (
+          <tr key={order.number}>
+            <td>
+              #{order.number} · {kg(order.grams)}
+              <div className={styles.breakdownDetail}>
+                {order.prepUsd > 0 ? `prep ${usd(order.prepUsd)} · ` : ""}
+                {order.lastLabel}
+              </div>
+            </td>
+            <td className={styles.breakdownUsd}>{usd(order.prepUsd + order.lastUsd)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+    <div className={styles.breakdownDetail}>
+      The shared legs ({usd(breakdown.sharedUsd)}) are split between the orders by weight.
+    </div>
+  </>
+);
+
 /** An info icon that shows what a box costs, leg by leg, while hovered (or after a click). */
 export const BreakdownInfo = ({ breakdown }: { breakdown: CostBreakdown | null | undefined }): JSX.Element | null => {
   const trigger = useRef<HTMLButtonElement>(null);
@@ -68,54 +122,7 @@ export const BreakdownInfo = ({ breakdown }: { breakdown: CostBreakdown | null |
         place &&
         createPortal(
           <div className={styles.breakdown} style={{ ...place, width: WIDTH_PX }} role="tooltip">
-            <div className={styles.breakdownHead}>
-              {ROUTE_NAMES[breakdown.route] ?? breakdown.route} · {kg(breakdown.boxGrams)} ·{" "}
-              {breakdown.orders.length} order(s)
-            </div>
-            <table className={styles.breakdownTable}>
-              <tbody>
-                {breakdown.items.map(item => (
-                  <tr key={item.label}>
-                    <td>
-                      {item.label}
-                      {item.detail && <div className={styles.breakdownDetail}>{item.detail}</div>}
-                    </td>
-                    <td className={styles.breakdownUsd}>{usd(item.usd)}</td>
-                  </tr>
-                ))}
-                <tr className={styles.breakdownTotal}>
-                  <td>Total to the buyers</td>
-                  <td className={styles.breakdownUsd}>
-                    {usd(breakdown.totalUsd)}
-                    {breakdown.orders.length > 1 && (
-                      <div className={styles.breakdownDetail}>
-                        {usd(breakdown.totalUsd / breakdown.orders.length)} per order
-                      </div>
-                    )}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-            <div className={styles.breakdownSub}>Per order</div>
-            <table className={styles.breakdownTable}>
-              <tbody>
-                {breakdown.orders.map(order => (
-                  <tr key={order.number}>
-                    <td>
-                      #{order.number} · {kg(order.grams)}
-                      <div className={styles.breakdownDetail}>
-                        {order.prepUsd > 0 ? `prep ${usd(order.prepUsd)} · ` : ""}
-                        {order.lastLabel}
-                      </div>
-                    </td>
-                    <td className={styles.breakdownUsd}>{usd(order.prepUsd + order.lastUsd)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <div className={styles.breakdownDetail}>
-              The shared legs ({usd(breakdown.sharedUsd)}) are split between the orders by weight.
-            </div>
+            <BreakdownTable breakdown={breakdown} />
           </div>,
           document.body,
         )}
