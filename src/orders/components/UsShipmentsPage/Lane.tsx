@@ -77,7 +77,7 @@ export const Lane = ({ box, busy, run, boxes, boxOf, onToggle, onPickBox, onDrop
     <DropZone className={styles.lane} onDrop={onDrop}>
       <div className={styles.laneHead}>
         <div className={styles.laneTitle}>
-          {ROUTE_NAMES[box.route]}
+          {ROUTE_NAMES[box.route] ?? box.label}
           <span className={styles.count}>{box.ready.length}</span>
           {packed > 0 && <span className={styles.hint}>{packed} in boxes</span>}
         </div>

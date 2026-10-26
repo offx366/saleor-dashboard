@@ -370,7 +370,7 @@ export const UsShipmentsPage = (): JSX.Element => {
           </div>
           <div className={styles.hint}>
             Automatic: medicines, drops and dry supplements → Kazakhstan · liquids, cosmetics, orthoses → UK · books →
-            Armenia.
+            Poland (Meest), up to 5 kg a box.
           </div>
         </div>
         {message && <div className={message.ok ? styles.ok : styles.error}>{message.text}</div>}
