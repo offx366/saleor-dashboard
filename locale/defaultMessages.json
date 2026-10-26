@@ -8964,6 +8964,10 @@
   "d68yq7": {
     "string": "Delete gift cards"
   },
+  "d6E8YL": {
+    "context": "orders list column: whether the order's goods are bought, at the pickup point or in hand",
+    "string": "Procurement"
+  },
   "d6ZaoI": {
     "context": "shipping method types help tooltip title",
     "string": "Price-based vs weight-based methods"

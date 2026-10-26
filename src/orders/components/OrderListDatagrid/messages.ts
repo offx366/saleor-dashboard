@@ -67,6 +67,11 @@ export const columnsMessages = defineMessages({
     defaultMessage: "Margin",
     description: "orders list column: net profit after purchase, fees and postage",
   },
+  procurement: {
+    id: 'd6E8YL',
+    defaultMessage: "Procurement",
+    description: "orders list column: whether the order's goods are bought, at the pickup point or in hand",
+  },
   channel: {
     defaultMessage: "Channel",
     id: "KeO51o",

@@ -24,6 +24,19 @@ export interface OrderEconomicsSummary {
   goodsCost: number | null;
   computedAt: string | null;
   linesWithoutCost: number;
+  /** Buying status of the order's lines (core/procurement.py). */
+  procurement?: OrderProcurementSummary | null;
+}
+
+export type OrderProcurementStatus = "not_ordered" | "ordered" | "at_pickup" | "in_hand" | "problem";
+
+export interface OrderProcurementSummary {
+  status: OrderProcurementStatus | null;
+  label: string;
+  lines: number;
+  manual?: number;
+  /** Ordered before tracking started: taken as in hand. */
+  assumed?: boolean;
 }
 
 interface OrderEconomicsResponse {

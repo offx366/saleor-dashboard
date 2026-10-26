@@ -56,6 +56,7 @@ const COUNTRY_COLUMN_ID = "country";
 const TRACKING_COLUMN_ID = "tracking";
 const COMMENTS_COLUMN_ID = "comments";
 const MARGIN_COLUMN_ID = "margin";
+const PROCUREMENT_COLUMN_ID = "procurement";
 
 export const oldDefaultOrderListColumns = [
   "number",
@@ -77,6 +78,7 @@ export const defaultOrderListColumnsWithCountryAndTracking = [
   "net",
   "total",
   MARGIN_COLUMN_ID,
+  PROCUREMENT_COLUMN_ID,
   "channel",
   "country",
   "tracking",
@@ -91,7 +93,8 @@ export const shouldMigrateOrderListColumns = (
       (!columns.includes(COUNTRY_COLUMN_ID) ||
         !columns.includes(TRACKING_COLUMN_ID) ||
         !columns.includes(COMMENTS_COLUMN_ID) ||
-        !columns.includes(MARGIN_COLUMN_ID)),
+        !columns.includes(MARGIN_COLUMN_ID) ||
+        !columns.includes(PROCUREMENT_COLUMN_ID)),
   );
 
 export const getOrderListColumns = (
@@ -112,6 +115,7 @@ export const getOrderListColumns = (
                 ? []
                 : [COMMENTS_COLUMN_ID]),
               ...(columns.includes(MARGIN_COLUMN_ID) ? [] : [MARGIN_COLUMN_ID]),
+              ...(columns.includes(PROCUREMENT_COLUMN_ID) ? [] : [PROCUREMENT_COLUMN_ID]),
             ]
           : columns,
       )
@@ -161,6 +165,27 @@ export function orderOrderListColumns(columns: string[]): string[] {
 }
 
 function placeMarginColumn(columns: string[]): string[] {
+  return placeProcurementColumn(placeMarginOnly(columns));
+}
+
+/** "procurement" right after "margin" (or where margin would be). */
+function placeProcurementColumn(columns: string[]): string[] {
+  if (!columns.includes(PROCUREMENT_COLUMN_ID)) {
+    return columns;
+  }
+
+  const without = columns.filter(columnId => columnId !== PROCUREMENT_COLUMN_ID);
+  const anchor = [MARGIN_COLUMN_ID, TOTAL_COLUMN_ID, NET_COLUMN_ID].find(columnId => without.includes(columnId));
+  const insertAt = anchor
+    ? without.indexOf(anchor) + 1
+    : without.includes(CHANNEL_COLUMN_ID)
+      ? without.indexOf(CHANNEL_COLUMN_ID)
+      : without.length;
+
+  return [...without.slice(0, insertAt), PROCUREMENT_COLUMN_ID, ...without.slice(insertAt)];
+}
+
+function placeMarginOnly(columns: string[]): string[] {
   if (!columns.includes(MARGIN_COLUMN_ID)) {
     return columns;
   }

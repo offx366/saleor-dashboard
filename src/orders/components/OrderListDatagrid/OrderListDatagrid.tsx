@@ -72,7 +72,7 @@ export const OrderListDatagrid = ({
   const { handlers, staticColumns, visibleColumns, selectedColumns } = useColumns({
     // Version the persisted layout so staff accounts created before the
     // tracking column do not keep hiding it through legacy grid metadata.
-    gridName: "order_list_country_tracking_comments_margin_v4",
+    gridName: "order_list_country_tracking_comments_margin_procurement_v5",
     staticColumns: memoizedStaticColumns,
     selectedColumns: settings?.columns ?? [],
     mapColumnsOnSave: orderOrderListColumns,
@@ -115,7 +115,8 @@ export const OrderListDatagrid = ({
   const orderIds = useMemo(() => orders?.map(order => order.id) ?? [], [orders]);
   const trackingEnabled = !isMobile && visibleColumns.some(column => column.id === "tracking");
   const tracking = useOrderTrackingSummaries(orderIds, trackingEnabled);
-  const economicsEnabled = !isMobile && visibleColumns.some(column => column.id === "margin");
+  const economicsEnabled =
+    !isMobile && visibleColumns.some(column => column.id === "margin" || column.id === "procurement");
   const economics = useOrderEconomicsSummaries(orderIds, economicsEnabled);
   const handleColumnMove = useCallback(
     (startIndex: number, endIndex: number): void => {

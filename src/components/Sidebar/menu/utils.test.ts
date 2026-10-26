@@ -1,7 +1,12 @@
 import { type AllAppExtensionMounts } from "@dashboard/extensions/domain/app-extension-manifest-available-mounts";
 import { type Extension } from "@dashboard/extensions/types";
 import { type PermissionEnum } from "@dashboard/graphql";
-import { orderDraftListUrl, orderListUrl, orderUsShipmentsUrl } from "@dashboard/orders/urls";
+import {
+  orderDraftListUrl,
+  orderListUrl,
+  orderProcurementUrl,
+  orderUsShipmentsUrl,
+} from "@dashboard/orders/urls";
 
 import { type SidebarMenuItem } from "./types";
 import { getMenuItemExtension, isMenuActive, mapToExtensionsItems } from "./utils";
@@ -161,6 +166,14 @@ describe("isMenuActive", () => {
 
     expect(isMenuActive(orderUsShipmentsUrl(), orderMenuItem)).toBe(false);
     expect(isMenuActive(orderUsShipmentsUrl(), shipmentsMenuItem)).toBe(true);
+  });
+
+  it("should highlight only Procurement on the procurement page", () => {
+    const orderMenuItem: SidebarMenuItem = { ...mockMenuItem, url: orderListUrl() };
+    const procurementMenuItem: SidebarMenuItem = { ...mockMenuItem, url: orderProcurementUrl() };
+
+    expect(isMenuActive(orderProcurementUrl(), orderMenuItem)).toBe(false);
+    expect(isMenuActive(orderProcurementUrl(), procurementMenuItem)).toBe(true);
   });
 
   it("should identify Order List item as inactive when viewing a draft order details page", () => {

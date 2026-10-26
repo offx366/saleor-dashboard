@@ -54,6 +54,7 @@ import { OrderTrackingTimeline } from "../OrderTrackingTimeline/OrderTrackingTim
 import { OrderTransactionsSection } from "../OrderTransactionsSection/OrderTransactionsSection";
 import { OrderTrashControls } from "../OrderTrash/OrderTrashControls";
 import { canMoveOrderToTrash, isOrderInTrash } from "../OrderTrash/utils";
+import { OrderProcurementCard } from "../Procurement/OrderProcurementCard";
 import { messages } from "./messages";
 import Title from "./Title";
 import { createOrderMetadataIdSchema } from "./utils";
@@ -320,6 +321,8 @@ const OrderDetailsPage = (props: OrderDetailsPageProps) => {
             />
             <CardSpacer />
             <OrderEconomicsCard orderId={order.id} />
+            <CardSpacer />
+            <OrderProcurementCard orderId={order.id} />
 
             {orderShouldUseTransactions(order) && (
               <>

@@ -47,7 +47,6 @@ export const lineChanges = (
     .filter(line => line.shipment === null)
     .map(line => ({
       sku: line.sku,
-      status: line.status,
       eta: line.eta,
       route: line.route,
       ...(line.sku === sku ? change : {}),
@@ -59,7 +58,6 @@ export const splitChanges = (order: BoardOrder): LineChange[] =>
     .filter(line => line.shipment === null)
     .map(line => ({
       sku: line.sku,
-      status: line.status,
       eta: line.eta,
       route: order.splitSuggestion?.[line.sku] ?? line.route,
     }));

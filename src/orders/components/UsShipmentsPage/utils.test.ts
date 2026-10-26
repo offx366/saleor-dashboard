@@ -42,10 +42,10 @@ const order = (overrides: Partial<BoardOrder> = {}): BoardOrder => ({
 });
 
 describe("UsShipmentsPage utils", () => {
-  it("keeps every line's marks when one line changes", () => {
-    expect(lineChanges(order(), "2", { status: "waiting", eta: "2026-11-01" })).toEqual([
-      { sku: "1", status: "ready", eta: null, route: null },
-      { sku: "2", status: "waiting", eta: "2026-11-01", route: null },
+  it("keeps every line's marks and sends a buying status only for the changed line", () => {
+    expect(lineChanges(order(), "2", { procurement: "ordered", eta: "2026-11-01" })).toEqual([
+      { sku: "1", eta: null, route: null },
+      { sku: "2", procurement: "ordered", eta: "2026-11-01", route: null },
     ]);
   });
 

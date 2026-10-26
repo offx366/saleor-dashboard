@@ -1,5 +1,7 @@
 import { createFetch } from "@dashboard/legacy-sdk";
 
+import { type LineStatus } from "../Procurement/api";
+
 const ORDER_OPS_API = "https://api.ruslibrary.com/order-ops/api";
 const authenticatedFetch = createFetch({ refreshOnUnauthorized: false });
 
@@ -15,7 +17,16 @@ export const ROUTE_NAMES: Record<RouteId, string> = {
   PL_box: "Poland box (Meest)",
 };
 
+export interface LineProcurement {
+  status: LineStatus;
+  auto: LineStatus;
+  manual: boolean;
+  assumed: boolean;
+  covered: number;
+}
+
 export interface BoardLine {
+  procurement?: LineProcurement | null;
   sku: string;
   name: string;
   qty: number;
@@ -173,9 +184,10 @@ export interface Board {
 
 export interface LineChange {
   sku: string;
-  status: "ready" | "waiting";
   eta: string | null;
   route: RouteId | null;
+  /** The buying status set by hand; null = automatic again. Left out = unchanged. */
+  procurement?: LineStatus | null;
 }
 
 const post = async (path: string, body: unknown): Promise<Board> => {

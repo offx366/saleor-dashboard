@@ -100,6 +100,11 @@ export const orderListStaticColumnAdapter = (
       width: 190,
     },
     {
+      id: "procurement",
+      title: intl.formatMessage(columnsMessages.procurement),
+      width: 220,
+    },
+    {
       id: "channel",
       title: intl.formatMessage(columnsMessages.channel),
       width: 200,
@@ -188,6 +193,8 @@ export const useGetCellContent = ({
           economicsLoading,
           economicsHasError,
         );
+      case "procurement":
+        return getProcurementCellContent(rowData, economicsByOrderId, economicsLoading);
       case "channel":
         return getChannelCellContent(rowData);
       default:
@@ -260,6 +267,30 @@ export function getTrackingCellContent(
   }
 
   return readonlyTextCell(state.label);
+}
+
+const PROCUREMENT_TONE = {
+  in_hand: "success",
+  at_pickup: "warning",
+  ordered: "warning",
+  not_ordered: "error",
+  problem: "error",
+} as const;
+
+export function getProcurementCellContent(
+  rowData: RelayToFlat<OrderListQuery["orders"]>[number],
+  economicsByOrderId: Map<string, OrderEconomicsSummary>,
+  loading: boolean,
+): GridCell {
+  const summary = economicsByOrderId.get(rowData.id)?.procurement;
+
+  if (!summary?.status) {
+    return readonlyTextCell(loading && !economicsByOrderId.size ? "…" : "-");
+  }
+
+  const label = summary.assumed ? "in hand (assumed)" : `${summary.label}${summary.manual ? " · manual" : ""}`;
+
+  return statusCell(PROCUREMENT_TONE[summary.status], label, COMMON_CELL_PROPS);
 }
 
 export function getMarginCellContent(

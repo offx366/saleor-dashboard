@@ -212,6 +212,7 @@ describe("OrderListDatagrid utils", () => {
         "customer",
         "total",
         "margin",
+        "procurement",
         "country",
         "tracking",
         "comments",
@@ -229,14 +230,15 @@ describe("OrderListDatagrid utils", () => {
         "customer",
         "total",
         "margin",
+        "procurement",
         "country",
         "tracking",
         "comments",
       ]);
     });
 
-    it("does not migrate when the fixed columns and margin already exist", () => {
-      const columns = ["number", "margin", "country", "tracking", "comments"];
+    it("does not migrate when the fixed columns, margin and procurement already exist", () => {
+      const columns = ["number", "margin", "procurement", "country", "tracking", "comments"];
 
       expect(shouldMigrateOrderListColumns(columns)).toBe(false);
       expect(getOrderListColumns(columns)).toEqual(columns);
@@ -256,10 +258,21 @@ describe("OrderListDatagrid utils", () => {
         "number",
         "total",
         "margin",
+        "procurement",
         "channel",
         "country",
         "tracking",
         "comments",
+      ]);
+    });
+
+    it("puts procurement right after margin", () => {
+      expect(orderOrderListColumns(["procurement", "number", "total", "margin", "channel"])).toEqual([
+        "number",
+        "total",
+        "margin",
+        "procurement",
+        "channel",
       ]);
     });
   });

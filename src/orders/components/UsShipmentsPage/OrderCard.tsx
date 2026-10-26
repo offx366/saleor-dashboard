@@ -3,6 +3,7 @@ import { Check, ChevronDown, ChevronRight, ExternalLink, Package } from "lucide-
 import { type ReactNode, useState } from "react";
 import { Link } from "react-router-dom";
 
+import { StatusSelect } from "../Procurement/Lines";
 import {
   type BoardLine,
   type BoardOrder,
@@ -63,21 +64,19 @@ const ItemRow = ({ order, line, busy, run }: ItemRowProps): JSX.Element => {
         </span>
         {!sent && (
           <div className={styles.itemControls}>
-            <select
-              className={styles.select}
-              aria-label="Goods"
-              value={line.status}
-              disabled={busy}
-              onChange={event =>
-                change({
-                  status: event.target.value as "ready" | "waiting",
-                  eta: event.target.value === "ready" ? null : line.eta,
-                })
+            <StatusSelect
+              line={
+                line.procurement ?? {
+                  status: line.status === "ready" ? "in_hand" : "ordered",
+                  auto: line.status === "ready" ? "in_hand" : "ordered",
+                  manual: false,
+                  assumed: false,
+                }
               }
-            >
-              <option value="ready">In hand</option>
-              <option value="waiting">Not arrived yet</option>
-            </select>
+              disabled={busy}
+              label={`Buying status of ${line.name}`}
+              onChange={status => change({ procurement: status, eta: status === "in_hand" ? null : line.eta })}
+            />
             {line.status === "waiting" && (
               <input
                 type="date"
@@ -204,7 +203,7 @@ export const OrderCard = ({
       )}
       {waiting.length > 0 && (
         <div className={styles.warn}>
-          Not arrived: {waiting.map(line => `${shortName(line)}${line.eta ? ` (${line.eta})` : ""}`).join(", ")}
+          Not in hand yet: {waiting.map(line => `${shortName(line)}${line.eta ? ` (${line.eta})` : ""}`).join(", ")}
         </div>
       )}
       {order.notes.map(note => (
