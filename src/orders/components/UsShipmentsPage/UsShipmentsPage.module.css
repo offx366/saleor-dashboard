@@ -1154,3 +1154,23 @@
   border-radius: 10px;
   border: 1px dashed var(--mu-colors-border-default1);
 }
+
+.adviceNote,
+.adviceSplit {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.adviceNote {
+  background: color-mix(in srgb, var(--mu-colors-border-accent1) 10%, var(--mu-colors-background-default1));
+}
+
+.adviceSplit {
+  background: color-mix(in srgb, var(--mu-colors-text-success1) 12%, var(--mu-colors-background-default1));
+}

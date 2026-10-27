@@ -8,6 +8,7 @@ import {
   putInBox,
   repairName,
   setBoxGrams,
+  splitBox,
   takeOut,
 } from "./boxes";
 
@@ -77,5 +78,18 @@ describe("weighed boxes", () => {
     expect(filled[0].grams).toBe(4950);
     expect(putInBox(filled, box.id, 776)[0].grams).toBe(4950);
     expect(takeOut(filled, 776)[0].grams).toBeNull();
+  });
+});
+
+describe("splitBox", () => {
+  it("keeps the first group and makes a new box for each other group", () => {
+    const { boxes, box } = createBox(empty, "UK_box");
+    const filled = [774, 776, 836].reduce((current, n) => putInBox(current, box.id, n), boxes);
+    const split = splitBox(filled, box.id, [[774, 836], [776]]);
+
+    expect(split).toHaveLength(2);
+    expect(split[0].orders).toEqual([774, 836]);
+    expect(split[1].orders).toEqual([776]);
+    expect(split[1].route).toBe("UK_box");
   });
 });

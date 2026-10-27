@@ -92,3 +92,21 @@ export const boxesFromProposal = (proposal: ProposalBox[]): DraftBox[] =>
 
 export const setBoxGrams = (boxes: DraftBox[], boxId: string, grams: number | null): DraftBox[] =>
   boxes.map(box => (box.id === boxId ? { ...box, grams } : box));
+
+/** Keep the first group of orders in the box and put every other group in a new box on the same route. */
+export const splitBox = (boxes: DraftBox[], boxId: string, groups: number[][]): DraftBox[] => {
+  const box = boxes.find(item => item.id === boxId);
+
+  if (!box || groups.length < 2) {
+    return boxes;
+  }
+
+  return groups.slice(1).reduce(
+    (current, group) => {
+      const created = createBox(current, box.route);
+
+      return group.reduce((next, number) => putInBox(next, created.box.id, number), created.boxes);
+    },
+    boxes.map(item => (item.id === boxId ? withOrders(item, groups[0]) : item)),
+  );
+};

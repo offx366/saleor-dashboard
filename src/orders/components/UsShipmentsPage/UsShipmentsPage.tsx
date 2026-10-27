@@ -32,6 +32,7 @@ import {
   putInBox,
   saveBoxes,
   setBoxGrams,
+  splitBox,
   takeOut,
   withOrders,
 } from "./boxes";
@@ -544,6 +545,7 @@ export const UsShipmentsPage = (): JSX.Element => {
                     )
                   }
                   onWeigh={(box, grams) => setBoxes(current => setBoxGrams(current, box.id, grams))}
+                  onSplit={(box, groups) => setBoxes(current => splitBox(current, box.id, groups))}
                   onDelete={box => setBoxes(current => current.filter(item => item.id !== box.id))}
                   onSent={box => setBoxes(current => current.filter(item => item.id !== box.id))}
                   onDrop={(box, event) => void dropOnBox(box, event)}

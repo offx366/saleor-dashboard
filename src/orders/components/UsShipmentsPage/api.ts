@@ -77,6 +77,14 @@ export interface BoardOrder {
   unit?: BoardUnit;
 }
 
+export interface BoxAdvice {
+  kind: "note" | "split";
+  text: string;
+  saving: number;
+  total?: number;
+  parts?: Array<{ orders: number[]; grams: number; usd: number }>;
+}
+
 export interface BreakdownItem {
   label: string;
   usd: number;
@@ -258,6 +266,8 @@ export interface BoxQuote {
   /** boxGrams is the weighed weight, not the estimate. */
   weighed?: boolean;
   breakdown?: CostBreakdown | null;
+  /** What to tell the intermediaries, and a cheaper split into several boxes. */
+  advice?: BoxAdvice[];
   goodsUsd: number;
   revenueUsd: number;
   netUsd: number;

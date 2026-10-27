@@ -29,6 +29,8 @@ interface BoxPanelProps {
   onActivate: () => void;
   onRemoveOrder: (number: number) => void;
   onWeigh: (grams: number | null) => void;
+  /** Keep the first group in this box and put each other group in a new box. */
+  onSplit: (groups: number[][]) => void;
   onDelete: () => void;
   onSent: () => void;
   onDrop: (event: DragEvent) => void;
@@ -55,6 +57,7 @@ const BoxPanel = ({
   onActivate,
   onRemoveOrder,
   onWeigh,
+  onSplit,
   onDelete,
   onSent,
   onDrop,
@@ -164,6 +167,17 @@ const BoxPanel = ({
               )}
             </b>
           </div>
+          {fresh &&
+            (quote.advice ?? []).map(advice => (
+              <div key={advice.text} className={advice.kind === "split" ? styles.adviceSplit : styles.adviceNote}>
+                <span>💡 {advice.text}</span>
+                {advice.kind === "split" && advice.parts && (
+                  <Button size="small" disabled={busy} onClick={() => onSplit(advice.parts?.map(p => p.orders) ?? [])}>
+                    Split into {advice.parts.length} boxes
+                  </Button>
+                )}
+              </div>
+            ))}
           {fresh && quote.tier && (
             <div className={styles.tierHint}>
               {kg(quote.tier.overGrams)} over the {kg(quote.tier.stepGrams)} price step: take out ~
@@ -262,6 +276,7 @@ interface DockProps {
   onActivate: (box: DraftBox) => void;
   onRemoveOrder: (box: DraftBox, number: number) => void;
   onWeigh: (box: DraftBox, grams: number | null) => void;
+  onSplit: (box: DraftBox, groups: number[][]) => void;
   onDelete: (box: DraftBox) => void;
   onSent: (box: DraftBox) => void;
   onDrop: (box: DraftBox, event: DragEvent) => void;
@@ -284,6 +299,7 @@ export const Dock = ({
   onActivate,
   onRemoveOrder,
   onWeigh,
+  onSplit,
   onDelete,
   onSent,
   onDrop,
@@ -397,6 +413,7 @@ export const Dock = ({
               onActivate={() => onActivate(box)}
               onRemoveOrder={number => onRemoveOrder(box, number)}
               onWeigh={grams => onWeigh(box, grams)}
+              onSplit={groups => onSplit(box, groups)}
               onDelete={() => onDelete(box)}
               onSent={() => onSent(box)}
               onDrop={event => onDrop(box, event)}
