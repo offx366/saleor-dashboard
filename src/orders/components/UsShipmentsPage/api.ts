@@ -107,6 +107,10 @@ export interface CostBreakdown {
   items: BreakdownItem[];
   orders: BreakdownOrder[];
   totalUsd: number;
+  /** How the price is reached: what to tell the intermediaries. */
+  how?: string[];
+  /** Orders that go straight from the intermediary to their buyers. */
+  direct?: number[];
 }
 
 export interface RouteBox {
@@ -180,6 +184,8 @@ export interface Shipment {
   /** Sent before breakdowns were kept: rebuilt from the frozen weights at today's tariffs. */
   breakdownRecomputed?: boolean;
   comments?: ShipmentComment[];
+  /** The same box sent the cheapest way known now, when that saves money while it is on its way. */
+  better?: { usd: number; saving: number; how: string[] } | null;
 }
 
 export interface Board {

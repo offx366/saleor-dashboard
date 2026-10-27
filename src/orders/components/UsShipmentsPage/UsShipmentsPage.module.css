@@ -1174,3 +1174,15 @@
 .adviceSplit {
   background: color-mix(in srgb, var(--mu-colors-text-success1) 12%, var(--mu-colors-background-default1));
 }
+
+.betterNow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0 14px 10px 42px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  background: color-mix(in srgb, var(--mu-colors-text-success1) 12%, var(--mu-colors-background-default1));
+}

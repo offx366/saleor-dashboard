@@ -31,6 +31,11 @@ export const BreakdownTable = ({ breakdown }: { breakdown: CostBreakdown }): JSX
       {ROUTE_NAMES[breakdown.route] ?? breakdown.route} · {kg(breakdown.boxGrams)} · {breakdown.orders.length}{" "}
       order(s)
     </div>
+    {(breakdown.how ?? []).map(text => (
+      <div key={text} className={styles.breakdownDetail}>
+        How: {text}
+      </div>
+    ))}
     <table className={styles.breakdownTable}>
       <tbody>
         {breakdown.items.map(item => (

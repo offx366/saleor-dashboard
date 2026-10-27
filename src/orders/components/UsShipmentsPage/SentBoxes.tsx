@@ -238,6 +238,23 @@ const ShipmentCard = ({ shipment, candidates, busy, run }: ShipmentCardProps): J
         </select>
       </div>
 
+      {shipment.better && (
+        <div className={styles.betterNow}>
+          <span>
+            💡 Cheaper now: {shipment.better.how.join("; ") || "a cheaper way"}: {usd(shipment.better.usd)} instead
+            of {usd(shipment.estCostUsd)} (−{usd(shipment.better.saving)})
+          </span>
+          <Button
+            size="small"
+            disabled={busy}
+            onClick={() =>
+              void run(() => changeShipment(shipment.id, {}), `${name} priced the cheapest way: ${usd(shipment.better?.usd)}`)
+            }
+          >
+            Switch to it
+          </Button>
+        </div>
+      )}
       {!open && lines.length > 0 && (
         <div className={styles.sentThumbs}>
           {lines.slice(0, THUMBS).map((line, index) => (
