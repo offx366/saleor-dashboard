@@ -266,8 +266,10 @@ export interface BoxQuote {
   /** boxGrams is the weighed weight, not the estimate. */
   weighed?: boolean;
   breakdown?: CostBreakdown | null;
-  /** What to tell the intermediaries, and a cheaper split into several boxes. */
+  /** Ways to pay less (a cheaper split into several boxes). */
   advice?: BoxAdvice[];
+  /** How the price above is reached: what to tell the intermediaries (already counted). */
+  howToSend?: string[];
   goodsUsd: number;
   revenueUsd: number;
   netUsd: number;

@@ -168,6 +168,12 @@ const BoxPanel = ({
             </b>
           </div>
           {fresh &&
+            (quote.howToSend ?? []).map(text => (
+              <div key={text} className={styles.hint}>
+                Priced as: {text}
+              </div>
+            ))}
+          {fresh &&
             (quote.advice ?? []).map(advice => (
               <div key={advice.text} className={advice.kind === "split" ? styles.adviceSplit : styles.adviceNote}>
                 <span>💡 {advice.text}</span>
