@@ -218,6 +218,15 @@ const BoxPanel = ({
             ).map(group => {
               const numbers = group.map(order => order.number);
               const merged = numbers.length > 1;
+              const details = fresh ? numbers.map(number => quote.details[String(number)]) : [];
+              // A merged parcel has one margin: its orders' net over their revenue.
+              const known = details.every(detail => detail && detail.netInBox !== null && detail.revenue);
+              const revenue = details.reduce((sum, detail) => sum + (detail?.revenue ?? 0), 0);
+              const margin = !fresh
+                ? undefined
+                : known && revenue
+                  ? details.reduce((sum, detail) => sum + (detail?.netInBox ?? 0), 0) / revenue
+                  : null;
 
               return (
                 <span
@@ -226,20 +235,12 @@ const BoxPanel = ({
                   title={merged ? "One parcel to one buyer" : undefined}
                 >
                   {merged && <Link2 size={13} />}
-                  {numbers.map(number => {
-                    const detail = fresh ? quote.details[String(number)] : undefined;
-
-                    return (
-                      <span key={number} className={styles.inline}>
-                        #{number}
-                        {detail && (
-                          <span className={`${styles.pillSmall} ${TONE_CLASS[marginTone(detail.marginInBox)]}`}>
-                            {detail.marginInBox === null ? "?" : `${Math.round(detail.marginInBox * 100)}%`}
-                          </span>
-                        )}
-                      </span>
-                    );
-                  })}
+                  {orderList(numbers)}
+                  {margin !== undefined && (
+                    <span className={`${styles.pillSmall} ${TONE_CLASS[marginTone(margin)]}`}>
+                      {margin === null ? "?" : `${Math.round(margin * 100)}%`}
+                    </span>
+                  )}
                   {merged && (
                     <button
                       type="button"

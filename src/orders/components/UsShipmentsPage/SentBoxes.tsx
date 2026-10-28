@@ -74,9 +74,19 @@ interface OrderBlockProps {
   mergeWith?: ShipmentOrder[];
   onMerge?: (number: number) => void;
   onUnmerge?: () => void;
+  /** Part of a merged parcel: its weight, postage and margin are the parcel's, shown once above. */
+  inParcel?: boolean;
 }
 
-const OrderBlock = ({ order, busy, onTakeOut, mergeWith = [], onMerge, onUnmerge }: OrderBlockProps): JSX.Element => (
+const OrderBlock = ({
+  order,
+  busy,
+  onTakeOut,
+  mergeWith = [],
+  onMerge,
+  onUnmerge,
+  inParcel = false,
+}: OrderBlockProps): JSX.Element => (
   <div className={styles.sentOrder}>
     <div className={styles.sentOrderHead}>
       <b>#{order.number}</b>
@@ -94,11 +104,13 @@ const OrderBlock = ({ order, busy, onTakeOut, mergeWith = [], onMerge, onUnmerge
       {order.store === "books" && <span className={styles.badge}>books</span>}
       <span className={styles.sentCustomer}>{order.customer || "—"}</span>
       <span className={styles.spacer} />
-      <span className={styles.meta}>
-        {kg(order.parcelGrams)} · post {usd(order.costUsd)}
-        {order.costUsd !== order.estCostUsd ? ` (est. ${usd(order.estCostUsd)})` : ""}
-      </span>
-      {order.margin !== undefined && (
+      {!inParcel && (
+        <span className={styles.meta}>
+          {kg(order.parcelGrams)} · post {usd(order.costUsd)}
+          {order.costUsd !== order.estCostUsd ? ` (est. ${usd(order.estCostUsd)})` : ""}
+        </span>
+      )}
+      {!inParcel && order.margin !== undefined && (
         <span className={`${styles.pill} ${TONE_CLASS[marginTone(order.margin)]}`}>
           {order.margin === null ? "margin —" : `${Math.round(order.margin * 100)}%`}
         </span>
@@ -324,8 +336,10 @@ const ShipmentCard = ({ shipment, candidates, busy, run }: ShipmentCardProps): J
                     )}
                     onMerge={open_ ? other => merge([order.number, other]) : undefined}
                     onUnmerge={open_ && group.length > 1 ? () => unmerge(order.number) : undefined}
+                    inParcel={group.length > 1}
                   />
                 ));
+                const together = boxMargin(group);
 
                 return group.length > 1 ? (
                   <div key={group[0].number} className={styles.parcel}>
@@ -336,7 +350,16 @@ const ShipmentCard = ({ shipment, candidates, busy, run }: ShipmentCardProps): J
                       <span className={styles.meta}>
                         {kg(group.reduce((sum, order) => sum + order.parcelGrams, 0))} · post{" "}
                         {usd(group.reduce((sum, order) => sum + order.costUsd, 0))}
+                        {together ? ` · net ${usd(together.net)}` : ""}
                       </span>
+                      {together && (
+                        <span
+                          className={`${styles.pill} ${TONE_CLASS[marginTone(together.margin)]}`}
+                          title="Margin of the parcel: its orders' net over their revenue"
+                        >
+                          {Math.round(together.margin * 100)}%
+                        </span>
+                      )}
                     </div>
                     {blocks}
                   </div>

@@ -136,6 +136,8 @@ describe("SentBoxes: one parcel for one buyer", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: /Box #2/ }));
     expect(screen.getByText(/One parcel to Mark Michnik/)).toBeTruthy();
+    // one margin for the parcel (both orders: net 50 on revenue 113), not one per order
+    expect(screen.getAllByText("44%")).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Send #814 as its own parcel" }));
     expect(run).toHaveBeenCalledWith(
       expect.any(Function),
