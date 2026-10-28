@@ -167,7 +167,7 @@ export type ShipmentStatus = "sent" | "at_hub" | "at_prep" | "delivered";
 export const SHIPMENT_STATUSES: ShipmentStatus[] = ["sent", "at_hub", "at_prep", "delivered"];
 
 export const SHIPMENT_STATUS_NAMES: Record<ShipmentStatus, string> = {
-  sent: "Left Minsk",
+  sent: "Packing in Minsk",
   at_hub: "At the intermediary",
   at_prep: "At the US prep",
   delivered: "Delivered to buyers",
@@ -224,6 +224,15 @@ export interface Shipment {
   /** The same box sent the cheapest way known now, when that saves money while it is on its way. */
   better?: { usd: number; saving: number; how: string[] } | null;
   mergeHints?: MergeHint[];
+  /** A box still in Minsk ("Packing in Minsk"): how to pack it cheaper. */
+  packing?: PackingAdvice | null;
+}
+
+export interface PackingAdvice {
+  moves: Array<Omit<MoveHint, "toBox"> & { toBox: number | null }>;
+  adds: AddHint[];
+  split: BoxAdvice | null;
+  tier: BoxQuote["tier"];
 }
 
 export interface Board {
@@ -295,6 +304,14 @@ export const mergeOrders = (orders: number[]): Promise<Board> => post("us-merge"
 
 /** The order travels on its own again. */
 export const unmergeOrder = (number: number): Promise<Board> => post("us-merge", { split: number });
+
+/** Move an order from a box still in Minsk to another one (or a new box on `route`). */
+export const moveShipmentOrder = (body: { order: number; from: number; to: number | null; route: RouteId }) =>
+  post("us-shipment-move", body);
+
+/** Keep the first group in the box, a new box still in Minsk for each other group. */
+export const splitShipment = (id: number, groups: number[][]): Promise<Board> =>
+  post("us-shipment-split", { id, groups });
 
 export const deleteShipment = (id: number): Promise<Board> => post("us-shipment-delete", { id });
 

@@ -11,6 +11,7 @@ import {
   deleteComment,
   deleteShipment,
   mergeOrders,
+  moveShipmentOrder,
   ROUTE_NAMES,
   type RouteBox,
   type Shipment,
@@ -18,6 +19,7 @@ import {
   SHIPMENT_STATUSES,
   type ShipmentOrder,
   type ShipmentStatus,
+  splitShipment,
   unmergeOrder,
   updateShipment,
 } from "./api";
@@ -26,6 +28,7 @@ import { readDrop } from "./dnd";
 import { DropZone } from "./Lane";
 import { MergeHints } from "./Merge";
 import { PreviewImage } from "./preview";
+import { PackingHints } from "./Savings";
 import { type Run } from "./types";
 import styles from "./UsShipmentsPage.module.css";
 import { kg, marginTone, orderList, parcels, usd } from "./utils";
@@ -308,6 +311,21 @@ const ShipmentCard = ({ shipment, candidates, busy, run }: ShipmentCardProps): J
         </div>
       )}
       <MergeHints hints={shipment.mergeHints} busy={busy} run={run} className={styles.mergeHintSent} />
+      <PackingHints
+        advice={shipment.packing}
+        route={shipment.route}
+        busy={busy}
+        onMove={move =>
+          void run(
+            () => moveShipmentOrder({ order: move.order, from: shipment.id, to: move.toBox, route: move.route }),
+            `#${move.order} moved from ${name} to ${move.toName}; both boxes priced again`,
+          )
+        }
+        onAdd={number => add([number])}
+        onSplit={groups =>
+          void run(() => splitShipment(shipment.id, groups), `${name} split into ${groups.length} boxes`)
+        }
+      />
       {!open && lines.length > 0 && (
         <div className={styles.sentThumbs}>
           {lines.slice(0, THUMBS).map((line, index) => (

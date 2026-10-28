@@ -147,3 +147,43 @@ describe("SentBoxes: one parcel for one buyer", () => {
     );
   });
 });
+
+describe("SentBoxes: a box still in Minsk", () => {
+  it("tells how to pack it cheaper and does it in a click", () => {
+    const run = jest.fn().mockResolvedValue(true);
+    const packing: Shipment = {
+      ...shipment,
+      status: "sent",
+      packing: {
+        moves: [{ order: 773, toBox: 4, toName: "Box #4", route: "KZ_box", saving: 16.58, grams: 264 }],
+        adds: [
+          {
+            order: 829,
+            customer: "Jacqueline Mulkeen",
+            grams: 280,
+            extraUsd: 15.19,
+            perOrderNow: 23.19,
+            perOrderAfter: 21.86,
+            saving: 6.66,
+          },
+        ],
+        split: null,
+        tier: null,
+      },
+    };
+
+    render(
+      <MemoryRouter>
+        <SentBoxes shipments={[packing]} busy={false} run={run} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText(/−\$16\.58: send #773 \(.* kg\) in Box #4 instead of this box/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Move #773" }));
+    expect(run).toHaveBeenCalledWith(
+      expect.any(Function),
+      "#773 moved from Box #2 to Box #4; both boxes priced again",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Add #829" }));
+    expect(run).toHaveBeenCalledWith(expect.any(Function), "#829 added to Box #2; the box is priced again");
+  });
+});

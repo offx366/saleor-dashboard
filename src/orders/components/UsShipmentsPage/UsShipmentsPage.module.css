@@ -1236,3 +1236,10 @@
 .boxParcel {
   outline: 1px dashed var(--mu-colors-border-accent1);
 }
+
+.packingHints {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 14px 10px 42px;
+}
