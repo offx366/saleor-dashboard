@@ -25,13 +25,14 @@ import {
 } from "./api";
 import { BreakdownTable } from "./Breakdown";
 import { readDrop } from "./dnd";
+import { HintsChip } from "./Hints";
 import { DropZone } from "./Lane";
 import { MergeHints } from "./Merge";
 import { PreviewImage } from "./preview";
 import { PackingHints } from "./Savings";
 import { type Run } from "./types";
 import styles from "./UsShipmentsPage.module.css";
-import { kg, marginTone, orderList, parcels, usd } from "./utils";
+import { hintSummary, kg, marginTone, orderList, parcels, usd } from "./utils";
 
 const THUMBS = 10;
 
@@ -178,16 +179,29 @@ interface ShipmentCardProps {
   shipment: Shipment;
   /** Ready orders on the box's route that could still go in. */
   candidates: BoardOrder[];
+  /** Hints switched on for every box; when off, a chip opens them box by box. */
+  hints: boolean;
   busy: boolean;
   run: Run;
 }
 
-const ShipmentCard = ({ shipment, candidates, busy, run }: ShipmentCardProps): JSX.Element => {
+const ShipmentCard = ({ shipment, candidates, hints, busy, run }: ShipmentCardProps): JSX.Element => {
   const [open, setOpen] = useState(false);
   const [actual, setActual] = useState(shipment.actualCostUsd !== null ? String(shipment.actualCostUsd) : "");
   const [tracking, setTracking] = useState(shipment.tracking ?? "");
   const [comment, setComment] = useState("");
   const [confirmUndo, setConfirmUndo] = useState(false);
+  const [hintsHere, setHintsHere] = useState(false);
+  const packing = shipment.packing;
+  const summary = hintSummary([
+    ...(shipment.better ? [shipment.better.saving] : []),
+    ...(shipment.mergeHints ?? []).map(hint => hint.saving),
+    ...(packing?.moves ?? []).map(move => move.saving),
+    ...(packing?.adds ?? []).map(item => item.saving),
+    ...(packing?.split ? [packing.split.saving] : []),
+    ...(packing?.tier ? [packing.tier.savingUsd] : []),
+  ]);
+  const showHints = hints || hintsHere;
   const status = shipment.status ?? "sent";
   const details = shipment.details ?? [];
   const comments = shipment.comments ?? [];
@@ -270,6 +284,14 @@ const ShipmentCard = ({ shipment, candidates, busy, run }: ShipmentCardProps): J
             <MessageSquare size={14} /> {comments.length}
           </span>
         )}
+        {!hints && (
+          <HintsChip
+            count={summary.count}
+            best={summary.best}
+            open={hintsHere}
+            onToggle={() => setHintsHere(value => !value)}
+          />
+        )}
         <span className={styles.spacer} />
         <select
           className={`${styles.select} ${styles.statusSelect} ${STATUS_CLASS[status]}`}
@@ -293,7 +315,7 @@ const ShipmentCard = ({ shipment, candidates, busy, run }: ShipmentCardProps): J
         </select>
       </div>
 
-      {shipment.better && (
+      {showHints && shipment.better && (
         <div className={styles.betterNow}>
           <span>
             💡 Cheaper now: {shipment.better.how.join("; ") || "a cheaper way"}: {usd(shipment.better.usd)} instead
@@ -310,9 +332,11 @@ const ShipmentCard = ({ shipment, candidates, busy, run }: ShipmentCardProps): J
           </Button>
         </div>
       )}
-      <MergeHints hints={shipment.mergeHints} busy={busy} run={run} className={styles.mergeHintSent} />
+      {showHints && (
+        <MergeHints hints={shipment.mergeHints} busy={busy} run={run} className={styles.mergeHintSent} />
+      )}
       <PackingHints
-        advice={shipment.packing}
+        advice={showHints ? packing : null}
         route={shipment.route}
         busy={busy}
         onMove={move =>
@@ -551,13 +575,15 @@ type Filter = "all" | "moving" | "delivered";
 
 interface SentBoxesProps {
   shipments: Shipment[];
+  /** Hints on every box (default), or only behind a chip per box. */
+  hints?: boolean;
   /** The open lanes: their ready orders can still go into a sent box. */
   routes?: RouteBox[];
   busy: boolean;
   run: Run;
 }
 
-export const SentBoxes = ({ shipments, routes = [], busy, run }: SentBoxesProps): JSX.Element => {
+export const SentBoxes = ({ shipments, routes = [], hints = true, busy, run }: SentBoxesProps): JSX.Element => {
   const [filter, setFilter] = useState<Filter>("all");
 
   if (shipments.length === 0) {
@@ -600,6 +626,7 @@ export const SentBoxes = ({ shipments, routes = [], busy, run }: SentBoxesProps)
           key={shipment.id}
           shipment={shipment}
           candidates={routes.find(route => route.route === shipment.route)?.ready ?? []}
+          hints={hints}
           busy={busy}
           run={run}
         />

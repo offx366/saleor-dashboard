@@ -132,3 +132,9 @@ export const parcels = <T extends { number: number; together?: number[] | null }
 
   return out;
 };
+
+/** How many hints a box has and the most one of them saves. */
+export const hintSummary = (savings: number[]): { count: number; best: number } => ({
+  count: savings.length,
+  best: savings.reduce((most, saving) => Math.max(most, saving), 0),
+});

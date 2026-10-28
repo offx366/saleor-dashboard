@@ -9,8 +9,6 @@ import { type Run } from "./types";
 import styles from "./UsShipmentsPage.module.css";
 import { kg, usd0 } from "./utils";
 
-export const UK_BOX_VALUE_CAP = 700;
-
 interface DropZoneProps {
   onDrop: (event: DragEvent) => void;
   className?: string;
@@ -102,7 +100,6 @@ export const Lane = ({
           </span>
           {box.cdekBoxes > 0 && <span className={styles.chip}>{box.cdekBoxes} CDEK</span>}
         </div>
-        {box.valueWarning && <div className={styles.warn}>{box.valueWarning}</div>}
       </div>
 
       <div className={styles.cards}>

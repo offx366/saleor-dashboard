@@ -1,7 +1,7 @@
 import { TopNav } from "@dashboard/components/AppLayout/TopNav";
 import { DashboardCard } from "@dashboard/components/Card";
 import { Button, Skeleton } from "@saleor/macaw-ui-next";
-import { PauseCircle, RefreshCw, RotateCcw, SlidersHorizontal } from "lucide-react";
+import { Lightbulb, LightbulbOff, PauseCircle, RefreshCw, RotateCcw, SlidersHorizontal } from "lucide-react";
 import { type DragEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useHistory, useLocation } from "react-router";
 
@@ -28,9 +28,11 @@ import {
   createBox,
   type DraftBox,
   loadBoxes,
+  loadHints,
   pruneBoxes,
   putInBox,
   saveBoxes,
+  saveHints,
   setBoxGrams,
   splitBox,
   takeOut,
@@ -89,6 +91,13 @@ export const UsShipmentsPage = (): JSX.Element => {
   const [proposal, setProposal] = useState<AutoProposal | null>(null);
   const [keepHandRoutes, setKeepHandRoutes] = useState(true);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [hints, setHints] = useState<boolean>(() => loadHints());
+  const toggleHints = (): void =>
+    setHints(current => {
+      saveHints(!current);
+
+      return !current;
+    });
 
   const load = useCallback(async (): Promise<void> => {
     setLoading(true);
@@ -405,6 +414,18 @@ export const UsShipmentsPage = (): JSX.Element => {
           </Button>
         </div>
         <Button
+          variant={hints ? "primary" : "secondary"}
+          onClick={toggleHints}
+          icon={hints ? <Lightbulb size={16} /> : <LightbulbOff size={16} />}
+          title={
+            hints
+              ? "Hints on every box. Switch off: each box shows only a small chip with what it could save"
+              : "Hints are off: each box shows a chip with what it could save. Switch on to show them all"
+          }
+        >
+          Hints {hints ? "on" : "off"}
+        </Button>
+        <Button
           variant="secondary"
           disabled={loading || busy}
           onClick={() => void load()}
@@ -555,6 +576,7 @@ export const UsShipmentsPage = (): JSX.Element => {
                   boxes={boxes}
                   ordersByBox={ordersByBox}
                   quotes={quotes}
+                  hints={hints}
                   activeBoxes={activeBoxes}
                   busy={busy}
                   run={run}
@@ -581,7 +603,13 @@ export const UsShipmentsPage = (): JSX.Element => {
                     <DashboardCard.Title>Sent boxes</DashboardCard.Title>
                   </DashboardCard.Header>
                   <DashboardCard.Content>
-                    <SentBoxes shipments={board.shipments} routes={board.routes} busy={busy} run={run} />
+                    <SentBoxes
+                      shipments={board.shipments}
+                      routes={board.routes}
+                      hints={hints}
+                      busy={busy}
+                      run={run}
+                    />
                   </DashboardCard.Content>
                 </DashboardCard>
               </>

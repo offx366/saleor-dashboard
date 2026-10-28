@@ -11,6 +11,24 @@ export interface DraftBox {
 }
 
 const STORAGE_KEY = "ghw-us-shipments-boxes-v1";
+const HINTS_KEY = "ghw-us-shipments-hints-v1";
+
+/** Hints on every box (default) or only behind a chip per box; remembered in this browser. */
+export const loadHints = (): boolean => {
+  try {
+    return window.localStorage.getItem(HINTS_KEY) !== "off";
+  } catch {
+    return true;
+  }
+};
+
+export const saveHints = (on: boolean): void => {
+  try {
+    window.localStorage.setItem(HINTS_KEY, on ? "on" : "off");
+  } catch {
+    // Private mode: the choice lasts until the page reloads.
+  }
+};
 
 /** A page older than a new route names its boxes "undefined 1": rename them once the route is known. */
 export const repairName = (box: DraftBox): DraftBox =>

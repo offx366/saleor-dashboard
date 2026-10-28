@@ -5,11 +5,12 @@ import { type DragEvent, type ReactNode, type RefObject, useEffect, useLayoutEff
 import { type BoardOrder, type BoxQuote, createShipment, ROUTE_NAMES, type RouteId, unmergeOrder } from "./api";
 import { type DraftBox } from "./boxes";
 import { BreakdownInfo } from "./Breakdown";
-import { DropZone, UK_BOX_VALUE_CAP } from "./Lane";
+import { HintsChip } from "./Hints";
+import { DropZone } from "./Lane";
 import { MergeHints } from "./Merge";
 import { type Run } from "./types";
 import styles from "./UsShipmentsPage.module.css";
-import { kg, marginTone, orderList, parcels, usd, usd0 } from "./utils";
+import { hintSummary, kg, marginTone, orderList, parcels, usd, usd0 } from "./utils";
 
 const TONE_CLASS = {
   success1: styles.pillGood,
@@ -24,6 +25,8 @@ interface BoxPanelProps {
   box: DraftBox;
   orders: BoardOrder[];
   quote: BoxQuote | null;
+  /** Hints switched on for every box; when off, a chip opens them box by box. */
+  hints: boolean;
   active: boolean;
   busy: boolean;
   run: Run;
@@ -56,6 +59,7 @@ const BoxPanel = ({
   box,
   orders,
   quote,
+  hints,
   active,
   busy,
   run,
@@ -89,8 +93,20 @@ const BoxPanel = ({
   const [tracking, setTracking] = useState("");
   const [note, setNote] = useState("");
   const fresh = quote !== null && Object.keys(quote.orders).length === box.orders.length;
+  const [hintsHere, setHintsHere] = useState(false);
+  const summary = hintSummary(
+    fresh
+      ? [
+          ...(quote.mergeHints ?? []).map(hint => hint.saving),
+          ...(quote.moves ?? []).map(move => move.saving),
+          ...(quote.adds ?? []).map(add => add.saving),
+          ...(quote.advice ?? []).map(advice => advice.saving),
+          ...(quote.tier ? [quote.tier.savingUsd] : []),
+        ]
+      : [],
+  );
+  const showHints = fresh && (hints || hintsHere);
   const goods = orders.reduce((sum, order) => sum + (order.unit?.goods_usd ?? 0), 0);
-  const capped = box.route === "UK_box" && orders.some(order => order.store !== "books");
 
   const send = async (): Promise<void> => {
     const ok = await run(
@@ -180,8 +196,16 @@ const BoxPanel = ({
                 Priced as: {text}
               </div>
             ))}
-          {fresh && <MergeHints hints={quote.mergeHints} busy={busy} run={run} />}
-          {fresh &&
+          {fresh && !hints && (
+            <HintsChip
+              count={summary.count}
+              best={summary.best}
+              open={hintsHere}
+              onToggle={() => setHintsHere(value => !value)}
+            />
+          )}
+          {showHints && <MergeHints hints={quote.mergeHints} busy={busy} run={run} />}
+          {showHints &&
             (quote.advice ?? []).map(advice => (
               <div key={advice.text} className={advice.kind === "split" ? styles.adviceSplit : styles.adviceNote}>
                 <span>💡 {advice.text}</span>
@@ -192,7 +216,7 @@ const BoxPanel = ({
                 )}
               </div>
             ))}
-          {fresh &&
+          {showHints &&
             (quote.moves ?? []).map(move => (
               <div key={`move-${move.order}`} className={styles.adviceSplit}>
                 <span>
@@ -205,7 +229,7 @@ const BoxPanel = ({
                 </Button>
               </div>
             ))}
-          {fresh &&
+          {showHints &&
             (quote.adds ?? []).map(add => (
               <div key={`add-${add.order}`} className={styles.adviceSplit}>
                 <span>
@@ -218,7 +242,7 @@ const BoxPanel = ({
                 </Button>
               </div>
             ))}
-          {fresh && quote.tier && (
+          {showHints && quote.tier && (
             <div className={styles.tierHint}>
               {kg(quote.tier.overGrams)} over the {kg(quote.tier.stepGrams)} price step: take out ~
               {quote.tier.overGrams} g
@@ -232,17 +256,6 @@ const BoxPanel = ({
             <div className={styles.warn}>
               No purchase cost (left out of the margin):{" "}
               {quote.ordersWithoutCost.map(number => `#${number}`).join(", ")}
-            </div>
-          )}
-          {capped && (
-            <div className={styles.cap} title={`UK box goods limit $${UK_BOX_VALUE_CAP}`}>
-              <span
-                className={`${styles.capFill} ${goods > UK_BOX_VALUE_CAP ? styles.capOver : ""}`}
-                style={{ width: `${Math.min(1, goods / UK_BOX_VALUE_CAP) * 100}%` }}
-              />
-              <span className={styles.capText}>
-                {usd0(goods)} of ${UK_BOX_VALUE_CAP} UK limit
-              </span>
             </div>
           )}
           <div className={styles.boxOrders}>
@@ -347,6 +360,7 @@ interface DockProps {
   boxes: DraftBox[];
   ordersByBox: Record<string, BoardOrder[]>;
   quotes: Record<string, BoxQuote | null>;
+  hints: boolean;
   activeBoxes: Partial<Record<RouteId, string>>;
   busy: boolean;
   run: Run;
@@ -372,6 +386,7 @@ export const Dock = ({
   boxes,
   ordersByBox,
   quotes,
+  hints,
   activeBoxes,
   busy,
   run,
@@ -489,6 +504,7 @@ export const Dock = ({
               box={box}
               orders={ordersByBox[box.id] ?? []}
               quote={quotes[box.id] ?? null}
+              hints={hints}
               active={activeBoxes[box.route] === box.id}
               busy={busy}
               run={run}

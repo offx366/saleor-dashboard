@@ -187,3 +187,28 @@ describe("SentBoxes: a box still in Minsk", () => {
     expect(run).toHaveBeenCalledWith(expect.any(Function), "#829 added to Box #2; the box is priced again");
   });
 });
+
+describe("SentBoxes: hints switched off", () => {
+  it("shows a chip with what a box could save and opens its hints on click", () => {
+    const quiet: Shipment = {
+      ...shipment,
+      status: "sent",
+      mergeHints: [],
+      packing: {
+        moves: [{ order: 773, toBox: 4, toName: "Box #4", route: "KZ_box", saving: 16.58, grams: 264 }],
+        adds: [],
+        split: null,
+        tier: null,
+      },
+    };
+
+    render(
+      <MemoryRouter>
+        <SentBoxes shipments={[quiet]} hints={false} busy={false} run={jest.fn()} />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole("button", { name: "Move #773" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^1 way to save · up to −\$16\.58$/ }));
+    expect(screen.getByRole("button", { name: "Move #773" })).toBeTruthy();
+  });
+});

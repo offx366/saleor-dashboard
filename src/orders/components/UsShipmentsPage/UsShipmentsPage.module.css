@@ -192,31 +192,6 @@
   gap: 8px;
 }
 
-.cap {
-  position: relative;
-  height: 22px;
-  border-radius: 6px;
-  background: var(--mu-colors-background-default2);
-  overflow: hidden;
-}
-
-.capFill {
-  position: absolute;
-  inset: 0 auto 0 0;
-  background: color-mix(in srgb, var(--mu-colors-text-success1) 35%, transparent);
-}
-
-.capOver {
-  background: color-mix(in srgb, var(--mu-colors-text-critical1) 40%, transparent);
-}
-
-.capText {
-  position: relative;
-  padding-left: 8px;
-  font-size: 13px;
-  line-height: 22px;
-}
-
 .cards {
   display: flex;
   flex-direction: column;
@@ -1242,4 +1217,18 @@
   flex-direction: column;
   gap: 8px;
   margin: 0 14px 10px 42px;
+}
+
+.hintsChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: none;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--mu-colors-text-success1);
+  background: color-mix(in srgb, var(--mu-colors-text-success1) 12%, var(--mu-colors-background-default1));
 }
