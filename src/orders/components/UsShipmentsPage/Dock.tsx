@@ -32,6 +32,10 @@ interface BoxPanelProps {
   onWeigh: (grams: number | null) => void;
   /** Keep the first group in this box and put each other group in a new box. */
   onSplit: (groups: number[][]) => void;
+  /** Put an order in another box being packed (null: a new box on that route). */
+  onMove: (number: number, route: RouteId, toBox: string | null) => void;
+  /** Put a ready order not packed yet into this box. */
+  onAdd: (number: number) => void;
   onDelete: () => void;
   onSent: () => void;
   onDrop: (event: DragEvent) => void;
@@ -59,6 +63,8 @@ const BoxPanel = ({
   onRemoveOrder,
   onWeigh,
   onSplit,
+  onMove,
+  onAdd,
   onDelete,
   onSent,
   onDrop,
@@ -186,10 +192,40 @@ const BoxPanel = ({
                 )}
               </div>
             ))}
+          {fresh &&
+            (quote.moves ?? []).map(move => (
+              <div key={`move-${move.order}`} className={styles.adviceSplit}>
+                <span>
+                  💡 −{usd(move.saving)}: send #{move.order} ({kg(move.grams)}) in {move.toName} instead of this box.
+                  Both boxes priced again with every fee
+                  {move.route !== box.route ? `; the order moves to ${ROUTE_NAMES[move.route]}` : ""}.
+                </span>
+                <Button size="small" disabled={busy} onClick={() => onMove(move.order, move.route, move.toBox)}>
+                  Move #{move.order}
+                </Button>
+              </div>
+            ))}
+          {fresh &&
+            (quote.adds ?? []).map(add => (
+              <div key={`add-${add.order}`} className={styles.adviceSplit}>
+                <span>
+                  💡 #{add.order} {add.customer ? `(${add.customer}, ${kg(add.grams)})` : `(${kg(add.grams)})`} is ready
+                  and not packed: in this box it adds only {usd(add.extraUsd)}, and postage per order drops from{" "}
+                  {usd(add.perOrderNow)} to {usd(add.perOrderAfter)}.
+                </span>
+                <Button size="small" disabled={busy} onClick={() => onAdd(add.order)} icon={<Plus size={14} />}>
+                  Add #{add.order}
+                </Button>
+              </div>
+            ))}
           {fresh && quote.tier && (
             <div className={styles.tierHint}>
               {kg(quote.tier.overGrams)} over the {kg(quote.tier.stepGrams)} price step: take out ~
-              {quote.tier.overGrams} g to save ≈ {usd(quote.tier.savingUsd)}
+              {quote.tier.overGrams} g
+              {quote.tier.orders?.length
+                ? ` (e.g. ${quote.tier.orders.map(item => `#${item.order}, ${kg(item.grams)}`).join(" or ")})`
+                : ""}{" "}
+              and send it in the next box to save ≈ {usd(quote.tier.savingUsd)}
             </div>
           )}
           {fresh && quote.ordersWithoutCost.length > 0 && (
@@ -319,6 +355,8 @@ interface DockProps {
   onRemoveOrder: (box: DraftBox, number: number) => void;
   onWeigh: (box: DraftBox, grams: number | null) => void;
   onSplit: (box: DraftBox, groups: number[][]) => void;
+  onMove: (number: number, route: RouteId, toBox: string | null) => void;
+  onAdd: (box: DraftBox, number: number) => void;
   onDelete: (box: DraftBox) => void;
   onSent: (box: DraftBox) => void;
   onDrop: (box: DraftBox, event: DragEvent) => void;
@@ -342,6 +380,8 @@ export const Dock = ({
   onRemoveOrder,
   onWeigh,
   onSplit,
+  onMove,
+  onAdd,
   onDelete,
   onSent,
   onDrop,
@@ -456,6 +496,8 @@ export const Dock = ({
               onRemoveOrder={number => onRemoveOrder(box, number)}
               onWeigh={grams => onWeigh(box, grams)}
               onSplit={groups => onSplit(box, groups)}
+              onMove={onMove}
+              onAdd={number => onAdd(box, number)}
               onDelete={() => onDelete(box)}
               onSent={() => onSent(box)}
               onDrop={event => onDrop(box, event)}

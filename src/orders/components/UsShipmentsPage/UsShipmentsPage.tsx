@@ -132,7 +132,12 @@ export const UsShipmentsPage = (): JSX.Element => {
             return;
           }
 
-          quoteBox(box.route, box.orders, box.grams)
+          quoteBox(box.route, box.orders, box.grams, {
+            others: boxes
+              .filter(other => other.id !== box.id)
+              .map(other => ({ id: other.id, name: other.name, route: other.route, orders: other.orders })),
+            packed: boxes.flatMap(other => other.orders),
+          })
             .then(quote => setQuotes(current => ({ ...current, [box.id]: quote })))
             .catch(() => setQuotes(current => ({ ...current, [box.id]: null })));
         });
@@ -297,6 +302,24 @@ export const UsShipmentsPage = (): JSX.Element => {
       setActiveBoxes(current => ({ ...current, [route]: created.box.id }));
     } else {
       setBoxes(current => putInBox(current, boxId, number));
+    }
+  };
+
+  /** Put an order in another box being packed (or a new one), moving it to that box's route first. */
+  const moveOrder = async (number: number, route: RouteId, toBox: string | null): Promise<void> => {
+    const order = board ? findOrder(board, number) : undefined;
+    const from = order?.unit?.route ?? order?.route;
+
+    if (from !== route && !(await run(() => updateOrder({ orderNumber: number, route }), `#${number} → ${ROUTE_NAMES[route]}`))) {
+      return;
+    }
+
+    if (toBox && rawBoxes.some(box => box.id === toBox)) {
+      setBoxes(current => putInBox(current, toBox, number));
+    } else {
+      const created = createBox(rawBoxes, route);
+
+      setBoxes(current => putInBox([...current, created.box], created.box.id, number));
     }
   };
 
@@ -546,6 +569,8 @@ export const UsShipmentsPage = (): JSX.Element => {
                   }
                   onWeigh={(box, grams) => setBoxes(current => setBoxGrams(current, box.id, grams))}
                   onSplit={(box, groups) => setBoxes(current => splitBox(current, box.id, groups))}
+                  onMove={(number, route, toBox) => void moveOrder(number, route, toBox)}
+                  onAdd={(box, number) => setBoxes(current => putInBox(current, box.id, number))}
                   onDelete={box => setBoxes(current => current.filter(item => item.id !== box.id))}
                   onSent={box => setBoxes(current => current.filter(item => item.id !== box.id))}
                   onDrop={(box, event) => void dropOnBox(box, event)}

@@ -105,7 +105,9 @@ describe("SentBoxes: one parcel for one buyer", () => {
       { ...order, number: 798, customer: "Mark Michnik" },
       { ...order, number: 814, customer: "Mark Michnik" },
     ],
-    mergeHints: [{ orders: [798, 814], saving: 9.62, customers: ["Mark Michnik"] }],
+    mergeHints: [
+      { orders: [798, 814], saving: 9.62, customers: ["Mark Michnik"], reason: "the same address", sameAddress: true },
+    ],
   };
 
   it("offers to merge orders going to the same address", () => {
@@ -116,7 +118,7 @@ describe("SentBoxes: one parcel for one buyer", () => {
         <SentBoxes shipments={[twoForOne]} busy={false} run={run} />
       </MemoryRouter>,
     );
-    expect(screen.getByText(/#798 \+ #814 go to the same address \(Mark Michnik\): one parcel saves \$9\.62/)).toBeTruthy();
+    expect(screen.getByText(/#798 \+ #814 go to one buyer \(Mark Michnik\): the same address\. One parcel saves \$9\.62/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Merge" }));
     expect(run).toHaveBeenCalledWith(expect.any(Function), "#798 + #814 merged into one parcel");
   });

@@ -84,6 +84,31 @@ export interface MergeHint {
   orders: number[];
   saving: number;
   customers: string[];
+  /** "the same address", "the same buyer e-mail", "the same name and ZIP" */
+  reason?: string;
+  sameAddress?: boolean;
+}
+
+/** An order that costs less in another box being packed, or in a new box on another route. */
+export interface MoveHint {
+  order: number;
+  /** The box being packed to put it in; null = a new box on `route`. */
+  toBox: string | null;
+  toName: string;
+  route: RouteId;
+  saving: number;
+  grams: number;
+}
+
+/** A ready order not packed yet that makes this box cheaper per order. */
+export interface AddHint {
+  order: number;
+  customer: string;
+  grams: number;
+  extraUsd: number;
+  perOrderNow: number;
+  perOrderAfter: number;
+  saving: number;
 }
 
 export interface BoxAdvice {
@@ -305,18 +330,33 @@ export interface BoxQuote {
   ordersWithoutCost: number[];
   cdekBoxes: number;
   /** The box is just over a price step: grams to take out and what that saves. */
-  tier: { stepGrams: number; overGrams: number; savingUsd: number } | null;
+  tier: {
+    stepGrams: number;
+    overGrams: number;
+    savingUsd: number;
+    /** Orders heavy enough to take out to get under the step. */
+    orders?: Array<{ order: number; grams: number }>;
+  } | null;
+  moves?: MoveHint[];
+  adds?: AddHint[];
+}
+
+/** The other boxes being packed: where an order could go instead, and which orders are packed already. */
+export interface PackingContext {
+  others: Array<{ id: string; name: string; route: RouteId; orders: number[] }>;
+  packed: number[];
 }
 
 export const quoteBox = async (
   route: RouteId,
   orderNumbers: number[],
   boxGrams?: number | null,
+  context?: PackingContext,
 ): Promise<BoxQuote> => {
   const response = await authenticatedFetch(`${ORDER_OPS_API}/us-box-quote`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ route, orderNumbers, boxGrams: boxGrams ?? null }),
+    body: JSON.stringify({ route, orderNumbers, boxGrams: boxGrams ?? null, ...context }),
   });
   const payload = (await response.json().catch(() => ({}))) as { quote?: BoxQuote; error?: string };
 
