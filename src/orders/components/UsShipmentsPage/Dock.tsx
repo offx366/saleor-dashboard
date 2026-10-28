@@ -1,14 +1,15 @@
 import { Button, Input } from "@saleor/macaw-ui-next";
-import { ChevronDown, ChevronUp, Package, Plus, RotateCcw, Sparkles, Trash2, X } from "lucide-react";
+import { ChevronDown, ChevronUp, Link2, Package, Plus, RotateCcw, Sparkles, Trash2, Unlink, X } from "lucide-react";
 import { type DragEvent, type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 
-import { type BoardOrder, type BoxQuote, createShipment, ROUTE_NAMES, type RouteId } from "./api";
+import { type BoardOrder, type BoxQuote, createShipment, ROUTE_NAMES, type RouteId, unmergeOrder } from "./api";
 import { type DraftBox } from "./boxes";
 import { BreakdownInfo } from "./Breakdown";
 import { DropZone, UK_BOX_VALUE_CAP } from "./Lane";
+import { MergeHints } from "./Merge";
 import { type Run } from "./types";
 import styles from "./UsShipmentsPage.module.css";
-import { kg, marginTone, usd, usd0 } from "./utils";
+import { kg, marginTone, orderList, parcels, usd, usd0 } from "./utils";
 
 const TONE_CLASS = {
   success1: styles.pillGood,
@@ -173,6 +174,7 @@ const BoxPanel = ({
                 Priced as: {text}
               </div>
             ))}
+          {fresh && <MergeHints hints={quote.mergeHints} busy={busy} run={run} />}
           {fresh &&
             (quote.advice ?? []).map(advice => (
               <div key={advice.text} className={advice.kind === "split" ? styles.adviceSplit : styles.adviceNote}>
@@ -208,22 +210,55 @@ const BoxPanel = ({
             </div>
           )}
           <div className={styles.boxOrders}>
-            {box.orders.map(number => {
-              const detail = fresh ? quote.details[String(number)] : undefined;
+            {parcels(
+              box.orders.map(number => ({
+                number,
+                together: fresh ? (quote.together ?? []).find(group => group.includes(number)) : undefined,
+              })),
+            ).map(group => {
+              const numbers = group.map(order => order.number);
+              const merged = numbers.length > 1;
 
               return (
-                <span key={number} className={styles.boxOrder}>
-                  #{number}
-                  {detail && (
-                    <span className={`${styles.pillSmall} ${TONE_CLASS[marginTone(detail.marginInBox)]}`}>
-                      {detail.marginInBox === null ? "?" : `${Math.round(detail.marginInBox * 100)}%`}
-                    </span>
+                <span
+                  key={numbers.join("-")}
+                  className={`${styles.boxOrder} ${merged ? styles.boxParcel : ""}`}
+                  title={merged ? "One parcel to one buyer" : undefined}
+                >
+                  {merged && <Link2 size={13} />}
+                  {numbers.map(number => {
+                    const detail = fresh ? quote.details[String(number)] : undefined;
+
+                    return (
+                      <span key={number} className={styles.inline}>
+                        #{number}
+                        {detail && (
+                          <span className={`${styles.pillSmall} ${TONE_CLASS[marginTone(detail.marginInBox)]}`}>
+                            {detail.marginInBox === null ? "?" : `${Math.round(detail.marginInBox * 100)}%`}
+                          </span>
+                        )}
+                      </span>
+                    );
+                  })}
+                  {merged && (
+                    <button
+                      type="button"
+                      className={styles.iconButton}
+                      aria-label={`Send ${orderList(numbers)} as separate parcels`}
+                      title="Separate parcels again"
+                      disabled={busy}
+                      onClick={() =>
+                        void run(() => unmergeOrder(numbers[numbers.length - 1]), `${orderList(numbers)} separated`)
+                      }
+                    >
+                      <Unlink size={14} />
+                    </button>
                   )}
                   <button
                     type="button"
                     className={styles.iconButton}
-                    aria-label={`Take #${number} out of ${box.name}`}
-                    onClick={() => onRemoveOrder(number)}
+                    aria-label={`Take ${orderList(numbers)} out of ${box.name}`}
+                    onClick={() => numbers.forEach(onRemoveOrder)}
                   >
                     <X size={14} />
                   </button>

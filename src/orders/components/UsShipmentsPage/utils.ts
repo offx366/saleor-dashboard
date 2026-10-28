@@ -107,3 +107,28 @@ export const selectionTotals = (orders: BoardOrder[], selected: Set<number>): Se
       }),
       { orders: 0, grams: 0, goodsUsd: 0 },
     );
+
+export const orderList = (numbers: number[]): string => numbers.map(number => `#${number}`).join(" + ");
+
+/** Orders grouped by the parcel they travel in, in the order they come: merged ones together. */
+export const parcels = <T extends { number: number; together?: number[] | null }>(orders: T[]): T[][] => {
+  const out: T[][] = [];
+  const at = new Map<number, T[]>();
+
+  orders.forEach(order => {
+    const key = order.together && order.together.length > 1 ? Math.min(...order.together) : null;
+    const group = key === null ? undefined : at.get(key);
+
+    if (group) {
+      group.push(order);
+    } else {
+      out.push([order]);
+
+      if (key !== null) {
+        at.set(key, out[out.length - 1]);
+      }
+    }
+  });
+
+  return out;
+};

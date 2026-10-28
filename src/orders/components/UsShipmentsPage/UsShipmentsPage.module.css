@@ -1186,3 +1186,53 @@
   font-size: 13px;
   background: color-mix(in srgb, var(--mu-colors-text-success1) 12%, var(--mu-colors-background-default1));
 }
+
+.mergeHint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  background: color-mix(in srgb, var(--mu-colors-text-success1) 12%, var(--mu-colors-background-default1));
+}
+
+.mergeHintSent {
+  margin: 0 14px 10px 42px;
+}
+
+/* Orders merged for one buyer: one parcel, drawn as one block. */
+.parcel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px;
+  border: 1px dashed var(--mu-colors-border-accent1);
+  border-radius: 12px;
+}
+
+.parcelHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--mu-colors-text-accent1);
+}
+
+.mergeSelect {
+  max-width: 120px;
+  padding: 2px 4px;
+  border: 1px solid var(--mu-colors-border-default1);
+  border-radius: 6px;
+  font-size: 12px;
+  background: var(--mu-colors-background-default1);
+  color: var(--mu-colors-text-default2);
+}
+
+.boxParcel {
+  outline: 1px dashed var(--mu-colors-border-accent1);
+}

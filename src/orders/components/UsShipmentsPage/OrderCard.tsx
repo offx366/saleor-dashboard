@@ -188,7 +188,18 @@ export const OrderCard = ({
         <span className={styles.spacer} />
         <span className={`${styles.pill} ${TONE_CLASS[marginTone(order.margin)]}`}>{marginLabel(order)}</span>
       </div>
-      <div className={styles.customer}>{order.customer || "—"}</div>
+      <div className={styles.customer}>
+        {order.customer || "—"}
+        {order.together && order.together.length > 1 && (
+          <span
+            className={styles.badge}
+            title="Merged: travels in one parcel with these orders (one packing, one prep fee, one label)"
+          >
+            {" "}
+            🔗 {order.together.filter(number => number !== order.number).map(number => `#${number}`).join(", ")}
+          </span>
+        )}
+      </div>
       <div className={styles.meta}>
         {kg(unit?.parcel_grams ?? order.parcelGrams)}
         {unit ? ` · post ${usd(unit.cost)}` : ""}

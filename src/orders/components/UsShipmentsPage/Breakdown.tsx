@@ -24,12 +24,15 @@ const placeNear = (rect: DOMRect): Place => {
     : { left, top: rect.bottom + GAP };
 };
 
+const orderCount = (breakdown: CostBreakdown): number =>
+  breakdown.orders.reduce((sum, order) => sum + (order.together?.length ?? 1), 0);
+
 /** Every leg of a box, the total and each order's own prep and label. */
 export const BreakdownTable = ({ breakdown }: { breakdown: CostBreakdown }): JSX.Element => (
   <>
     <div className={styles.breakdownHead}>
-      {ROUTE_NAMES[breakdown.route] ?? breakdown.route} · {kg(breakdown.boxGrams)} · {breakdown.orders.length}{" "}
-      order(s)
+      {ROUTE_NAMES[breakdown.route] ?? breakdown.route} · {kg(breakdown.boxGrams)} · {orderCount(breakdown)} order(s)
+      {orderCount(breakdown) > breakdown.orders.length ? ` in ${breakdown.orders.length} parcels` : ""}
     </div>
     {(breakdown.how ?? []).map(text => (
       <div key={text} className={styles.breakdownDetail}>
@@ -51,9 +54,9 @@ export const BreakdownTable = ({ breakdown }: { breakdown: CostBreakdown }): JSX
           <td>Total to the buyers</td>
           <td className={styles.breakdownUsd}>
             {usd(breakdown.totalUsd)}
-            {breakdown.orders.length > 1 && (
+            {orderCount(breakdown) > 1 && (
               <div className={styles.breakdownDetail}>
-                {usd(breakdown.totalUsd / breakdown.orders.length)} per order
+                {usd(breakdown.totalUsd / orderCount(breakdown))} per order
               </div>
             )}
           </td>
@@ -66,7 +69,8 @@ export const BreakdownTable = ({ breakdown }: { breakdown: CostBreakdown }): JSX
         {breakdown.orders.map(order => (
           <tr key={order.number}>
             <td>
-              #{order.number} · {kg(order.grams)}
+              {order.together ? `🔗 ${order.together.map(n => `#${n}`).join(" + ")} (one parcel)` : `#${order.number}`} ·{" "}
+              {kg(order.grams)}
               <div className={styles.breakdownDetail}>
                 {order.prepUsd > 0 ? `prep ${usd(order.prepUsd)} · ` : ""}
                 {order.lastLabel}

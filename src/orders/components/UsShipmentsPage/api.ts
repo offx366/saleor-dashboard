@@ -75,6 +75,15 @@ export interface BoardOrder {
   units: BoardUnit[];
   lines: BoardLine[];
   unit?: BoardUnit;
+  /** The orders of the parcel it is merged into (itself included). */
+  together?: number[] | null;
+}
+
+/** Orders in one box going to the same address, not merged yet: what one parcel would save. */
+export interface MergeHint {
+  orders: number[];
+  saving: number;
+  customers: string[];
 }
 
 export interface BoxAdvice {
@@ -97,6 +106,8 @@ export interface BreakdownOrder {
   prepUsd: number;
   lastUsd: number;
   lastLabel: string;
+  /** A merged parcel: its orders. */
+  together?: number[];
 }
 
 /** What a box costs, leg by leg; the items add up to totalUsd. */
@@ -157,6 +168,7 @@ export interface ShipmentOrder {
   net?: number | null;
   margin?: number | null;
   lines: ShipmentLine[];
+  together?: number[] | null;
 }
 
 export interface ShipmentComment {
@@ -186,6 +198,7 @@ export interface Shipment {
   comments?: ShipmentComment[];
   /** The same box sent the cheapest way known now, when that saves money while it is on its way. */
   better?: { usd: number; saving: number; how: string[] } | null;
+  mergeHints?: MergeHint[];
 }
 
 export interface Board {
@@ -252,6 +265,12 @@ export const addComment = (id: number, body: string): Promise<Board> => post("us
 export const deleteComment = (commentId: number): Promise<Board> =>
   post("us-shipment-comment", { deleteId: commentId });
 
+/** Orders for one buyer travel as one parcel: one packing, one prep fee, one label. Boxes on their way are priced again. */
+export const mergeOrders = (orders: number[]): Promise<Board> => post("us-merge", { orders });
+
+/** The order travels on its own again. */
+export const unmergeOrder = (number: number): Promise<Board> => post("us-merge", { split: number });
+
 export const deleteShipment = (id: number): Promise<Board> => post("us-shipment-delete", { id });
 
 export interface BoxQuoteLine {
@@ -276,6 +295,9 @@ export interface BoxQuote {
   advice?: BoxAdvice[];
   /** How the price above is reached: what to tell the intermediaries (already counted). */
   howToSend?: string[];
+  mergeHints?: MergeHint[];
+  /** Merged parcels in this box. */
+  together?: number[][];
   goodsUsd: number;
   revenueUsd: number;
   netUsd: number;

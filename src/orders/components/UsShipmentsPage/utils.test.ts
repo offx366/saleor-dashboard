@@ -1,5 +1,5 @@
 import { type BoardLine, type BoardOrder, ROUTE_NAMES } from "./api";
-import { describeSplit, lineChanges, marginLabel, selectionTotals, splitChanges, usd } from "./utils";
+import { describeSplit, lineChanges, marginLabel, orderList, parcels, selectionTotals, splitChanges, usd } from "./utils";
 
 const line = (sku: string, name: string, overrides: Partial<BoardLine> = {}): BoardLine => ({
   sku,
@@ -69,5 +69,14 @@ describe("UsShipmentsPage utils", () => {
     expect(usd(1682)).toBe("$1,682.00");
     expect(marginLabel(order())).toBe("≈ 37%");
     expect(marginLabel(order({ costStatus: "missing" }))).toBe("no purchase cost");
+  });
+});
+
+describe("parcels", () => {
+  it("keeps merged orders together, in the order they come", () => {
+    const orders = [{ number: 1 }, { number: 2, together: [2, 4] }, { number: 3 }, { number: 4, together: [2, 4] }];
+
+    expect(parcels(orders).map(group => group.map(order => order.number))).toEqual([[1], [2, 4], [3]]);
+    expect(orderList([2, 4])).toBe("#2 + #4");
   });
 });

@@ -1,6 +1,6 @@
 import { orderUrl } from "@dashboard/orders/urls";
 import { Button, Text } from "@saleor/macaw-ui-next";
-import { ChevronDown, ChevronRight, ExternalLink, MessageSquare, Plus, Trash2, X } from "lucide-react";
+import { ChevronDown, ChevronRight, ExternalLink, Link2, MessageSquare, Plus, Trash2, Unlink, X } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -10,6 +10,7 @@ import {
   changeShipment,
   deleteComment,
   deleteShipment,
+  mergeOrders,
   ROUTE_NAMES,
   type RouteBox,
   type Shipment,
@@ -17,15 +18,17 @@ import {
   SHIPMENT_STATUSES,
   type ShipmentOrder,
   type ShipmentStatus,
+  unmergeOrder,
   updateShipment,
 } from "./api";
 import { BreakdownTable } from "./Breakdown";
 import { readDrop } from "./dnd";
 import { DropZone } from "./Lane";
+import { MergeHints } from "./Merge";
 import { PreviewImage } from "./preview";
 import { type Run } from "./types";
 import styles from "./UsShipmentsPage.module.css";
-import { kg, marginTone, usd } from "./utils";
+import { kg, marginTone, orderList, parcels, usd } from "./utils";
 
 const THUMBS = 10;
 
@@ -67,9 +70,13 @@ interface OrderBlockProps {
   order: ShipmentOrder;
   busy: boolean;
   onTakeOut?: () => void;
+  /** Other orders of the box it can be merged with into one parcel. */
+  mergeWith?: ShipmentOrder[];
+  onMerge?: (number: number) => void;
+  onUnmerge?: () => void;
 }
 
-const OrderBlock = ({ order, busy, onTakeOut }: OrderBlockProps): JSX.Element => (
+const OrderBlock = ({ order, busy, onTakeOut, mergeWith = [], onMerge, onUnmerge }: OrderBlockProps): JSX.Element => (
   <div className={styles.sentOrder}>
     <div className={styles.sentOrderHead}>
       <b>#{order.number}</b>
@@ -95,6 +102,35 @@ const OrderBlock = ({ order, busy, onTakeOut }: OrderBlockProps): JSX.Element =>
         <span className={`${styles.pill} ${TONE_CLASS[marginTone(order.margin)]}`}>
           {order.margin === null ? "margin —" : `${Math.round(order.margin * 100)}%`}
         </span>
+      )}
+      {onUnmerge && (
+        <button
+          type="button"
+          className={styles.iconButton}
+          aria-label={`Send #${order.number} as its own parcel`}
+          title="Own parcel again: take it out of the merged parcel"
+          disabled={busy}
+          onClick={onUnmerge}
+        >
+          <Unlink size={14} />
+        </button>
+      )}
+      {onMerge && mergeWith.length > 0 && (
+        <select
+          className={styles.mergeSelect}
+          aria-label={`Merge #${order.number} with another order into one parcel`}
+          title="One buyer, one parcel: one packing, one prep fee, one label"
+          value=""
+          disabled={busy}
+          onChange={event => event.target.value && onMerge(Number(event.target.value))}
+        >
+          <option value="">🔗 Merge with…</option>
+          {mergeWith.map(other => (
+            <option key={other.number} value={other.number}>
+              #{other.number} · {other.customer || "—"}
+            </option>
+          ))}
+        </select>
       )}
       {onTakeOut && (
         <button
@@ -150,6 +186,10 @@ const ShipmentCard = ({ shipment, candidates, busy, run }: ShipmentCardProps): J
       () => changeShipment(shipment.id, { add: numbers }),
       `${numbers.map(n => `#${n}`).join(", ")} added to ${name}; the box is priced again`,
     );
+  const merge = (numbers: number[]): void =>
+    void run(() => mergeOrders(numbers), `${orderList(numbers)} merged into one parcel; ${name} is priced again`);
+  const unmerge = (number: number): void =>
+    void run(() => unmergeOrder(number), `#${number} goes as its own parcel again; ${name} is priced again`);
   const takeOut = (number: number): void =>
     void run(() => changeShipment(shipment.id, { remove: [number] }), `#${number} taken out of ${name}`);
 
@@ -255,6 +295,7 @@ const ShipmentCard = ({ shipment, candidates, busy, run }: ShipmentCardProps): J
           </Button>
         </div>
       )}
+      <MergeHints hints={shipment.mergeHints} busy={busy} run={run} className={styles.mergeHintSent} />
       {!open && lines.length > 0 && (
         <div className={styles.sentThumbs}>
           {lines.slice(0, THUMBS).map((line, index) => (
@@ -271,14 +312,38 @@ const ShipmentCard = ({ shipment, candidates, busy, run }: ShipmentCardProps): J
         <div className={styles.sentBody}>
           <div className={styles.sentOrders}>
             {details.length > 0 ? (
-              details.map(order => (
-                <OrderBlock
-                  key={order.number}
-                  order={order}
-                  busy={busy}
-                  onTakeOut={open_ ? () => takeOut(order.number) : undefined}
-                />
-              ))
+              parcels(details).map(group => {
+                const blocks = group.map(order => (
+                  <OrderBlock
+                    key={order.number}
+                    order={order}
+                    busy={busy}
+                    onTakeOut={open_ ? () => takeOut(order.number) : undefined}
+                    mergeWith={details.filter(
+                      other => other.number !== order.number && !(order.together ?? []).includes(other.number),
+                    )}
+                    onMerge={open_ ? other => merge([order.number, other]) : undefined}
+                    onUnmerge={open_ && group.length > 1 ? () => unmerge(order.number) : undefined}
+                  />
+                ));
+
+                return group.length > 1 ? (
+                  <div key={group[0].number} className={styles.parcel}>
+                    <div className={styles.parcelHead}>
+                      <Link2 size={14} /> One parcel to {group[0].customer || "one buyer"} ·{" "}
+                      {orderList(group.map(order => order.number))}
+                      <span className={styles.spacer} />
+                      <span className={styles.meta}>
+                        {kg(group.reduce((sum, order) => sum + order.parcelGrams, 0))} · post{" "}
+                        {usd(group.reduce((sum, order) => sum + order.costUsd, 0))}
+                      </span>
+                    </div>
+                    {blocks}
+                  </div>
+                ) : (
+                  blocks
+                );
+              })
             ) : (
               <Text size={2}>{shipment.orders.map(number => `#${number}`).join(", ")}</Text>
             )}

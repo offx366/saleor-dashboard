@@ -94,3 +94,52 @@ describe("SentBoxes: adding to a sent box", () => {
     expect(run).toHaveBeenCalledWith(expect.any(Function), "#839 added to Box #2; the box is priced again");
   });
 });
+
+describe("SentBoxes: one parcel for one buyer", () => {
+  const order = shipment.details![0];
+  const twoForOne: Shipment = {
+    ...shipment,
+    status: "sent",
+    orders: [798, 814],
+    details: [
+      { ...order, number: 798, customer: "Mark Michnik" },
+      { ...order, number: 814, customer: "Mark Michnik" },
+    ],
+    mergeHints: [{ orders: [798, 814], saving: 9.62, customers: ["Mark Michnik"] }],
+  };
+
+  it("offers to merge orders going to the same address", () => {
+    const run = jest.fn().mockResolvedValue(true);
+
+    render(
+      <MemoryRouter>
+        <SentBoxes shipments={[twoForOne]} busy={false} run={run} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText(/#798 \+ #814 go to the same address \(Mark Michnik\): one parcel saves \$9\.62/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Merge" }));
+    expect(run).toHaveBeenCalledWith(expect.any(Function), "#798 + #814 merged into one parcel");
+  });
+
+  it("draws merged orders as one parcel that can be separated", () => {
+    const run = jest.fn().mockResolvedValue(true);
+    const merged: Shipment = {
+      ...twoForOne,
+      mergeHints: [],
+      details: twoForOne.details!.map(item => ({ ...item, together: [798, 814] })),
+    };
+
+    render(
+      <MemoryRouter>
+        <SentBoxes shipments={[merged]} busy={false} run={run} />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Box #2/ }));
+    expect(screen.getByText(/One parcel to Mark Michnik/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Send #814 as its own parcel" }));
+    expect(run).toHaveBeenCalledWith(
+      expect.any(Function),
+      "#814 goes as its own parcel again; Box #2 is priced again",
+    );
+  });
+});
