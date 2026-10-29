@@ -10,9 +10,10 @@ import {
 } from "@dashboard/components/Datagrid/customCells/cells";
 import { type GetCellContentOpts } from "@dashboard/components/Datagrid/Datagrid";
 import { type AvailableColumn } from "@dashboard/components/Datagrid/types";
-import { OrderChargeStatusEnum, type OrderListQuery } from "@dashboard/graphql";
+import { OrderChargeStatusEnum, type OrderListQuery, OrderStatus } from "@dashboard/graphql";
 import {
   getStatusColor,
+  type PillStatusType,
   transformChargedStatus,
   transformOrderStatus,
   transformPaymentStatus,
@@ -32,7 +33,7 @@ import { getCountryFlagDataUri } from "./countryFlag";
 import { getOrderMarginCellState } from "./margin";
 import { columnsMessages } from "./messages";
 import { getOrderTrackingCellState } from "./tracking";
-import { type OrderEconomicsSummary } from "./useOrderEconomicsSummaries";
+import { type OrderEconomicsSummary, type PackedBoxStatus } from "./useOrderEconomicsSummaries";
 import { type OrderTrackingSummary } from "./useOrderTrackingSummaries";
 
 export const orderListStaticColumnAdapter = (
@@ -167,7 +168,7 @@ export const useGetCellContent = ({
       case "payment":
         return getPaymentCellContent(intl, theme, rowData);
       case "status":
-        return getStatusCellContent(intl, theme, rowData);
+        return getStatusCellContent(intl, theme, rowData, economicsByOrderId);
       case "country":
         return getCountryCellContent(rowData);
       case "tracking":
@@ -227,11 +228,41 @@ export function getCustomerCellContent(
   return readonlyTextCell("-");
 }
 
+const PACKED_STATUS: Record<PackedBoxStatus, [string, PillStatusType]> = {
+  sent: ["Prepared", "info"],
+  at_hub: ["At intermediary", "attention"],
+  at_prep: ["At US prep", "attention"],
+  delivered: ["Delivered", "success"],
+};
+
+/** Our own status for an order packed in a US box: the Dashboard only, Saleor and the buyer see nothing. */
+export function packedStatusLabel(
+  status: OrderStatus,
+  economics: OrderEconomicsSummary | undefined,
+): [string, PillStatusType] | null {
+  const box = economics?.shipment;
+
+  if (!box || (status !== OrderStatus.UNFULFILLED && status !== OrderStatus.PARTIALLY_FULFILLED)) {
+    return null;
+  }
+
+  const [label, tone] = PACKED_STATUS[box.status] ?? PACKED_STATUS.sent;
+
+  return [`${label} · Box #${box.id}`, tone];
+}
+
 function getStatusCellContent(
   intl: IntlShape,
   currentTheme: DefaultTheme,
   rowData: RelayToFlat<OrderListQuery["orders"]>[number],
+  economicsByOrderId: Map<string, OrderEconomicsSummary> = new Map(),
 ) {
+  const packed = packedStatusLabel(rowData.status, economicsByOrderId.get(rowData.id));
+
+  if (packed) {
+    return pillCell(packed[0], getStatusColor({ status: packed[1], currentTheme }), COMMON_CELL_PROPS);
+  }
+
   const orderStatus = transformOrderStatus(rowData.status, intl);
 
   if (orderStatus) {

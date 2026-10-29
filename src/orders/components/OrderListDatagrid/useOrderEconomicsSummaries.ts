@@ -26,6 +26,15 @@ export interface OrderEconomicsSummary {
   linesWithoutCost: number;
   /** Buying status of the order's lines (core/procurement.py). */
   procurement?: OrderProcurementSummary | null;
+  /** The US box the order is packed in (US shipments page); shown instead of "Unfulfilled". */
+  shipment?: OrderPackedBox | null;
+}
+
+export type PackedBoxStatus = "sent" | "at_hub" | "at_prep" | "delivered";
+
+export interface OrderPackedBox {
+  id: number;
+  status: PackedBoxStatus;
 }
 
 export type OrderProcurementStatus = "not_ordered" | "ordered" | "at_pickup" | "in_hand" | "problem";

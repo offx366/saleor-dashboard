@@ -116,7 +116,10 @@ export const OrderListDatagrid = ({
   const trackingEnabled = !isMobile && visibleColumns.some(column => column.id === "tracking");
   const tracking = useOrderTrackingSummaries(orderIds, trackingEnabled);
   const economicsEnabled =
-    !isMobile && visibleColumns.some(column => column.id === "margin" || column.id === "procurement");
+    !isMobile &&
+    visibleColumns.some(
+      column => column.id === "margin" || column.id === "procurement" || column.id === "status",
+    );
   const economics = useOrderEconomicsSummaries(orderIds, economicsEnabled);
   const handleColumnMove = useCallback(
     (startIndex: number, endIndex: number): void => {
