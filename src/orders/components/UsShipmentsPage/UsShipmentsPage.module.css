@@ -1232,3 +1232,9 @@
   color: var(--mu-colors-text-success1);
   background: color-mix(in srgb, var(--mu-colors-text-success1) 12%, var(--mu-colors-background-default1));
 }
+
+.breakdownOther {
+  font-size: 12px;
+  color: var(--mu-colors-text-default2);
+  font-style: italic;
+}

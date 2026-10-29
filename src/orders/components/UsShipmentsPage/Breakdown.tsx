@@ -64,6 +64,11 @@ export const BreakdownTable = ({ breakdown }: { breakdown: CostBreakdown }): JSX
       </tbody>
     </table>
     <div className={styles.breakdownSub}>Per order</div>
+    {breakdown.orders.some(order => order.otherWay) && (
+      <div className={styles.breakdownDetail}>
+        Each order is priced both ways, through the US prep and straight to its buyer, and goes the cheaper one.
+      </div>
+    )}
     <table className={styles.breakdownTable}>
       <tbody>
         {breakdown.orders.map(order => (
@@ -75,6 +80,12 @@ export const BreakdownTable = ({ breakdown }: { breakdown: CostBreakdown }): JSX
                 {order.prepUsd > 0 ? `prep ${usd(order.prepUsd)} · ` : ""}
                 {order.lastLabel}
               </div>
+              {order.otherWay && order.otherUsd !== undefined && (
+                <div className={styles.breakdownOther}>
+                  {order.otherWay === "straight to the buyer" ? "Straight to the buyer" : "Via the US prep"}:{" "}
+                  {order.otherUsd > 0.005 ? `+${usd(order.otherUsd)} dearer` : "the same price"}
+                </div>
+              )}
             </td>
             <td className={styles.breakdownUsd}>{usd(order.prepUsd + order.lastUsd)}</td>
           </tr>

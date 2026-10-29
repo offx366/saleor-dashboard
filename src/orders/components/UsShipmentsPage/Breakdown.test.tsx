@@ -15,7 +15,13 @@ const breakdown: CostBreakdown = {
     { label: "US prep: relabel and ship each order", usd: 20, detail: "4 × $5" },
     { label: "Last labels to the buyers", usd: 24.92, detail: "4 labels" },
   ],
-  orders: [{ number: 774, grams: 1140, prepUsd: 5, lastUsd: 6.23, lastLabel: "Media Mail 3 lb (own label)" }],
+  orders: [
+    {
+      number: 774, grams: 1140, prepUsd: 5, lastUsd: 6.23, lastLabel: "Media Mail 3 lb (own label)",
+      otherWay: "straight to the buyer",
+      otherUsd: 44.25,
+    },
+  ],
   totalUsd: 163.1,
 };
 
@@ -37,5 +43,11 @@ describe("BreakdownInfo", () => {
     const { container } = render(<BreakdownInfo breakdown={null} />);
 
     expect(container.innerHTML).toBe("");
+  });
+
+  it("tells what the way not taken would cost each order", () => {
+    render(<BreakdownInfo breakdown={breakdown} />);
+    fireEvent.mouseEnter(screen.getByRole("button", { name: "What this postage is made of" }));
+    expect(screen.getByText("Straight to the buyer: +$44.25 dearer")).toBeTruthy();
   });
 });

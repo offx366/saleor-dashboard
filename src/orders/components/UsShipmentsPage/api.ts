@@ -133,6 +133,9 @@ export interface BreakdownOrder {
   lastLabel: string;
   /** A merged parcel: its orders. */
   together?: number[];
+  /** The way not taken ("straight to the buyer" / "via the US prep") and how much more the box would cost. */
+  otherWay?: string;
+  otherUsd?: number;
 }
 
 /** What a box costs, leg by leg; the items add up to totalUsd. */
