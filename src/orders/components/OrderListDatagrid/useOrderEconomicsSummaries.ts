@@ -28,6 +28,14 @@ export interface OrderEconomicsSummary {
   procurement?: OrderProcurementSummary | null;
   /** The US box the order is packed in (US shipments page); shown instead of "Unfulfilled". */
   shipment?: OrderPackedBox | null;
+  /** The order's items with a thumbnail, for the preview on hover. */
+  lines?: OrderLineSummary[];
+}
+
+export interface OrderLineSummary {
+  name: string;
+  qty: number;
+  image: string | null;
 }
 
 export type PackedBoxStatus = "sent" | "at_hub" | "at_prep" | "delivered";

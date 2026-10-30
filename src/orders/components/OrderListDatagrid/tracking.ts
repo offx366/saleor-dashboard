@@ -130,7 +130,7 @@ export const getTrackingStatusLabel = (status: string, intl: IntlShape): string 
   }
 
   if (normalized === "pending") {
-    return intl.formatMessage({ id: "trackingCheckPending", defaultMessage: "Waiting for carrier check" });
+    return intl.formatMessage({ id: 'cc5hiT', defaultMessage: "Waiting for carrier check" });
   }
 
   return status.replace(/([a-z])([A-Z])/g, "$1 $2");

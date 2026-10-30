@@ -13,15 +13,16 @@ import { getPrevLocationState } from "@dashboard/hooks/useBackLinkWithState";
 import { useMediaQuery } from "@dashboard/hooks/useMediaQuery";
 import { type OrderListUrlSortField } from "@dashboard/orders/urls";
 import { type ListProps, type RelayToFlat, type SortPage } from "@dashboard/types";
-import { CompactSelection, type Item } from "@glideapps/glide-data-grid";
+import { CompactSelection, type GridMouseEventArgs, type Item } from "@glideapps/glide-data-grid";
 import { Box } from "@saleor/macaw-ui-next";
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useIntl } from "react-intl";
 import { useLocation } from "react-router";
 
 import { OrderListMobile } from "../OrderListMobile/OrderListMobile";
 import { orderListStaticColumnAdapter, useGetCellContent } from "./datagrid";
 import { messages } from "./messages";
+import { OrderItemsPreview } from "./OrderItemsPreview";
 import { useOrderEconomicsSummaries } from "./useOrderEconomicsSummaries";
 import { useOrderTrackingSummaries } from "./useOrderTrackingSummaries";
 import {
@@ -121,6 +122,34 @@ export const OrderListDatagrid = ({
       column => column.id === "margin" || column.id === "procurement" || column.id === "status",
     );
   const economics = useOrderEconomicsSummaries(orderIds, economicsEnabled);
+  // The hovered row's items beside the pointer, after a short pause so moving across rows does not flicker.
+  const [preview, setPreview] = useState<{ row: number; x: number; y: number } | null>(null);
+  const previewTimer = useRef<number | undefined>(undefined);
+  const handleRowHover = useCallback((args: GridMouseEventArgs): void => {
+    window.clearTimeout(previewTimer.current);
+
+    if (args.kind !== "cell") {
+      setPreview(null);
+
+      return;
+    }
+
+    const row = args.location[1];
+    const x = args.bounds.x + args.localEventX;
+    const y = args.bounds.y + args.localEventY;
+
+    setPreview(current => (current && current.row === row ? { row, x, y } : null));
+    previewTimer.current = window.setTimeout(() => setPreview({ row, x, y }), 350);
+  }, []);
+
+  useEffect(function stopPreviewTimer() {
+    return function clear(): void {
+      window.clearTimeout(previewTimer.current);
+    };
+  }, []);
+
+  const previewOrder = preview ? orders?.[preview.row] : undefined;
+  const previewLines = previewOrder ? economics.orders.get(previewOrder.id)?.lines ?? [] : [];
   const handleColumnMove = useCallback(
     (startIndex: number, endIndex: number): void => {
       const countryIndex = visibleColumns.findIndex(column => column.id === "country");
@@ -221,6 +250,20 @@ export const OrderListDatagrid = ({
             onRowClick={handleRowClick}
             rowAnchor={handleRowAnchor}
             navigatorOpts={{ state: getPrevLocationState(location) }}
+            onRowHover={handleRowHover}
+          />
+        )}
+        {!isMobile && preview && previewOrder && (
+          <OrderItemsPreview
+            number={previewOrder.number}
+            customer={
+              previewOrder.billingAddress
+                ? `${previewOrder.billingAddress.firstName} ${previewOrder.billingAddress.lastName}`.trim()
+                : previewOrder.userEmail
+            }
+            lines={previewLines}
+            x={preview.x}
+            y={preview.y}
           />
         )}
 

@@ -12,6 +12,7 @@ import DataEditor, {
   getMiddleCenterBias,
   type GridCell,
   type GridColumn,
+  type GridMouseEventArgs,
   type GridSelection,
   type HeaderClickedEventArgs,
   type Item,
@@ -107,6 +108,8 @@ interface DatagridProps {
   onRowSelectionChange?: (rowsId: number[], clearSelection: () => void) => void;
   readonly?: boolean;
   hasRowHover?: boolean;
+  /** Every pointer move over the grid (a cell, a header or outside): e.g. to preview the hovered row. */
+  onRowHover?: (args: GridMouseEventArgs) => void;
   highlightedRow?: number;
   rowMarkers?: DataEditorProps["rowMarkers"];
   freezeColumns?: DataEditorProps["freezeColumns"];
@@ -158,6 +161,7 @@ export const Datagrid = ({
   loading,
   rowAnchor,
   hasRowHover = false,
+  onRowHover: onRowHoverProp,
   highlightedRow,
   onRowSelectionChange,
   actionButtonPosition = "left",
@@ -240,7 +244,10 @@ export const Datagrid = ({
 
   const { handleRowHover, hoverRow } = useRowHover({
     hasRowHover,
-    onRowHover: setAnchorPosition,
+    onRowHover: onRowHoverProp ? args => {
+      setAnchorPosition(args);
+      onRowHoverProp(args);
+    } : setAnchorPosition,
   });
 
   // Allow to listen to which row is selected and notfiy parent component
