@@ -6096,7 +6096,7 @@
   },
   "Q7eRF7": {
     "context": "tracking number input helper text",
-    "string": "Optionally provide a tracking number for this fulfillment"
+    "string": "Leave empty to add it later with Add tracking: the customer’s “on the way” email waits for the tracking number"
   },
   "Q7uuDr": {
     "context": "attribute slug input field helper text",

@@ -33,7 +33,7 @@ export const messages = defineMessages({
   },
   trackingNumberInputHelperText: {
     id: "Q7eRF7",
-    defaultMessage: "Optionally provide a tracking number for this fulfillment",
+    defaultMessage: "Leave empty to add it later with Add tracking: the customer’s “on the way” email waits for the tracking number",
     description: "tracking number input helper text",
   },
   sku: {
