@@ -235,14 +235,39 @@ const PACKED_STATUS: Record<PackedBoxStatus, [string, PillStatusType]> = {
   delivered: ["Delivered", "success"],
 };
 
-/** Our own status for an order packed in a US box: the Dashboard only, Saleor and the buyer see nothing. */
+const ROUTE_SHORT: Record<string, string> = {
+  UK_box: "UK",
+  KZ_box: "Kazakhstan",
+  KZ_single: "Kazakhstan",
+  PL_box: "Poland",
+  AM_box: "Armenia",
+};
+
+/**
+ * Our own status for an order in a US box. Packed in Minsk it is "Prepared" (Saleor still says unfulfilled);
+ * once the box reaches the intermediary Saleor fulfils it without a tracking number, shown as "Fulfilled via …"
+ * so it is not taken for a parcel sent straight to the buyer.
+ */
 export function packedStatusLabel(
   status: OrderStatus,
   economics: OrderEconomicsSummary | undefined,
 ): [string, PillStatusType] | null {
   const box = economics?.shipment;
 
-  if (!box || (status !== OrderStatus.UNFULFILLED && status !== OrderStatus.PARTIALLY_FULFILLED)) {
+  if (!box) {
+    return null;
+  }
+
+  const fulfilled = status === OrderStatus.FULFILLED || status === OrderStatus.PARTIALLY_FULFILLED;
+
+  if (fulfilled && box.status !== "sent") {
+    const route = ROUTE_SHORT[box.route ?? ""] ?? "route";
+    const label = status === OrderStatus.FULFILLED ? "Fulfilled via" : "Partly via";
+
+    return [`${label} ${route} · Box #${box.id}`, "route"];
+  }
+
+  if (status !== OrderStatus.UNFULFILLED && status !== OrderStatus.PARTIALLY_FULFILLED) {
     return null;
   }
 

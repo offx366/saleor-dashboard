@@ -21,4 +21,13 @@ describe("packedStatusLabel", () => {
     expect(packedStatusLabel(OrderStatus.UNFULFILLED, undefined)).toBeNull();
     expect(packedStatusLabel(OrderStatus.FULFILLED, economics({ id: 4, status: "sent" }))).toBeNull();
   });
+
+  it("tells a route fulfilment from a direct one", () => {
+    expect(
+      packedStatusLabel(OrderStatus.FULFILLED, economics({ id: 2, status: "at_hub", route: "UK_box" })),
+    ).toEqual(["Fulfilled via UK · Box #2", "route"]);
+    expect(
+      packedStatusLabel(OrderStatus.PARTIALLY_FULFILLED, economics({ id: 3, status: "at_prep", route: "PL_box" }))?.[0],
+    ).toBe("Partly via Poland · Box #3");
+  });
 });

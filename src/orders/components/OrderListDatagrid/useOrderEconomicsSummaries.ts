@@ -43,6 +43,7 @@ export type PackedBoxStatus = "sent" | "at_hub" | "at_prep" | "delivered";
 export interface OrderPackedBox {
   id: number;
   status: PackedBoxStatus;
+  route?: string | null;
 }
 
 export type OrderProcurementStatus = "not_ordered" | "ordered" | "at_pickup" | "in_hand" | "problem";

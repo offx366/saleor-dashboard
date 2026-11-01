@@ -514,7 +514,8 @@ export type PillStatusType =
   | "success"
   | "neutral"
   | "attention"
-  | "generic";
+  | "generic"
+  | "route";
 
 export const getStatusColor = ({
   status,
@@ -537,6 +538,7 @@ const getStatusHue = (status: PillStatusType): number => {
   const amber = 75;
   const orange = 40;
   const gray = 0;
+  const purple = 300;
 
   switch (status) {
     case "error":
@@ -552,6 +554,8 @@ const getStatusHue = (status: PillStatusType): number => {
       return gray;
     case "attention":
       return orange;
+    case "route":
+      return purple;
     default:
       return gray;
   }
