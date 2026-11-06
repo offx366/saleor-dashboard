@@ -6,7 +6,9 @@ import { useIntl } from "react-intl";
 
 import { MARGIN_TARGET, MARGIN_THIN } from "../OrderListDatagrid/margin";
 import {
+  COST_CURRENCIES,
   type CostCurrency,
+  type Dest,
   type EconomicsLine,
   fetchOrderEconomics,
   HOLD,
@@ -55,6 +57,7 @@ export const OrderEconomicsCard = ({ orderId }: OrderEconomicsCardProps): JSX.El
   const [lineDrafts, setLineDrafts] = useState<Record<string, LineDraft>>({});
   const [route, setRoute] = useState<string>(AUTO);
   const [parcelGrams, setParcelGrams] = useState("");
+  const [dest, setDest] = useState<string>(AUTO);
   const [saving, setSaving] = useState(false);
   const [saveResult, setSaveResult] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -65,6 +68,7 @@ export const OrderEconomicsCard = ({ orderId }: OrderEconomicsCardProps): JSX.El
     );
     setRoute(next?.override.route ?? AUTO);
     setParcelGrams(next?.override.parcelGrams ? String(next.override.parcelGrams) : "");
+    setDest(next?.override.dest ?? AUTO);
   }, []);
 
   const load = useCallback(async (): Promise<void> => {
@@ -106,7 +110,8 @@ export const OrderEconomicsCard = ({ orderId }: OrderEconomicsCardProps): JSX.El
   const weightChanged =
     order !== null &&
     parcelGrams.trim() !== (order.override.parcelGrams ? String(order.override.parcelGrams) : "");
-  const dirty = changedLines.length > 0 || routeChanged || weightChanged;
+  const destChanged = order !== null && dest !== (order.override.dest ?? AUTO);
+  const dirty = changedLines.length > 0 || routeChanged || weightChanged || destChanged;
 
   const handleSave = async (): Promise<void> => {
     if (!order) {
@@ -126,6 +131,7 @@ export const OrderEconomicsCard = ({ orderId }: OrderEconomicsCardProps): JSX.El
               parcelGrams: parcelGrams.trim() ? Number(parcelGrams) : null,
             }
           : {}),
+        ...(destChanged ? { dest: dest === AUTO ? null : (dest as Dest) } : {}),
       });
 
       applyOrder(next);
@@ -220,7 +226,9 @@ export const OrderEconomicsCard = ({ orderId }: OrderEconomicsCardProps): JSX.El
               <Text fontWeight="bold">{intl.formatMessage(messages.purchaseTitle)}</Text>
               {order.lines.map(line => {
                 const draft = lineDrafts[line.sku] ?? draftFromLine(line);
-                const typedUsd = toUsd(draft.amount, draft.currency, order.usdByn);
+                const perUsd =
+                  order.perUsd?.[draft.currency] ?? (draft.currency === "BYN" ? order.usdByn : 1);
+                const typedUsd = toUsd(draft.amount, perUsd);
 
                 return (
                   <div className={styles.line} key={line.sku}>
@@ -248,7 +256,7 @@ export const OrderEconomicsCard = ({ orderId }: OrderEconomicsCardProps): JSX.El
                       inputMode="decimal"
                       disabled={saving}
                       helperText={
-                        typedUsd !== null && draft.currency === "BYN" ? formatUsd(typedUsd) : undefined
+                        typedUsd !== null && draft.currency !== "USD" ? formatUsd(typedUsd) : undefined
                       }
                       onChange={event => setLineDraft(line.sku, { amount: event.target.value })}
                     />
@@ -261,8 +269,11 @@ export const OrderEconomicsCard = ({ orderId }: OrderEconomicsCardProps): JSX.El
                         setLineDraft(line.sku, { currency: event.target.value as CostCurrency })
                       }
                     >
-                      <option value="BYN">BYN</option>
-                      <option value="USD">USD</option>
+                      {COST_CURRENCIES.map(currency => (
+                        <option key={currency} value={currency}>
+                          {currency}
+                        </option>
+                      ))}
                     </select>
                     <Input
                       name={`economics-bought-as-${line.sku}`}
@@ -359,6 +370,27 @@ export const OrderEconomicsCard = ({ orderId }: OrderEconomicsCardProps): JSX.El
                   </span>
                   <span />
                 </label>
+                {plan.route !== "KZ_single" && !plan.held && (
+                  <label className={styles.weight}>
+                    <Text size={2} color="default2">
+                      {intl.formatMessage(messages.destTitle)}
+                    </Text>
+                    <select
+                      className={styles.currency}
+                      aria-label={intl.formatMessage(messages.destTitle)}
+                      value={dest}
+                      disabled={saving}
+                      onChange={event => {
+                        setDest(event.target.value);
+                        setSaveResult(null);
+                      }}
+                    >
+                      <option value={AUTO}>{intl.formatMessage(messages.destAuto)}</option>
+                      <option value="prep">{intl.formatMessage(messages.destPrep)}</option>
+                      <option value="direct">{intl.formatMessage(messages.destDirect)}</option>
+                    </select>
+                  </label>
+                )}
                 <div className={styles.weight}>
                   <Input
                     name="economics-parcel-grams"

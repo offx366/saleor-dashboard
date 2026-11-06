@@ -2421,6 +2421,9 @@
     "context": "weight config modal title",
     "string": "Default weight unit configuration"
   },
+  "9X04xV": {
+    "string": "Straight to the buyer"
+  },
   "9XYfOt": {
     "context": "fulfillment section name",
     "string": "Fulfillment"
@@ -5244,6 +5247,9 @@
     "context": "activate",
     "string": "Activate"
   },
+  "MR66OB": {
+    "string": "With the box to the US prep"
+  },
   "MS86iy": {
     "string": "The extension identifier is already in use. ({errorCode})"
   },
@@ -6182,6 +6188,9 @@
   "QX0gQb": {
     "context": "radio button label",
     "string": "Use the product list to suggest refund amount. Ideal for refunding specific items or entire order."
+  },
+  "QXAu2A": {
+    "string": "From the intermediary"
   },
   "QY31tL": {
     "context": "placeholder for multiselect dropdown",
@@ -8834,6 +8843,9 @@
   "cZN5Jd": {
     "context": "Webhook details events",
     "string": "Events"
+  },
+  "cc5hiT": {
+    "string": "Waiting for carrier check"
   },
   "ccXLVi": {
     "string": "Category"
@@ -12516,6 +12528,9 @@
     "context": "matrix section description on editable orders hub",
     "string": "Edit per-channel values here or open a channel for checkout, payment, and other channel settings."
   },
+  "td8o7y": {
+    "string": "The cheaper way (automatic)"
+  },
   "teWSsc": {
     "context": "assign warehouse dialog search label",
     "string": "Search warehouses"
@@ -12559,9 +12574,6 @@
   "tqV6rg": {
     "context": "usage summary when attribute is only on variant types",
     "string": "{count, plural, one {# variant type} other {# variant types}}"
-  },
-  "trackingCheckPending": {
-    "string": "Waiting for carrier check"
   },
   "trackingNotCheckedYet": {
     "string": "Not checked yet"

@@ -3,11 +3,15 @@ import { createFetch } from "@dashboard/legacy-sdk";
 const ORDER_OPS_API = "https://api.ruslibrary.com/order-ops/api";
 const authenticatedFetch = createFetch({ refreshOnUnauthorized: false });
 
-export type RouteId = "AM_box" | "KZ_box" | "KZ_single" | "UK_box" | "PL_box";
+export type RouteId = "AM_box" | "KZ_box" | "KZ_single" | "UK_box" | "PL_box" | "KZ_mp";
 /** Not shipping now (cancelled, waiting, banned): the order leaves every box. */
 export const HOLD = "HOLD";
 export type RouteChoice = RouteId | typeof HOLD;
-export type CostCurrency = "BYN" | "USD";
+/** KZT / RUB: bought on Ozon/WB for Kazakhstan. */
+export type CostCurrency = "BYN" | "USD" | "KZT" | "RUB";
+export const COST_CURRENCIES: CostCurrency[] = ["BYN", "USD", "KZT", "RUB"];
+/** Where the intermediary sends the order: with the box to the US prep, or straight to its buyer. */
+export type Dest = "prep" | "direct";
 
 export interface ManualCost {
   amount: number;
@@ -72,8 +76,10 @@ export interface OrderEconomicsDetail {
   lines: EconomicsLine[];
   route: RouteId | null;
   routePlan: RoutePlan | null;
-  override: { route: RouteChoice | null; parcelGrams: number | null };
+  override: { route: RouteChoice | null; parcelGrams: number | null; dest?: Dest | null };
   usdByn: number;
+  /** Units of each currency per US dollar. */
+  perUsd?: Partial<Record<CostCurrency, number>>;
   computedAt: string | null;
 }
 
@@ -89,6 +95,7 @@ export interface OrderEconomicsUpdate {
   lines?: LineUpdate[];
   route?: RouteChoice | null;
   parcelGrams?: number | null;
+  dest?: Dest | null;
 }
 
 const post = async (path: string, body: unknown): Promise<OrderEconomicsDetail | null> => {

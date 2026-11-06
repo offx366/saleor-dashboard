@@ -50,9 +50,10 @@ describe("OrderEconomicsCard format", () => {
   });
 
   it("converts typed BYN prices to USD", () => {
-    expect(toUsd("45", "BYN", 3)).toBe(15);
-    expect(toUsd("12,5", "USD", 3)).toBe(12.5);
-    expect(toUsd("", "BYN", 3)).toBeNull();
-    expect(toUsd("abc", "BYN", 3)).toBeNull();
+    expect(toUsd("45", 3)).toBe(15);
+    expect(toUsd("12,5", 1)).toBe(12.5);
+    expect(toUsd("902", 451)).toBe(2);
+    expect(toUsd("", 3)).toBeNull();
+    expect(toUsd("abc", 3)).toBeNull();
   });
 });

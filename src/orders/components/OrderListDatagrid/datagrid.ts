@@ -239,6 +239,7 @@ const ROUTE_SHORT: Record<string, string> = {
   UK_box: "UK",
   KZ_box: "Kazakhstan",
   KZ_single: "Kazakhstan",
+  KZ_mp: "Kazakhstan",
   PL_box: "Poland",
   AM_box: "Armenia",
 };

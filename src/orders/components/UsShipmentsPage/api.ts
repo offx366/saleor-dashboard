@@ -5,17 +5,27 @@ import { type LineStatus } from "../Procurement/api";
 const ORDER_OPS_API = "https://api.ruslibrary.com/order-ops/api";
 const authenticatedFetch = createFetch({ refreshOnUnauthorized: false });
 
-export type RouteId = "AM_box" | "KZ_box" | "KZ_single" | "UK_box" | "PL_box";
+export type RouteId = "AM_box" | "KZ_box" | "KZ_single" | "UK_box" | "PL_box" | "KZ_mp";
 export const HOLD = "HOLD";
 export type RouteChoice = RouteId | typeof HOLD;
-export const ROUTE_IDS: RouteId[] = ["KZ_box", "UK_box", "PL_box", "AM_box", "KZ_single"];
+export const ROUTE_IDS: RouteId[] = ["KZ_box", "UK_box", "PL_box", "AM_box", "KZ_single", "KZ_mp"];
 export const ROUTE_NAMES: Record<RouteId, string> = {
   KZ_box: "Kazakhstan box",
   KZ_single: "Kazakhstan packet",
   UK_box: "UK box",
   AM_box: "Armenia box",
   PL_box: "Poland box (Meest)",
+  KZ_mp: "Kazakhstan · Ozon/WB",
 };
+
+/** Where the intermediary sends an order: with the box to the US prep, or straight to its buyer. */
+export type Dest = "prep" | "direct";
+export const DEST_NAMES: Record<Dest, string> = {
+  prep: "Via the US prep",
+  direct: "Straight to the buyer",
+};
+/** Ozon/WB pickup points in Ust-Kamenogorsk where Alexander collects the orders. */
+export const KZ_PICKUP = "WB: Vinogradova 19 · Ozon: Potanina 15b (Ust-Kamenogorsk)";
 
 export interface LineProcurement {
   status: LineStatus;
@@ -77,6 +87,10 @@ export interface BoardOrder {
   unit?: BoardUnit;
   /** The orders of the parcel it is merged into (itself included). */
   together?: number[] | null;
+  /** The owner's choice of where the intermediary sends it; null = the cheaper way. */
+  dest?: Dest | null;
+  /** Not bought yet for Kazakhstan: what buying it on Ozon/WB for Alexander saves all Kazakhstan boxes. */
+  marketplace?: { saving: number } | null;
 }
 
 /** Orders in one box going to the same address, not merged yet: what one parcel would save. */
@@ -163,6 +177,8 @@ export interface RouteBox {
   goodsUsd: number;
   estCostUsd: number;
   valueWarning: string | null;
+  /** Every Kazakhstan order not bought yet bought on Ozon/WB: no CDEK box from Minsk. */
+  marketplaceAll?: { orders: number[]; saving: number; minskLeft: number[] } | null;
 }
 
 export type ShipmentStatus = "sent" | "at_hub" | "at_prep" | "delivered";
@@ -274,6 +290,7 @@ export const fetchBoard = (): Promise<Board> => post("us-board", {});
 export const updateOrder = (body: {
   orderNumber: number;
   route?: RouteChoice | null;
+  dest?: Dest | null;
   lines?: LineChange[];
 }): Promise<Board> => post("us-order-update", body);
 

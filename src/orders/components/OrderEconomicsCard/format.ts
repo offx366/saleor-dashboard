@@ -54,12 +54,13 @@ export const describeBox = (option: RouteOption, orderNumber: number, shown = 3)
 };
 
 /** Amount typed into a price box -> USD, or null when empty or not a number. */
-export const toUsd = (amount: string, currency: "BYN" | "USD", usdByn: number): number | null => {
+/** An amount typed in a currency, in US dollars; `perUsd` is how many units of it make a dollar. */
+export const toUsd = (amount: string, perUsd: number): number | null => {
   const value = Number(amount.replace(",", "."));
 
   if (!amount.trim() || !Number.isFinite(value) || value < 0) {
     return null;
   }
 
-  return currency === "BYN" ? value / usdByn : value;
+  return perUsd > 0 ? value / perUsd : null;
 };

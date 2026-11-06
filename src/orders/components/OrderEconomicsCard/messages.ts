@@ -38,4 +38,8 @@ export const messages = defineMessages({
   routeHoldOption: { id: 'aGW5hX', defaultMessage: "Not shipping now (cancelled, waiting or banned)" },
   routeHeld: { id: 'k/6QMH', defaultMessage: "On hold: left out of every box." },
   routeAgainstRules: { id: 'FY/K+X', defaultMessage: "Chosen by hand against the rule: {reason}" },
+  destTitle: { id: 'QXAu2A', defaultMessage: "From the intermediary" },
+  destAuto: { id: 'td8o7y', defaultMessage: "The cheaper way (automatic)" },
+  destPrep: { id: 'MR66OB', defaultMessage: "With the box to the US prep" },
+  destDirect: { id: '9X04xV', defaultMessage: "Straight to the buyer" },
 });

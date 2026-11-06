@@ -19,7 +19,7 @@ const TONE_CLASS = {
   default2: styles.pillNone,
 };
 
-const ROUTES_WITH_BOXES: RouteId[] = ["KZ_box", "UK_box", "PL_box", "AM_box", "KZ_single"];
+const ROUTES_WITH_BOXES: RouteId[] = ["KZ_box", "UK_box", "PL_box", "AM_box", "KZ_single", "KZ_mp"];
 
 interface BoxPanelProps {
   box: DraftBox;

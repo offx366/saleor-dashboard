@@ -1,4 +1,5 @@
 import { orderUrl } from "@dashboard/orders/urls";
+import { Button } from "@saleor/macaw-ui-next";
 import { Check, ChevronDown, ChevronRight, ExternalLink, Package } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Link } from "react-router-dom";
@@ -7,6 +8,8 @@ import { StatusSelect } from "../Procurement/Lines";
 import {
   type BoardLine,
   type BoardOrder,
+  type Dest,
+  DEST_NAMES,
   HOLD,
   type LineChange,
   ROUTE_IDS,
@@ -148,6 +151,8 @@ export const OrderCard = ({
   const waiting = lines.filter(line => line.status === "waiting" && line.shipment === null);
   const autoName =
     order.auto && order.route && order.route in ROUTE_NAMES ? ` · ${ROUTE_NAMES[order.route as RouteId]}` : "";
+  // A Kazakhstan packet always goes straight to its buyer; held and undecided orders go nowhere yet.
+  const choosesDest = order.route !== null && order.route !== "KZ_single" && order.status !== "held";
 
   return (
     <div
@@ -227,6 +232,27 @@ export const OrderCard = ({
         </div>
       ))}
       {!order.auto && order.warning && <div className={styles.warn}>Against the rule: {order.warning}</div>}
+      {order.marketplace && (
+        <div className={styles.suggest}>
+          <div className={styles.meta}>
+            💡 Not bought yet: buying it on Ozon/WB for Alexander saves {usd(order.marketplace.saving)} on the
+            Kazakhstan boxes
+          </div>
+          <Button
+            variant="secondary"
+            size="small"
+            disabled={busy}
+            onClick={() =>
+              void run(
+                () => updateOrder({ orderNumber: order.number, route: "KZ_mp" }),
+                `#${order.number} → ${ROUTE_NAMES.KZ_mp}`,
+              )
+            }
+          >
+            Buy on Ozon/WB
+          </Button>
+        </div>
+      )}
       <div className={styles.cardFoot}>
         <button
           type="button"
@@ -259,6 +285,30 @@ export const OrderCard = ({
           ))}
           <option value={HOLD}>Not shipping now</option>
         </select>
+        {choosesDest && (
+          <select
+            className={`${styles.select} ${styles.routeSelect}`}
+            aria-label={`Where the intermediary sends order #${order.number}`}
+            title="Where the intermediary sends it: with the box to the US prep, or straight to the buyer"
+            value={order.dest ?? AUTO}
+            disabled={busy}
+            onChange={event =>
+              void run(() =>
+                updateOrder({
+                  orderNumber: order.number,
+                  dest: event.target.value === AUTO ? null : (event.target.value as Dest),
+                }),
+              )
+            }
+          >
+            <option value={AUTO}>Cheaper way</option>
+            {(Object.keys(DEST_NAMES) as Dest[]).map(dest => (
+              <option key={dest} value={dest}>
+                {DEST_NAMES[dest]}
+              </option>
+            ))}
+          </select>
+        )}
       </div>
       {selectable && onPickBox && (
         <div className={styles.boxPick}>

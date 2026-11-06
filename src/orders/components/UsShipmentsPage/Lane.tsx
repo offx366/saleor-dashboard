@@ -1,13 +1,14 @@
+import { Button } from "@saleor/macaw-ui-next";
 import { type DragEvent, type ReactNode, useEffect, useState } from "react";
 
-import { ROUTE_NAMES, type RouteBox, type Shipment } from "./api";
+import { applyRoutes, KZ_PICKUP, ROUTE_NAMES, type RouteBox, type Shipment } from "./api";
 import { type DraftBox } from "./boxes";
 import { BreakdownInfo } from "./Breakdown";
 import { isOurDrag } from "./dnd";
 import { OrderCard } from "./OrderCard";
 import { type Run } from "./types";
 import styles from "./UsShipmentsPage.module.css";
-import { kg, usd0 } from "./utils";
+import { kg, usd, usd0 } from "./utils";
 
 interface DropZoneProps {
   onDrop: (event: DragEvent) => void;
@@ -82,6 +83,7 @@ export const Lane = ({
   onDrop,
 }: LaneProps): JSX.Element => {
   const packed = box.ready.filter(order => boxOf(order.number)).length;
+  const everyOnMarketplace = box.marketplaceAll;
 
   return (
     <DropZone className={styles.lane} onDrop={onDrop}>
@@ -101,6 +103,32 @@ export const Lane = ({
           {box.cdekBoxes > 0 && <span className={styles.chip}>{box.cdekBoxes} CDEK</span>}
         </div>
       </div>
+
+      {everyOnMarketplace && (
+        <div className={styles.suggest}>
+          <div className={styles.meta}>
+            💡 Buy {everyOnMarketplace.orders.map(number => `#${number}`).join(", ")} on Ozon/WB for Alexander&apos;s
+            pickup point: no CDEK box leaves Minsk, {usd(everyOnMarketplace.saving)} less in all
+          </div>
+          <Button
+            variant="secondary"
+            size="small"
+            disabled={busy}
+            onClick={() =>
+              void run(
+                () =>
+                  applyRoutes(
+                    everyOnMarketplace.orders.map(number => ({ orderNumber: number, from: box.route, to: "KZ_mp" })),
+                  ),
+                `${everyOnMarketplace.orders.length} orders → ${ROUTE_NAMES.KZ_mp}`,
+              )
+            }
+          >
+            Buy them on Ozon/WB
+          </Button>
+        </div>
+      )}
+      {box.route === "KZ_mp" && <div className={styles.hint}>Order with delivery to {KZ_PICKUP}</div>}
 
       <div className={styles.cards}>
         {box.ready.map(order => (

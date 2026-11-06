@@ -50,7 +50,7 @@ import { type Run } from "./types";
 import styles from "./UsShipmentsPage.module.css";
 import { describeSplit, lineChanges, splitChanges } from "./utils";
 
-const SPARE_ROUTES: RouteId[] = ["KZ_single", "AM_box"];
+const SPARE_ROUTES: RouteId[] = ["KZ_single", "AM_box", "KZ_mp"];
 
 const EDGE_PX = 90;
 const MAX_SCROLL_STEP = 22;
@@ -382,7 +382,8 @@ export const UsShipmentsPage = (): JSX.Element => {
     }
   };
 
-  // Kazakhstan packets and Armenia (books, now mostly via Poland) get a lane only when they hold orders.
+  // Kazakhstan packets, Ozon/WB for Kazakhstan and Armenia (books, now mostly via Poland) get a lane only when they
+  // hold orders.
   const openShipments = (board?.shipments ?? []).filter(item => item.status !== "delivered");
   const lanes = (board?.routes ?? []).filter(
     box => !SPARE_ROUTES.includes(box.route) || box.ready.length > 0 || box.waiting.length > 0,
@@ -390,6 +391,7 @@ export const UsShipmentsPage = (): JSX.Element => {
   const isEmpty = (route: RouteId): boolean => !lanes.some(box => box.route === route);
   const packetEmpty = isEmpty("KZ_single");
   const armeniaEmpty = isEmpty("AM_box");
+  const marketplaceEmpty = isEmpty("KZ_mp");
   const ordersByBox = Object.fromEntries(
     boxes.map(box => {
       const lane = board?.routes.find(route => route.route === box.route);
@@ -475,6 +477,15 @@ export const UsShipmentsPage = (): JSX.Element => {
                       <DropZone className={styles.target} onDrop={event => void changeRoute("KZ_single", event)}>
                         <div className={styles.targetTitle}>{ROUTE_NAMES.KZ_single}</div>
                         <div className={styles.hint}>Drop here to send straight to the buyer by Kazpost</div>
+                      </DropZone>
+                    )}
+                    {marketplaceEmpty && (
+                      <DropZone className={styles.target} onDrop={event => void changeRoute("KZ_mp", event)}>
+                        <div className={styles.targetTitle}>{ROUTE_NAMES.KZ_mp}</div>
+                        <div className={styles.hint}>
+                          Drop an order not bought yet: buy it on Ozon/WB for Alexander&apos;s pickup point, no CDEK
+                          from Minsk
+                        </div>
                       </DropZone>
                     )}
                     {armeniaEmpty && (
