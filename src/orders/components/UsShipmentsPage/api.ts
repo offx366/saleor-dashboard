@@ -137,6 +137,8 @@ export interface BreakdownItem {
   label: string;
   usd: number;
   detail: string;
+  /** Which part of the trip: to the intermediary ("first"), the box to the US prep, or straight to the buyers. */
+  side?: "first" | "prep" | "direct";
 }
 
 export interface BreakdownOrder {
@@ -254,12 +256,58 @@ export interface PackingAdvice {
   tier: BoxQuote["tier"];
 }
 
+/** One Kazakhstan order in Alexander's plan: the box to the US prep or straight to its buyer. */
+export interface KzPlanOrder {
+  number: number;
+  /** How it reaches Alexander: bought on Ozon/WB (KZ_mp) or in the CDEK box from Minsk. */
+  route: RouteId;
+  status: "ready" | "waiting";
+  /** The least advanced buying status of its goods. */
+  buying: LineStatus | null;
+  dest: Dest;
+  /** The owner's choice; null = the cheaper way. */
+  chosen: Dest | null;
+  /** A Kazakhstan packet: always straight to the buyer. */
+  fixed: boolean;
+  grams: number;
+  /** Its expected postage, every fee counted. */
+  costUsd: number | null;
+  /** What all Kazakhstan orders would cost more if it went the other way (null: chosen by hand). */
+  otherUsd: number | null;
+  otherMargin: number | null;
+  together?: number[] | null;
+}
+
+export interface KzPlanSide {
+  orders: number;
+  grams: number;
+  costUsd: number;
+  items: BreakdownItem[];
+  netUsd: number;
+  margin: number | null;
+  /** Orders whose margin is known (purchase costs in). */
+  priced: number;
+}
+
+/** Everything Alexander sends from Kazakhstan: one box to the US prep and the orders he sends straight. */
+export interface KzPlan {
+  orders: KzPlanOrder[];
+  /** How the goods reach Alexander: the CDEK box from Minsk, Ozon/WB to his pickup point. */
+  first: BreakdownItem[];
+  prep: KzPlanSide;
+  direct: KzPlanSide;
+  how: string[];
+  totalUsd: number;
+  breakdown: CostBreakdown;
+}
+
 export interface Board {
   routes: RouteBox[];
   hand: BoardOrder[];
   held: BoardOrder[];
   shipments: Shipment[];
   usdByn: number;
+  kazakhstan?: KzPlan | null;
 }
 
 export interface LineChange {
@@ -293,6 +341,10 @@ export const updateOrder = (body: {
   dest?: Dest | null;
   lines?: LineChange[];
 }): Promise<Board> => post("us-order-update", body);
+
+/** Where Alexander (any intermediary) sends these orders; null = the cheaper way. */
+export const setDest = (orderNumbers: number[], dest: Dest | null): Promise<Board> =>
+  post("us-dest", { orderNumbers, dest });
 
 export const createShipment = (body: {
   route: RouteId;

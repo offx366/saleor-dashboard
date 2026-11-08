@@ -40,6 +40,7 @@ import {
 } from "./boxes";
 import { readDrop } from "./dnd";
 import { Dock } from "./Dock";
+import { KazakhstanPlan } from "./KazakhstanPlan";
 import { DropZone, Lane } from "./Lane";
 import { OrderCard } from "./OrderCard";
 import { ProposalPanel, ResetPanel } from "./Planner";
@@ -448,14 +449,23 @@ export const UsShipmentsPage = (): JSX.Element => {
                 item to another route to split the order · <b>Send this box…</b> freezes the postage of what you packed.
               </div>
               <div className={styles.hint}>
-                Automatic: medicines, drops and dry supplements → Kazakhstan · liquids, cosmetics, orthoses → UK · books →
-                Poland (Meest), up to 5 kg a box.
+                Automatic: medicines, drops and dry supplements → Kazakhstan, bought on Ozon/WB for Alexander (goods only
+                a Belarusian pharmacy sells leave Minsk by CDEK) · liquids, cosmetics, orthoses → UK · books → Poland
+                (Meest), up to 5 kg a box.
               </div>
             </div>
             {message && <div className={message.ok ? styles.ok : styles.error}>{message.text}</div>}
             {loading && !board && <Skeleton />}
             {board && (
               <>
+                {board.kazakhstan && board.kazakhstan.orders.length > 0 && (
+                  <KazakhstanPlan
+                    plan={board.kazakhstan}
+                    orderOf={number => findOrder(board, number)}
+                    busy={busy}
+                    run={run}
+                  />
+                )}
                 <div className={styles.workspace}>
                   {lanes.map(box => (
                     <Lane

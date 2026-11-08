@@ -1,4 +1,5 @@
-import { type BoardLine, type BoardOrder, type LineChange, type RouteId } from "./api";
+import { LINE_STATUS_NAMES } from "../Procurement/api";
+import { type BoardLine, type BoardOrder, type KzPlanOrder, type LineChange, type RouteId } from "./api";
 
 export const MARGIN_TARGET = 0.4;
 export const MARGIN_THIN = 0.35;
@@ -138,3 +139,16 @@ export const hintSummary = (savings: number[]): { count: number; best: number } 
   count: savings.length,
   best: savings.reduce((most, saving) => Math.max(most, saving), 0),
 });
+
+/** How a Kazakhstan order reaches Alexander and how far its buying is. */
+export const whereNow = (row: KzPlanOrder): string => {
+  const buying = row.buying ? LINE_STATUS_NAMES[row.buying].toLowerCase() : null;
+
+  if (row.route === "KZ_mp") {
+    return row.status === "ready" ? "Ozon/WB · at Alexander's" : `Ozon/WB${buying ? ` · ${buying}` : ""}`;
+  }
+
+  const from = row.route === "KZ_single" ? "packet from Minsk" : "CDEK from Minsk";
+
+  return row.status === "ready" ? `${from} · in hand` : `${from}${buying ? ` · ${buying}` : ""}`;
+};

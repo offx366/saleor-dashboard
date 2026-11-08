@@ -1238,3 +1238,130 @@
   color: var(--mu-colors-text-default2);
   font-style: italic;
 }
+
+/* Kazakhstan: what Alexander sends to the US prep and what straight to the buyers */
+.kzPlan {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--mu-colors-border-default1);
+  background: var(--mu-colors-background-default2);
+}
+
+.kzHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.kzFirst {
+  font-size: 13px;
+  color: var(--mu-colors-text-default2);
+}
+
+.kzHow {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 13px;
+  color: var(--mu-colors-text-default2);
+}
+
+.kzColumns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.kzColumn {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  min-height: 160px;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px dashed var(--mu-colors-border-default1);
+  background: var(--mu-colors-background-default1);
+  transition: box-shadow 120ms ease;
+}
+
+.kzItems {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.kzItems td {
+  padding: 3px 0;
+  vertical-align: top;
+  border-bottom: 1px solid var(--mu-colors-border-default1);
+}
+
+.kzRow {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--mu-colors-border-default1);
+  background: var(--mu-colors-background-default1);
+  cursor: grab;
+}
+
+.kzRow:active {
+  cursor: grabbing;
+}
+
+.kzRowTop,
+.kzRowBottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.kzCustomer {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.kzOther {
+  font-size: 12px;
+  font-style: italic;
+  color: var(--mu-colors-text-default2);
+  font-variant-numeric: tabular-nums;
+}
+
+.kzAuto,
+.kzPinned {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.kzAuto {
+  color: var(--mu-colors-text-default2);
+  background: var(--mu-colors-background-default2);
+}
+
+.kzPinned {
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  color: var(--mu-colors-text-accent1);
+  background: color-mix(in srgb, var(--mu-colors-text-accent1) 12%, transparent);
+}
