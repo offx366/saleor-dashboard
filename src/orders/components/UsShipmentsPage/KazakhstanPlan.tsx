@@ -49,7 +49,7 @@ import {
   usd0,
 } from "./utils";
 
-const THUMBS = 5;
+const THUMBS = 4;
 const OPEN_KEY = "us-shipments-kz-plan-open";
 
 const TONE_CLASS = {
@@ -348,12 +348,13 @@ const PlanCard = ({ row, order, busy, run }: CardProps): JSX.Element => {
             🔗 {partners.map(number => `#${number}`).join(", ")}
           </span>
         )}
+        <span className={styles.spacer} />
+        <span className={styles.meta}>
+          {kg(row.grams)} · {pieces} pc{pieces === 1 ? "" : "s"}
+        </span>
       </div>
 
       <div className={styles.kzFacts}>
-        <span>
-          {kg(row.grams)} · {pieces} pc{pieces === 1 ? "" : "s"}
-        </span>
         <span>
           order <b>{usd0(order?.revenue)}</b>
         </span>
@@ -398,14 +399,14 @@ const PlanCard = ({ row, order, busy, run }: CardProps): JSX.Element => {
                   void run(() => setDest([row.number], null), `#${row.number}: the cheaper way`)
                 }
               >
-                <Pin size={12} /> your choice ×
+                <Pin size={12} /> yours ×
               </button>
             ) : (
               <span
                 className={styles.kzAuto}
-                title="Picked as the cheaper way; it can change when orders come and go"
+                title="Here because it is the cheaper way; it can switch sides when orders come and go"
               >
-                cheaper way
+                auto
               </span>
             )}
             <Button
