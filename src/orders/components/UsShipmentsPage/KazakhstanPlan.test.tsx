@@ -1,9 +1,15 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
-import { type Board, type BoardOrder, type KzPlan, setDest as realSetDest } from "./api";
+import {
+  type Board,
+  type BoardLine,
+  type BoardOrder,
+  type KzPlan,
+  setDest as realSetDest,
+} from "./api";
 import { KazakhstanPlan } from "./KazakhstanPlan";
-import { whereNow } from "./utils";
+import { byStage, kzStage, kzStageName, whereNow } from "./utils";
 
 jest.mock("./api", () => ({
   ...jest.requireActual("./api"),
@@ -12,7 +18,25 @@ jest.mock("./api", () => ({
 
 const setDest = realSetDest as jest.Mock;
 
-const order = (number: number, margin: number): BoardOrder => ({
+const line = (sku: string, name: string, qty: number): BoardLine => ({
+  sku,
+  name,
+  qty,
+  status: "waiting",
+  eta: null,
+  route: null,
+  shipment: null,
+  kind: "medicine",
+  liquid: false,
+  drops: false,
+  spray: false,
+  flammable: false,
+  grams: 100,
+  image: `https://media.example/thumbnails/${sku}/256/`,
+  procurement: { status: "ordered", auto: "ordered", manual: false, assumed: false, covered: 0 },
+});
+
+const order = (number: number, margin: number, lines: BoardLine[] = []): BoardOrder => ({
   number,
   orderId: `T3JkZXI6${number}`,
   store: "pharmacy",
@@ -32,7 +56,7 @@ const order = (number: number, margin: number): BoardOrder => ({
   postage: 20,
   parcelGrams: 300,
   units: [],
-  lines: [],
+  lines,
 });
 
 const plan: KzPlan = {
@@ -106,7 +130,14 @@ const plan: KzPlan = {
   },
 };
 
-const orders: Record<number, BoardOrder> = { 853: order(853, 0.465), 784: order(784, 0.3) };
+const orders: Record<number, BoardOrder> = {
+  853: order(853, 0.465, [
+    line("a1", "Fatzorb Fat Burner Capsules, 36 pcs", 1),
+    line("a2", "Prostate Pills (10)", 2),
+    line("a3", "Vigantolvit D3 2000 IU", 1),
+  ]),
+  784: order(784, 0.3, [line("b1", "Stone Oil with Beaver Castoreum", 2)]),
+};
 
 const renderPlan = (
   run = jest.fn((action: () => Promise<Board>) => action().then(() => true)),
@@ -120,14 +151,36 @@ const renderPlan = (
 describe("KazakhstanPlan", () => {
   beforeEach(() => setDest.mockClear());
 
-  it("shows the box to the prep and the straight orders with their postage and margins", () => {
+  it("shows each side with its cost legs, totals and the cards with photos and items", () => {
     renderPlan();
-    expect(screen.getByText("Box to my US prep")).toBeTruthy();
-    expect(screen.getByText("Alexander → buyer directly")).toBeTruthy();
+    expect(screen.getAllByText("Box to my US prep").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Alexander → buyer directly").length).toBeGreaterThan(0);
     expect(screen.getByText("Kazpost air parcel → US prep")).toBeTruthy();
-    expect(screen.getByText("Straight: +$4.93 · ≈ 42%")).toBeTruthy();
-    expect(screen.getByText(/CDEK Minsk → Ust-Kamenogorsk \$18\.00/)).toBeTruthy();
-    expect(screen.getByText("net $77 · ≈ 38%")).toBeTruthy();
+    expect(screen.getByText("Straight: +$4.93 → 42%")).toBeTruthy();
+    expect(screen.getByText("CDEK Minsk → Ust-Kamenogorsk")).toBeTruthy();
+    expect(screen.getByText("$77")).toBeTruthy();
+    expect(screen.getByText("38% margin")).toBeTruthy();
+    expect(screen.getByAltText("Fatzorb Fat Burner Capsules, 36 pcs")).toBeTruthy();
+    expect(screen.getByText("Fatzorb Fat Burner Capsules · Prostate Pills ×2")).toBeTruthy();
+    expect(screen.getByText("+1 more")).toBeTruthy();
+    expect(screen.getByText("In hand in Minsk")).toBeTruthy();
+    expect(
+      screen.getByText("Alexander sends #784 straight to the buyer; the rest goes to the US prep"),
+    ).toBeTruthy();
+  });
+
+  it("opens the items of a card with their buying status", () => {
+    renderPlan();
+    fireEvent.click(screen.getByText("+1 more"));
+    expect(screen.getAllByLabelText(/Buying status of/).length).toBe(3);
+  });
+
+  it("filters the cards by buying stage", () => {
+    renderPlan();
+    fireEvent.click(screen.getByText(/^In hand 1$/));
+    expect(screen.queryByText("#853")).toBeNull();
+    expect(screen.getByText("#784")).toBeTruthy();
+    expect(screen.getByText("1 order(s) hidden by the filter")).toBeTruthy();
   });
 
   it("moves an order to the other side, and forgets a choice made by hand", () => {
@@ -140,9 +193,14 @@ describe("KazakhstanPlan", () => {
     expect(setDest).toHaveBeenCalledWith([853, 784], "prep");
   });
 
-  it("says how each order reaches Alexander", () => {
+  it("says how each order reaches Alexander and how far its buying is", () => {
     expect(whereNow(plan.orders[0])).toBe("Ozon/WB · ordered");
     expect(whereNow({ ...plan.orders[0], status: "ready" })).toBe("Ozon/WB · at Alexander's");
     expect(whereNow(plan.orders[1])).toBe("CDEK from Minsk · in hand");
+    expect(kzStage(plan.orders[0])).toBe("ordered");
+    expect(kzStage({ ...plan.orders[0], status: "ready" })).toBe("in_hand");
+    expect(kzStageName("in_hand", "KZ_mp")).toBe("At Alexander's");
+    expect(kzStageName("not_ordered", "KZ_mp")).toBe("Not bought yet");
+    expect(byStage(plan.orders).map(row => row.number)).toEqual([784, 853]);
   });
 });

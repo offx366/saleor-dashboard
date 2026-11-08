@@ -1,7 +1,16 @@
 import { TopNav } from "@dashboard/components/AppLayout/TopNav";
 import { DashboardCard } from "@dashboard/components/Card";
 import { Button, Skeleton } from "@saleor/macaw-ui-next";
-import { Lightbulb, LightbulbOff, PauseCircle, RefreshCw, RotateCcw, SlidersHorizontal } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronRight,
+  Lightbulb,
+  LightbulbOff,
+  PauseCircle,
+  RefreshCw,
+  RotateCcw,
+  SlidersHorizontal,
+} from "lucide-react";
 import { type DragEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useHistory, useLocation } from "react-router";
 
@@ -61,6 +70,25 @@ const findOrder = (board: Board, number: number): BoardOrder | undefined =>
     order => order.number === number,
   );
 
+const KZ_ROUTES: RouteId[] = ["KZ_mp", "KZ_box", "KZ_single"];
+
+/** A Kazakhstan order as its Kazakhstan lane shows it: a split order brings only the items that go that way. */
+const findKzOrder = (board: Board, number: number): BoardOrder | undefined =>
+  board.routes
+    .filter(box => KZ_ROUTES.includes(box.route))
+    .flatMap(box => [...box.ready, ...box.waiting])
+    .find(order => order.number === number) ?? findOrder(board, number);
+
+const HELP_KEY = "us-shipments-help";
+
+const readHelp = (): boolean => {
+  try {
+    return window.localStorage.getItem(HELP_KEY) === "open";
+  } catch {
+    return false;
+  }
+};
+
 const scrollParent = (element: HTMLElement | null): HTMLElement | null => {
   for (let node = element?.parentElement ?? null; node; node = node.parentElement) {
     const style = window.getComputedStyle(node);
@@ -93,6 +121,17 @@ export const UsShipmentsPage = (): JSX.Element => {
   const [keepHandRoutes, setKeepHandRoutes] = useState(true);
   const [confirmReset, setConfirmReset] = useState(false);
   const [hints, setHints] = useState<boolean>(() => loadHints());
+  const [helpOpen, setHelpOpen] = useState<boolean>(readHelp);
+  const toggleHelp = (): void =>
+    setHelpOpen(current => {
+      try {
+        window.localStorage.setItem(HELP_KEY, current ? "closed" : "open");
+      } catch {
+        // Private windows: the help just starts folded.
+      }
+
+      return !current;
+    });
   const toggleHints = (): void =>
     setHints(current => {
       saveHints(!current);
@@ -443,16 +482,24 @@ export const UsShipmentsPage = (): JSX.Element => {
         ) : (
           <>
             <div className={styles.help}>
-              <div>
-                <b>Click</b> a card to put it in a box (or pick the box on the card) · <b>drag</b> a card onto a box
-                at the bottom or onto another route · open <b>Items</b> to mark goods that have not arrived, or drag one
-                item to another route to split the order · <b>Send this box…</b> freezes the postage of what you packed.
-              </div>
-              <div className={styles.hint}>
-                Automatic: medicines, drops and dry supplements → Kazakhstan, bought on Ozon/WB for Alexander (goods only
-                a Belarusian pharmacy sells leave Minsk by CDEK) · liquids, cosmetics, orthoses → UK · books → Poland
-                (Meest), up to 5 kg a box.
-              </div>
+              <button type="button" className={styles.linkButton} aria-expanded={helpOpen} onClick={toggleHelp}>
+                {helpOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                How this page works
+              </button>
+              {helpOpen && (
+                <>
+                  <div>
+                    <b>Click</b> a card to put it in a box (or pick the box on the card) · <b>drag</b> a card onto a box
+                    at the bottom or onto another route · open <b>Items</b> to mark goods that have not arrived, or drag one
+                    item to another route to split the order · <b>Send this box…</b> freezes the postage of what you packed.
+                  </div>
+                  <div className={styles.hint}>
+                    Automatic: medicines, drops and dry supplements → Kazakhstan, bought on Ozon/WB for Alexander (goods only
+                    a Belarusian pharmacy sells leave Minsk by CDEK) · liquids, cosmetics, orthoses → UK · books → Poland
+                    (Meest), up to 5 kg a box.
+                  </div>
+                </>
+              )}
             </div>
             {message && <div className={message.ok ? styles.ok : styles.error}>{message.text}</div>}
             {loading && !board && <Skeleton />}
@@ -461,9 +508,10 @@ export const UsShipmentsPage = (): JSX.Element => {
                 {board.kazakhstan && board.kazakhstan.orders.length > 0 && (
                   <KazakhstanPlan
                     plan={board.kazakhstan}
-                    orderOf={number => findOrder(board, number)}
+                    orderOf={number => findKzOrder(board, number)}
                     busy={busy}
                     run={run}
+                    onTariffs={() => openTab("tariffs")}
                   />
                 )}
                 <div className={styles.workspace}>

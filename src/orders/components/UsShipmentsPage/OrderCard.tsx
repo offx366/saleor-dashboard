@@ -43,7 +43,7 @@ interface ItemRowProps {
   run: Run;
 }
 
-const ItemRow = ({ order, line, busy, run }: ItemRowProps): JSX.Element => {
+export const ItemRow = ({ order, line, busy, run }: ItemRowProps): JSX.Element => {
   const change = (patch: Partial<Omit<LineChange, "sku">>): void => {
     void run(() => updateOrder({ orderNumber: order.number, lines: lineChanges(order, line.sku, patch) }));
   };

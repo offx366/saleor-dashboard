@@ -1,7 +1,21 @@
 import { orderUrl } from "@dashboard/orders/urls";
 import { Button } from "@saleor/macaw-ui-next";
-import { ChevronDown, ChevronRight, ExternalLink, Package, Pin, Send } from "lucide-react";
-import { type DragEvent, useState } from "react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Copy,
+  ExternalLink,
+  MapPin,
+  Package,
+  Pin,
+  Send,
+  ShoppingBag,
+  Truck,
+} from "lucide-react";
+import { type DragEvent, type ReactNode, useState } from "react";
 import { Link } from "react-router-dom";
 
 import {
@@ -15,9 +29,28 @@ import {
 } from "./api";
 import { readDrop, startOrderDrag } from "./dnd";
 import { DropZone } from "./Lane";
+import { ItemRow } from "./OrderCard";
+import { PreviewImage } from "./preview";
 import { type Run } from "./types";
 import styles from "./UsShipmentsPage.module.css";
-import { kg, marginLabel, marginTone, usd, usd0, whereNow } from "./utils";
+import {
+  byStage,
+  kg,
+  KZ_SOURCE,
+  KZ_STAGE_FILTERS,
+  KZ_STAGES,
+  type KzStage,
+  kzStage,
+  kzStageName,
+  marginLabel,
+  marginTone,
+  shortName,
+  usd,
+  usd0,
+} from "./utils";
+
+const THUMBS = 5;
+const OPEN_KEY = "us-shipments-kz-plan-open";
 
 const TONE_CLASS = {
   success1: styles.pillGood,
@@ -26,60 +59,233 @@ const TONE_CLASS = {
   default2: styles.pillNone,
 };
 
-const SIDES: Record<Dest, { title: string; other: string; move: string; empty: string }> = {
+const STAGE_CLASS: Record<KzStage, string> = {
+  in_hand: styles.kzStageInHand,
+  at_pickup: styles.kzStagePickup,
+  ordered: styles.kzStageOrdered,
+  not_ordered: styles.kzStageToBuy,
+  problem: styles.kzStageProblem,
+};
+
+const SIDES: Record<
+  Dest,
+  { title: string; how: string; other: string; move: string; moved: string; empty: string }
+> = {
   prep: {
     title: "Box to my US prep",
+    how: "Alexander packs each order in its own mailer and sends them all in one Kazpost parcel; the prep puts a USPS label on each",
     other: "Straight",
     move: "→ Straight",
-    empty:
-      "Drop orders here: Alexander packs each one in its own mailer, sends them in one Kazpost parcel to the prep, the prep puts a USPS label on each.",
+    moved: "straight to the buyer",
+    empty: "Drag cards here: they go in Alexander's box to the US prep",
   },
   direct: {
     title: "Alexander → buyer directly",
+    how: "Alexander sends each order by Kazpost straight to its buyer, no US prep",
     other: "Via my prep",
     move: "→ To my prep",
-    empty: "Drop orders here: Alexander sends each one by Kazpost straight to its buyer.",
+    moved: "box to the US prep",
+    empty: "Drag cards here: Alexander sends each one by Kazpost straight to its buyer",
   },
 };
 
 const percent = (margin: number | null | undefined): string =>
-  margin === null || margin === undefined ? "—" : `≈ ${Math.round(margin * 100)}%`;
+  margin === null || margin === undefined ? "—" : `${Math.round(margin * 100)}%`;
 
-const Items = ({ items }: { items: BreakdownItem[] }): JSX.Element | null =>
-  items.length === 0 ? null : (
-    <table className={styles.kzItems}>
-      <tbody>
-        {items.map(item => (
-          <tr key={item.label}>
-            <td>
-              {item.label}
-              {item.detail && <div className={styles.breakdownDetail}>{item.detail}</div>}
-            </td>
-            <td className={styles.breakdownUsd}>{usd(item.usd)}</td>
-          </tr>
+const readOpen = (): boolean => {
+  try {
+    return window.localStorage.getItem(OPEN_KEY) !== "closed";
+  } catch {
+    return true;
+  }
+};
+
+const saveOpen = (open: boolean): void => {
+  try {
+    window.localStorage.setItem(OPEN_KEY, open ? "open" : "closed");
+  } catch {
+    // Private windows: the panel just opens every time.
+  }
+};
+
+const Kpi = ({
+  label,
+  value,
+  sub,
+  tone,
+}: {
+  label: string;
+  value: string;
+  sub: string;
+  tone?: string;
+}): JSX.Element => (
+  <div className={styles.kzKpi}>
+    <span className={styles.kzKpiLabel}>{label}</span>
+    <span className={`${styles.kzKpiValue} ${tone ?? ""}`}>{value}</span>
+    <span className={styles.kzKpiSub}>{sub}</span>
+  </div>
+);
+
+const FlowNode = ({
+  icon,
+  title,
+  value,
+  detail,
+  muted = false,
+}: {
+  icon: ReactNode;
+  title: string;
+  value?: string;
+  detail?: string;
+  muted?: boolean;
+}): JSX.Element => (
+  <div className={`${styles.kzNode} ${muted ? styles.kzNodeMuted : ""}`}>
+    <span className={styles.kzNodeIcon}>{icon}</span>
+    <div className={styles.kzNodeText}>
+      <span className={styles.kzNodeTitle}>{title}</span>
+      {value && <span className={styles.kzNodeValue}>{value}</span>}
+      {detail && <span className={styles.kzNodeDetail}>{detail}</span>}
+    </div>
+  </div>
+);
+
+/** The way the goods travel: to Alexander, then to the US prep or straight to the buyers. */
+const Flow = ({ plan }: { plan: KzPlan }): JSX.Element => {
+  const marketplace = plan.orders.filter(row => row.route === "KZ_mp").length;
+  const minsk = plan.orders.length - marketplace;
+  const atAlexander = plan.orders.filter(row => row.route === "KZ_mp" && row.status === "ready");
+  const count = (item: BreakdownItem): number | null =>
+    /ozon|wb/i.test(item.label) ? marketplace : /cdek|minsk/i.test(item.label) ? minsk : null;
+
+  return (
+    <div className={styles.kzFlow}>
+      <div className={styles.kzFlowStack}>
+        {plan.first.length === 0 && (
+          <FlowNode icon={<Truck size={18} />} title="Goods to Alexander" value="nothing to send" />
+        )}
+        {plan.first.map(item => {
+          const orders = count(item);
+
+          return (
+            <FlowNode
+              key={item.label}
+              icon={/ozon|wb/i.test(item.label) ? <ShoppingBag size={18} /> : <Truck size={18} />}
+              title={item.label}
+              value={`${usd(item.usd)}${orders !== null ? ` · ${orders} order${orders === 1 ? "" : "s"}` : ""}`}
+              detail={item.detail}
+            />
+          );
+        })}
+      </div>
+      <ArrowRight className={styles.kzFlowArrow} size={22} />
+      <FlowNode
+        icon={<MapPin size={18} />}
+        title="Alexander · Ust-Kamenogorsk"
+        value={
+          marketplace > 0
+            ? `${atAlexander.length} of ${marketplace} Ozon/WB orders collected`
+            : "collects and packs"
+        }
+        detail="packs every order in its own mailer"
+      />
+      <ArrowRight className={styles.kzFlowArrow} size={22} />
+      <div className={styles.kzFlowStack}>
+        {(["prep", "direct"] as Dest[]).map(side => (
+          <FlowNode
+            key={side}
+            muted={plan[side].orders === 0}
+            icon={side === "prep" ? <Package size={18} /> : <Send size={18} />}
+            title={SIDES[side].title}
+            value={
+              plan[side].orders > 0
+                ? `${plan[side].orders} order${plan[side].orders === 1 ? "" : "s"} · ${kg(plan[side].grams)} · ${usd(plan[side].costUsd)}`
+                : "no orders"
+            }
+          />
         ))}
-      </tbody>
-    </table>
+      </div>
+    </div>
   );
+};
 
-interface RowProps {
+/** What to tell Alexander, with a button that copies it. */
+const Instructions = ({ how }: { how: string[] }): JSX.Element => {
+  const [copied, setCopied] = useState(false);
+  const copy = (): void => {
+    navigator.clipboard
+      ?.writeText(how.join("\n"))
+      .then(() => {
+        setCopied(true);
+        window.setTimeout(() => setCopied(false), 1500);
+      })
+      .catch(() => setCopied(false));
+  };
+
+  return (
+    <div className={styles.kzTell}>
+      <div className={styles.kzTellHead}>
+        <b>What to tell Alexander</b>
+        <span className={styles.spacer} />
+        <button type="button" className={styles.linkButton} onClick={copy}>
+          {copied ? <Check size={15} /> : <Copy size={15} />} {copied ? "Copied" : "Copy"}
+        </button>
+      </div>
+      <ul className={styles.kzHow}>
+        {how.map(text => (
+          <li key={text}>{text}</li>
+        ))}
+      </ul>
+    </div>
+  );
+};
+
+const Legs = ({ items }: { items: BreakdownItem[] }): JSX.Element => (
+  <div className={styles.kzLegs}>
+    {items.map(item => (
+      <div key={item.label} className={styles.kzLeg}>
+        <span className={styles.kzLegLabel}>{item.label}</span>
+        <span className={styles.kzLegUsd}>{usd(item.usd)}</span>
+        {item.detail && <span className={styles.kzLegDetail}>{item.detail}</span>}
+      </div>
+    ))}
+  </div>
+);
+
+interface CardProps {
   row: KzPlanOrder;
   order: BoardOrder | undefined;
   busy: boolean;
   run: Run;
 }
 
-const Row = ({ row, order, busy, run }: RowProps): JSX.Element => {
+const PlanCard = ({ row, order, busy, run }: CardProps): JSX.Element => {
+  const [open, setOpen] = useState(false);
   const other: Dest = row.dest === "prep" ? "direct" : "prep";
+  const unit = order?.unit;
+  const lines = order
+    ? unit
+      ? order.lines.filter(line => unit.skus.includes(line.sku))
+      : order.lines
+    : [];
+  const pieces = lines.reduce((sum, line) => sum + line.qty, 0);
+  const stage = kzStage(row);
+  const partners = row.together?.filter(number => number !== row.number) ?? [];
+  const names = lines
+    .slice(0, 2)
+    .map(line => `${shortName(line)}${line.qty > 1 ? ` ×${line.qty}` : ""}`)
+    .join(" · ");
 
   return (
     <div
-      className={styles.kzRow}
+      className={[
+        styles.kzCard,
+        stage === "problem" ? styles.kzCardProblem : "",
+        stage === "in_hand" ? styles.kzCardReady : "",
+      ].join(" ")}
       draggable={!busy && !row.fixed}
       onDragStart={event => startOrderDrag(event, row.number, "KZ_plan")}
-      title={row.fixed ? undefined : "Drag to the other side"}
     >
-      <div className={styles.kzRowTop}>
+      <div className={styles.kzCardTop}>
         <span className={styles.number}>#{row.number}</span>
         {order && (
           <Link
@@ -95,45 +301,93 @@ const Row = ({ row, order, busy, run }: RowProps): JSX.Element => {
         )}
         <span className={styles.kzCustomer}>{order?.customer || "—"}</span>
         <span className={styles.spacer} />
-        <span className={styles.meta} title="Its postage this way, every fee counted">
-          {usd(row.costUsd)}
-        </span>
         {order && (
           <span
             className={`${styles.pill} ${TONE_CLASS[marginTone(order.margin)]}`}
-            title={order.net !== undefined ? `Net ${usd(order.net)} with this postage` : undefined}
+            title="The order's margin with this way's postage"
           >
             {marginLabel(order)}
           </span>
         )}
       </div>
-      <div className={styles.kzRowBottom}>
-        <span className={styles.meta}>
-          {kg(row.grams)} · {whereNow(row)}
+
+      {lines.length > 0 && (
+        <div className={styles.kzThumbs}>
+          {lines.slice(0, THUMBS).map(line => (
+            <span key={line.sku} className={styles.kzThumb} title={`${line.name} × ${line.qty}`}>
+              <PreviewImage src={line.image} alt={line.name} />
+              {line.qty > 1 && <span className={styles.qty}>×{line.qty}</span>}
+            </span>
+          ))}
+          {lines.length > THUMBS && <span className={styles.more}>+{lines.length - THUMBS}</span>}
+        </div>
+      )}
+
+      <button
+        type="button"
+        className={styles.kzNames}
+        aria-expanded={open}
+        onClick={() => setOpen(value => !value)}
+        title={open ? "Hide the items" : "Every item with its buying status"}
+      >
+        {open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+        <span className={styles.kzNamesText}>{names || "Items"}</span>
+        {lines.length > 2 && <span className={styles.kzNamesMore}>+{lines.length - 2} more</span>}
+      </button>
+
+      <div className={styles.kzTags}>
+        <span className={styles.kzSource}>
+          {row.route === "KZ_mp" ? <ShoppingBag size={13} /> : <Truck size={13} />}
+          {KZ_SOURCE[row.route] ?? row.route}
         </span>
-        {row.together && row.together.length > 1 && (
+        <span className={`${styles.kzStage} ${STAGE_CLASS[stage]}`}>
+          {kzStageName(stage, row.route)}
+        </span>
+        {partners.length > 0 && (
           <span className={styles.badge} title="Merged: one parcel for one buyer">
-            🔗{" "}
-            {row.together
-              .filter(number => number !== row.number)
-              .map(number => `#${number}`)
-              .join(", ")}
+            🔗 {partners.map(number => `#${number}`).join(", ")}
           </span>
         )}
-        <span className={styles.spacer} />
-        {row.otherUsd !== null && (
-          <span
-            className={styles.kzOther}
-            title="What all Kazakhstan orders cost more if this one went the other way"
-          >
-            {SIDES[row.dest].other}: {row.otherUsd > 0.005 ? `+${usd(row.otherUsd)}` : "same"}
-            {row.otherMargin !== null ? ` · ${percent(row.otherMargin)}` : ""}
-          </span>
-        )}
+      </div>
+
+      <div className={styles.kzFacts}>
+        <span>
+          {kg(row.grams)} · {pieces} pc{pieces === 1 ? "" : "s"}
+        </span>
+        <span>
+          order <b>{usd0(order?.revenue)}</b>
+        </span>
+        <span title="Its postage this way, every fee counted">
+          post <b>{usd(row.costUsd)}</b>
+        </span>
+        <span>
+          net <b>{usd(order?.net)}</b>
+        </span>
+      </div>
+
+      {open && order && (
+        <div className={styles.items}>
+          {lines.map(line => (
+            <ItemRow key={line.sku} order={order} line={line} busy={busy} run={run} />
+          ))}
+        </div>
+      )}
+
+      <div className={styles.kzCardFoot}>
         {row.fixed ? (
           <span className={styles.badge}>Kazakhstan packet: always straight</span>
         ) : (
           <>
+            {row.otherUsd !== null && (
+              <span
+                className={styles.kzOther}
+                title="What all Kazakhstan orders cost more if this one went the other way, and its margin then"
+              >
+                {SIDES[row.dest].other}: {row.otherUsd > 0.005 ? `+${usd(row.otherUsd)}` : "same"}
+                {row.otherMargin !== null ? ` → ${percent(row.otherMargin)}` : ""}
+              </span>
+            )}
+            <span className={styles.spacer} />
             {row.chosen ? (
               <button
                 type="button"
@@ -144,12 +398,12 @@ const Row = ({ row, order, busy, run }: RowProps): JSX.Element => {
                   void run(() => setDest([row.number], null), `#${row.number}: the cheaper way`)
                 }
               >
-                <Pin size={13} /> your choice ×
+                <Pin size={12} /> your choice ×
               </button>
             ) : (
               <span
                 className={styles.kzAuto}
-                title="Chosen as the cheaper way; it can change when orders come and go"
+                title="Picked as the cheaper way; it can change when orders come and go"
               >
                 cheaper way
               </span>
@@ -161,7 +415,7 @@ const Row = ({ row, order, busy, run }: RowProps): JSX.Element => {
               onClick={() =>
                 void run(
                   () => setDest([row.number], other),
-                  `#${row.number} → ${other === "prep" ? "box to the US prep" : "straight to the buyer"}`,
+                  `#${row.number} → ${SIDES[row.dest].moved}`,
                 )
               }
             >
@@ -178,44 +432,69 @@ interface ColumnProps {
   side: Dest;
   summary: KzPlanSide;
   rows: KzPlanOrder[];
+  hidden: number;
   orderOf: (number: number) => BoardOrder | undefined;
   busy: boolean;
   run: Run;
   onDrop: (event: DragEvent) => void;
 }
 
-const Column = ({ side, summary, rows, orderOf, busy, run, onDrop }: ColumnProps): JSX.Element => {
+const Column = ({
+  side,
+  summary,
+  rows,
+  hidden,
+  orderOf,
+  busy,
+  run,
+  onDrop,
+}: ColumnProps): JSX.Element => {
   const unpriced = summary.orders - summary.priced;
 
   return (
     <DropZone className={styles.kzColumn} onDrop={onDrop}>
-      <div className={styles.laneTitle}>
-        {side === "prep" ? <Package size={18} /> : <Send size={18} />}
-        {SIDES[side].title}
-        <span className={styles.count}>{summary.orders}</span>
+      <div className={styles.kzColumnHead}>
+        <span className={side === "prep" ? styles.kzSideIconPrep : styles.kzSideIconDirect}>
+          {side === "prep" ? <Package size={20} /> : <Send size={20} />}
+        </span>
+        <div className={styles.kzColumnTitle}>
+          <div className={styles.laneTitle}>
+            {SIDES[side].title}
+            <span className={styles.count}>{summary.orders}</span>
+          </div>
+          <span className={styles.meta}>{SIDES[side].how}</span>
+        </div>
+        {summary.orders > 0 && (
+          <div className={styles.kzSideTotals}>
+            <div title="Postage of these orders, every fee counted">
+              <b>{usd(summary.costUsd)}</b>
+              <span>post · {usd(summary.costUsd / summary.orders)} each</span>
+            </div>
+            <div title={unpriced > 0 ? `${unpriced} order(s) without purchase costs left out` : ""}>
+              <b className={TONE_CLASS[marginTone(summary.margin)]}>{percent(summary.margin)}</b>
+              <span>
+                net {usd0(summary.netUsd)}
+                {unpriced > 0 ? ` (${summary.priced} of ${summary.orders})` : ""}
+              </span>
+            </div>
+            <div>
+              <b>{kg(summary.grams)}</b>
+              <span>parcels</span>
+            </div>
+          </div>
+        )}
       </div>
-      {summary.orders > 0 && (
-        <div className={styles.chips}>
-          <span className={styles.chip}>{kg(summary.grams)}</span>
-          <span className={styles.chip}>
-            post {usd(summary.costUsd)} · {usd(summary.costUsd / summary.orders)} each
-          </span>
-          <span
-            className={styles.chip}
-            title={unpriced > 0 ? `${unpriced} order(s) without purchase costs left out` : ""}
-          >
-            net {usd0(summary.netUsd)} · {percent(summary.margin)}
-            {unpriced > 0 ? ` (${summary.priced} of ${summary.orders})` : ""}
-          </span>
+      {summary.items.length > 0 && <Legs items={summary.items} />}
+      <div className={styles.kzCards}>
+        {rows.map(row => (
+          <PlanCard key={row.number} row={row} order={orderOf(row.number)} busy={busy} run={run} />
+        ))}
+      </div>
+      {rows.length === 0 && (
+        <div className={styles.kzEmpty}>
+          {hidden > 0 ? `${hidden} order(s) hidden by the filter` : SIDES[side].empty}
         </div>
       )}
-      <Items items={summary.items} />
-      <div className={styles.cards}>
-        {rows.map(row => (
-          <Row key={row.number} row={row} order={orderOf(row.number)} busy={busy} run={run} />
-        ))}
-        {rows.length === 0 && <div className={styles.empty}>{SIDES[side].empty}</div>}
-      </div>
     </DropZone>
   );
 };
@@ -225,13 +504,27 @@ interface KazakhstanPlanProps {
   orderOf: (number: number) => BoardOrder | undefined;
   busy: boolean;
   run: Run;
+  onTariffs?: () => void;
 }
 
 /** What Alexander sends where: the box to the owner's US prep and the orders straight to their buyers. */
-export const KazakhstanPlan = ({ plan, orderOf, busy, run }: KazakhstanPlanProps): JSX.Element => {
-  const [open, setOpen] = useState(true);
+export const KazakhstanPlan = ({
+  plan,
+  orderOf,
+  busy,
+  run,
+  onTariffs,
+}: KazakhstanPlanProps): JSX.Element => {
+  const [open, setOpenState] = useState(readOpen);
+  const [stage, setStage] = useState<KzStage | null>(null);
+  const setOpen = (next: boolean): void => {
+    saveOpen(next);
+    setOpenState(next);
+  };
+  const total = plan.orders.length;
   const movable = plan.orders.filter(row => !row.fixed).map(row => row.number);
   const chosen = plan.orders.filter(row => row.chosen !== null).map(row => row.number);
+  const ready = plan.orders.filter(row => row.status === "ready").length;
   const net = plan.prep.netUsd + plan.direct.netUsd;
   const priced = plan.prep.priced + plan.direct.priced;
   const revenue = plan.orders.reduce((sum, row) => {
@@ -239,6 +532,18 @@ export const KazakhstanPlan = ({ plan, orderOf, busy, run }: KazakhstanPlanProps
 
     return order?.margin !== null && order?.margin !== undefined ? sum + (order.revenue ?? 0) : sum;
   }, 0);
+  const margin = revenue ? net / revenue : null;
+  const stages = KZ_STAGES.map(key => ({
+    key,
+    count: plan.orders.filter(row => kzStage(row) === key).length,
+  })).filter(item => item.count > 0);
+  const unpricedLegs = plan.first.filter(item => item.usd === 0 && /not priced/i.test(item.detail));
+  const layout =
+    plan.direct.orders === 0
+      ? styles.kzColumnsPrep
+      : plan.prep.orders === 0
+        ? styles.kzColumnsDirect
+        : styles.kzColumnsEven;
 
   const drop =
     (side: Dest) =>
@@ -270,36 +575,35 @@ export const KazakhstanPlan = ({ plan, orderOf, busy, run }: KazakhstanPlanProps
       <div className={styles.kzHead}>
         <button
           type="button"
-          className={styles.linkButton}
+          className={styles.kzToggle}
           aria-expanded={open}
-          onClick={() => setOpen(value => !value)}
+          aria-label={open ? "Fold the Kazakhstan plan" : "Open the Kazakhstan plan"}
+          onClick={() => setOpen(!open)}
         >
-          {open ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
+          {open ? <ChevronDown size={20} /> : <ChevronRight size={20} />}
         </button>
-        <div className={styles.laneTitle}>
-          Kazakhstan · what Alexander sends where
-          <span className={styles.count}>{plan.orders.length}</span>
-        </div>
-        <div className={styles.chips}>
-          <span className={styles.chip}>post {usd(plan.totalUsd)}</span>
-          <span className={styles.chip}>
-            net {usd0(net)} · {percent(revenue ? net / revenue : null)}
-            {priced < plan.orders.length ? ` (${priced} of ${plan.orders.length} priced)` : ""}
+        <div className={styles.kzTitle}>
+          <span>Kazakhstan · what Alexander sends where</span>
+          <span className={styles.meta}>
+            Every open Kazakhstan order, bought or not yet. Move a card with its button or drag it
+            to the other side: postage and margins follow at once.
           </span>
         </div>
-        <span className={styles.spacer} />
-        <div className={styles.boxActions}>
-          <Button
-            variant="secondary"
-            size="small"
-            disabled={busy || chosen.length === 0}
-            title="Forget the sides picked by hand: each order goes the cheaper way"
-            onClick={() =>
-              void run(() => setDest(chosen, null), "Kazakhstan: the cheaper way for every order")
-            }
-          >
-            Cheaper way for all
-          </Button>
+        <div className={styles.kzKpis}>
+          <Kpi
+            label={`Postage · ${total} orders`}
+            value={usd(plan.totalUsd)}
+            sub={`${usd(total ? plan.totalUsd / total : 0)} per order`}
+          />
+          <Kpi
+            label="Net profit"
+            value={usd0(net)}
+            sub={`${percent(margin)} margin${priced < total ? ` · ${priced} of ${total} priced` : ""}`}
+            tone={TONE_CLASS[marginTone(margin)]}
+          />
+          <Kpi label="Ready to go" value={`${ready} of ${total}`} sub="in hand / at Alexander's" />
+        </div>
+        <div className={styles.kzActions}>
           <Button
             variant="secondary"
             size="small"
@@ -320,46 +624,83 @@ export const KazakhstanPlan = ({ plan, orderOf, busy, run }: KazakhstanPlanProps
           >
             All straight
           </Button>
+          <Button
+            variant="secondary"
+            size="small"
+            disabled={busy || chosen.length === 0}
+            title="Forget the sides picked by hand: each order goes the cheaper way"
+            onClick={() =>
+              void run(() => setDest(chosen, null), "Kazakhstan: the cheaper way for every order")
+            }
+          >
+            Cheaper way for all{chosen.length > 0 ? ` (${chosen.length} picked)` : ""}
+          </Button>
         </div>
       </div>
+
       {open && (
         <>
-          <div className={styles.hint}>
-            Every open Kazakhstan order, bought or not yet, priced as the box Alexander will send.
-            Move an order with its button or drag it; the postage and margins of every order follow
-            at once. “Cheaper way” orders can switch sides when orders come and go; your choices
-            stay.
-          </div>
-          {plan.first.length > 0 && (
-            <div className={styles.kzFirst}>
-              <b>To Alexander:</b>{" "}
-              {plan.first
-                .map(
-                  item => `${item.label} ${usd(item.usd)}${item.detail ? ` (${item.detail})` : ""}`,
-                )
-                .join(" · ")}
+          <Flow plan={plan} />
+          {unpricedLegs.length > 0 && (
+            <div className={styles.kzWarn}>
+              <AlertTriangle size={16} />
+              <span>
+                Not counted yet: {unpricedLegs.map(item => item.label).join(", ")}. Margins are a
+                little high until you set these prices.
+              </span>
+              {onTariffs && (
+                <button type="button" className={styles.kzWarnLink} onClick={onTariffs}>
+                  Set them in Tariffs → Kazakhstan
+                </button>
+              )}
             </div>
           )}
-          {plan.how.length > 0 && (
-            <ul className={styles.kzHow}>
-              {plan.how.map(text => (
-                <li key={text}>{text}</li>
+          {plan.how.length > 0 && <Instructions how={plan.how} />}
+          {stages.length > 1 && (
+            <div
+              className={styles.filterChips}
+              role="group"
+              aria-label="Show orders by buying stage"
+            >
+              <button
+                type="button"
+                className={`${styles.filterChip} ${stage === null ? styles.filterChipOn : ""}`}
+                onClick={() => setStage(null)}
+              >
+                All {total}
+              </button>
+              {stages.map(item => (
+                <button
+                  key={item.key}
+                  type="button"
+                  className={`${styles.filterChip} ${stage === item.key ? styles.filterChipOn : ""}`}
+                  onClick={() => setStage(stage === item.key ? null : item.key)}
+                >
+                  <span className={`${styles.kzDot} ${STAGE_CLASS[item.key]}`} />
+                  {KZ_STAGE_FILTERS[item.key]} {item.count}
+                </button>
               ))}
-            </ul>
+            </div>
           )}
-          <div className={styles.kzColumns}>
-            {(["prep", "direct"] as Dest[]).map(side => (
-              <Column
-                key={side}
-                side={side}
-                summary={plan[side]}
-                rows={plan.orders.filter(row => row.dest === side)}
-                orderOf={orderOf}
-                busy={busy}
-                run={run}
-                onDrop={drop(side)}
-              />
-            ))}
+          <div className={`${styles.kzColumns} ${layout}`}>
+            {(["prep", "direct"] as Dest[]).map(side => {
+              const all = plan.orders.filter(row => row.dest === side);
+              const shown = byStage(stage ? all.filter(row => kzStage(row) === stage) : all);
+
+              return (
+                <Column
+                  key={side}
+                  side={side}
+                  summary={plan[side]}
+                  rows={shown}
+                  hidden={all.length - shown.length}
+                  orderOf={orderOf}
+                  busy={busy}
+                  run={run}
+                  onDrop={drop(side)}
+                />
+              );
+            })}
           </div>
         </>
       )}

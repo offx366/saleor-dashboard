@@ -152,3 +152,45 @@ export const whereNow = (row: KzPlanOrder): string => {
 
   return row.status === "ready" ? `${from} · in hand` : `${from}${buying ? ` · ${buying}` : ""}`;
 };
+
+/** How far a Kazakhstan order's goods are, coarse: the coloured chip on its card and the filter. */
+export type KzStage = "in_hand" | "at_pickup" | "ordered" | "not_ordered" | "problem";
+
+/** Ready to go first, then the ones on their way, then the ones that need buying or a decision. */
+export const KZ_STAGES: KzStage[] = ["in_hand", "at_pickup", "ordered", "not_ordered", "problem"];
+
+export const KZ_STAGE_FILTERS: Record<KzStage, string> = {
+  in_hand: "In hand",
+  at_pickup: "At pickup point",
+  ordered: "Ordered",
+  not_ordered: "Not bought yet",
+  problem: "Problem",
+};
+
+/** How the goods reach Alexander. */
+export const KZ_SOURCE: Record<string, string> = {
+  KZ_mp: "Ozon/WB",
+  KZ_box: "CDEK from Minsk",
+  KZ_single: "Packet from Minsk",
+};
+
+export const kzStage = (row: KzPlanOrder): KzStage =>
+  row.status === "ready" ? "in_hand" : (row.buying ?? "not_ordered");
+
+export const kzStageName = (stage: KzStage, route: string): string => {
+  if (stage === "in_hand") {
+    return route === "KZ_mp" ? "At Alexander's" : "In hand in Minsk";
+  }
+
+  if (stage === "at_pickup") {
+    return route === "KZ_mp" ? "At pickup: Alexander to collect" : "At pickup point";
+  }
+
+  return stage === "not_ordered" ? "Not bought yet" : LINE_STATUS_NAMES[stage];
+};
+
+/** The cards of one side: ready ones first, then by order number. */
+export const byStage = (rows: KzPlanOrder[]): KzPlanOrder[] =>
+  [...rows].sort(
+    (a, b) => KZ_STAGES.indexOf(kzStage(a)) - KZ_STAGES.indexOf(kzStage(b)) || a.number - b.number,
+  );
