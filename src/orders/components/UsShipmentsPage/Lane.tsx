@@ -82,7 +82,7 @@ export const Lane = ({
   onPickBox,
   onDrop,
 }: LaneProps): JSX.Element => {
-  const packed = box.ready.filter(order => boxOf(order.number)).length;
+  const packed = [...box.ready, ...box.waiting].filter(order => boxOf(order.number)).length;
   const everyOnMarketplace = box.marketplaceAll;
 
   return (
@@ -152,10 +152,24 @@ export const Lane = ({
       </div>
       {box.waiting.length > 0 && (
         <>
-          <div className={styles.subhead}>Waiting for goods ({box.waiting.length})</div>
+          <div className={styles.subhead}>
+            Waiting for goods ({box.waiting.length})
+            <span className={styles.hint}> · plan them into a box now; the box leaves once they are in hand</span>
+          </div>
           <div className={styles.cards}>
             {box.waiting.map(order => (
-              <OrderCard key={`${order.number}-${box.route}-w`} order={order} lane={box.route} busy={busy} run={run} />
+              <OrderCard
+                key={`${order.number}-${box.route}-w`}
+                order={order}
+                lane={box.route}
+                busy={busy}
+                run={run}
+                selectable
+                box={boxOf(order.number)}
+                boxes={boxes}
+                onToggle={() => onToggle(order.number)}
+                onPickBox={boxId => onPickBox(order.number, boxId)}
+              />
             ))}
           </div>
         </>

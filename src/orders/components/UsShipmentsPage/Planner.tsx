@@ -9,6 +9,8 @@ interface ProposalPanelProps {
   keepHandRoutes: boolean;
   busy: boolean;
   onKeepHandRoutes: (keep: boolean) => void;
+  includeWaiting: boolean;
+  onIncludeWaiting: (include: boolean) => void;
   onApply: () => void;
   onCancel: () => void;
 }
@@ -19,6 +21,8 @@ export const ProposalPanel = ({
   keepHandRoutes,
   busy,
   onKeepHandRoutes,
+  includeWaiting,
+  onIncludeWaiting,
   onApply,
   onCancel,
 }: ProposalPanelProps): JSX.Element => (
@@ -28,8 +32,18 @@ export const ProposalPanel = ({
       <span className={styles.hint}>
         {proposal.orders} order(s) in {proposal.boxes.length} box(es) · postage {usd(proposal.postUsd)}
         {proposal.savingUsd > 0.5 ? ` · ${usd(proposal.savingUsd)} less than following the rules` : ""}
+        {proposal.waitingOrders ? ` · ${proposal.waitingOrders} of them still waiting for goods` : ""}
       </span>
     </div>
+    <label className={styles.checkLabel}>
+      <input
+        type="checkbox"
+        checked={includeWaiting}
+        disabled={busy}
+        onChange={event => onIncludeWaiting(event.target.checked)}
+      />
+      Plan orders still waiting for goods too (ordered, at the pickup point, not bought yet)
+    </label>
     <label className={styles.checkLabel}>
       <input
         type="checkbox"
@@ -49,6 +63,13 @@ export const ProposalPanel = ({
           <span>
             post <b>{usd(box.postUsd)}</b> · {usd(box.postUsd / Math.max(1, box.orders.length))} each
           </span>
+          {box.waiting && box.waiting.length > 0 && (
+            <span className={styles.warn}>
+              {box.waiting.length === box.orders.length
+                ? "every order still waits for goods"
+                : `${box.waiting.length} still waiting for goods`}
+            </span>
+          )}
         </div>
       ))}
     </div>
@@ -61,8 +82,9 @@ export const ProposalPanel = ({
       </div>
     )}
     <div className={styles.hint}>
-      Applying replaces the boxes being packed with these ones and saves the route changes. Orders waiting for
-      goods, to decide by hand or not shipping now are left out.
+      Applying replaces the boxes being packed with these ones and saves the route changes. A box with orders
+      still waiting for goods can leave once they are in hand, or send the ones in hand first. Orders to decide by
+      hand or not shipping now are left out.
     </div>
     <div className={styles.boxActions}>
       <Button disabled={busy} onClick={onApply}>

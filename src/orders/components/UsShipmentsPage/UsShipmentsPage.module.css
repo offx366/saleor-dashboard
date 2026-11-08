@@ -1842,3 +1842,25 @@
   color: var(--mu-colors-text-accent1);
   background: color-mix(in srgb, var(--mu-colors-text-accent1) 12%, transparent);
 }
+
+/* A box planned before its goods arrive */
+.boxWaiting {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--mu-colors-text-warning1);
+  background: color-mix(in srgb, var(--mu-colors-text-warning1) 10%, transparent);
+}
+
+.boxWaiting svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.boxOrderWaiting {
+  border-style: dashed;
+  color: var(--mu-colors-text-warning1);
+}

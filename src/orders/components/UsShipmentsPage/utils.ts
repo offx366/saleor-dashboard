@@ -153,6 +153,28 @@ export const whereNow = (row: KzPlanOrder): string => {
   return row.status === "ready" ? `${from} · in hand` : `${from}${buying ? ` · ${buying}` : ""}`;
 };
 
+const BUYING_RANK: Record<string, number> = { problem: 0, not_ordered: 1, ordered: 2, at_pickup: 3, in_hand: 4 };
+
+/** How far the buying of an order's goods on this route is: its least advanced item. */
+export const buyingOf = (order: BoardOrder): string | null => {
+  const skus = order.unit?.skus;
+  const statuses = order.lines
+    .filter(line => line.shipment === null && (!skus || skus.includes(line.sku)))
+    .map(line => line.procurement?.status ?? (line.status === "ready" ? "in_hand" : "ordered"));
+
+  return statuses.length
+    ? statuses.reduce((least, status) => (BUYING_RANK[status] < BUYING_RANK[least] ? status : least))
+    : null;
+};
+
+/** "ordered", "at pickup point", "not bought yet": for the boxes planned before their goods arrive. */
+export const buyingName = (status: string | null): string =>
+  status === "not_ordered"
+    ? "not bought yet"
+    : status && status in LINE_STATUS_NAMES
+      ? LINE_STATUS_NAMES[status as keyof typeof LINE_STATUS_NAMES].toLowerCase()
+      : "waiting";
+
 /** How far a Kazakhstan order's goods are, coarse: the coloured chip on its card and the filter. */
 export type KzStage = "in_hand" | "at_pickup" | "ordered" | "not_ordered" | "problem";
 

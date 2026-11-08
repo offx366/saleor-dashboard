@@ -91,13 +91,14 @@ export const takeOut = (boxes: DraftBox[], number: number): DraftBox[] =>
 export const boxOf = (boxes: DraftBox[], number: number, route: RouteId): DraftBox | undefined =>
   boxes.find(box => box.route === route && box.orders.includes(number));
 
-/** Only orders still ready on the box's route can stay in it. */
+/** Only orders still open on the box's route can stay in it: in hand, or still waiting for goods (boxes are
+ * planned before the goods arrive). Sent ones and ones moved to another route drop out. */
 export const pruneBoxes = (boxes: DraftBox[], board: Board): DraftBox[] =>
   boxes.map(box => {
     const lane = board.routes.find(route => route.route === box.route);
-    const ready = new Set((lane?.ready ?? []).map(order => order.number));
+    const open = new Set([...(lane?.ready ?? []), ...(lane?.waiting ?? [])].map(order => order.number));
 
-    return withOrders(box, box.orders.filter(number => ready.has(number)));
+    return withOrders(box, box.orders.filter(number => open.has(number)));
   });
 
 /** Draft boxes laid out as the automatic distribution proposes, numbered per route. */

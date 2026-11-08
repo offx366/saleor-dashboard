@@ -119,6 +119,7 @@ export const UsShipmentsPage = (): JSX.Element => {
   const [dockHeight, setDockHeight] = useState(0);
   const [proposal, setProposal] = useState<AutoProposal | null>(null);
   const [keepHandRoutes, setKeepHandRoutes] = useState(true);
+  const [includeWaiting, setIncludeWaiting] = useState(true);
   const [confirmReset, setConfirmReset] = useState(false);
   const [hints, setHints] = useState<boolean>(() => loadHints());
   const [helpOpen, setHelpOpen] = useState<boolean>(readHelp);
@@ -253,13 +254,13 @@ export const UsShipmentsPage = (): JSX.Element => {
     }
   };
 
-  const propose = async (keep: boolean): Promise<void> => {
+  const propose = async (keep: boolean, waiting: boolean = includeWaiting): Promise<void> => {
     setBusy(true);
     setMessage(null);
     setConfirmReset(false);
 
     try {
-      setProposal(await autoDistribute(keep));
+      setProposal(await autoDistribute(keep, waiting));
     } catch (error) {
       setMessage({ ok: false, text: error instanceof Error ? error.message : String(error) });
     } finally {
@@ -436,7 +437,10 @@ export const UsShipmentsPage = (): JSX.Element => {
     boxes.map(box => {
       const lane = board?.routes.find(route => route.route === box.route);
 
-      return [box.id, (lane?.ready ?? []).filter(order => box.orders.includes(order.number))];
+      return [
+        box.id,
+        [...(lane?.ready ?? []), ...(lane?.waiting ?? [])].filter(order => box.orders.includes(order.number)),
+      ];
     }),
   );
 
@@ -629,6 +633,11 @@ export const UsShipmentsPage = (): JSX.Element => {
                         onKeepHandRoutes={keep => {
                           setKeepHandRoutes(keep);
                           void propose(keep);
+                        }}
+                        includeWaiting={includeWaiting}
+                        onIncludeWaiting={waiting => {
+                          setIncludeWaiting(waiting);
+                          void propose(keepHandRoutes, waiting);
                         }}
                         onApply={() => void applyProposal()}
                         onCancel={() => setProposal(null)}

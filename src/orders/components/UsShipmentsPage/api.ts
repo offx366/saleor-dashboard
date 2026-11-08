@@ -123,6 +123,8 @@ export interface AddHint {
   perOrderNow: number;
   perOrderAfter: number;
   saving: number;
+  /** Not in hand yet: the box is planned before its goods arrive. */
+  waiting?: boolean;
 }
 
 export interface BoxAdvice {
@@ -394,6 +396,8 @@ export interface BoxQuoteLine {
   netInBox: number | null;
   marginInBox: number | null;
   costMissing: boolean;
+  /** Still waiting for goods. */
+  waiting?: boolean;
 }
 
 export interface BoxQuote {
@@ -417,6 +421,8 @@ export interface BoxQuote {
   netUsd: number;
   margin: number | null;
   ordersWithoutCost: number[];
+  /** Orders in the box still waiting for goods: the box can leave once they are in hand. */
+  waiting?: number[];
   cdekBoxes: number;
   /** The box is just over a price step: grams to take out and what that saves. */
   tier: {
@@ -459,6 +465,8 @@ export const quoteBox = async (
 export interface ProposalBox {
   route: RouteId;
   orders: number[];
+  /** Its orders still waiting for goods. */
+  waiting?: number[];
   grams: number;
   goodsUsd: number;
   postUsd: number;
@@ -479,13 +487,16 @@ export interface AutoProposal {
   openPlanPostUsd: number;
   orders: number;
   keepHandRoutes: boolean;
+  /** Orders still waiting for goods planned into the boxes too. */
+  includeWaiting?: boolean;
+  waitingOrders?: number;
 }
 
-export const autoDistribute = async (keepHandRoutes: boolean): Promise<AutoProposal> => {
+export const autoDistribute = async (keepHandRoutes: boolean, includeWaiting = true): Promise<AutoProposal> => {
   const response = await authenticatedFetch(`${ORDER_OPS_API}/us-auto-distribute`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ keepHandRoutes }),
+    body: JSON.stringify({ keepHandRoutes, includeWaiting }),
   });
   const payload = (await response.json().catch(() => ({}))) as { proposal?: AutoProposal; error?: string };
 

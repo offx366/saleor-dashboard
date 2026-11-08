@@ -1,5 +1,16 @@
 import { type BoardLine, type BoardOrder, ROUTE_NAMES } from "./api";
-import { describeSplit, lineChanges, marginLabel, orderList, parcels, selectionTotals, splitChanges, usd } from "./utils";
+import {
+  buyingName,
+  buyingOf,
+  describeSplit,
+  lineChanges,
+  marginLabel,
+  orderList,
+  parcels,
+  selectionTotals,
+  splitChanges,
+  usd,
+} from "./utils";
 
 const line = (sku: string, name: string, overrides: Partial<BoardLine> = {}): BoardLine => ({
   sku,
@@ -78,5 +89,24 @@ describe("parcels", () => {
 
     expect(parcels(orders).map(group => group.map(order => order.number))).toEqual([[1], [2, 4], [3]]);
     expect(orderList([2, 4])).toBe("#2 + #4");
+  });
+});
+
+describe("buying of a box planned before its goods arrive", () => {
+  it("takes the least advanced item of the order's part on this route", () => {
+    const planned = order({
+      unit: { route: "UK_box", skus: ["a", "b"], parcel_grams: 300, status: "waiting", cost: 10, shipment: null },
+      lines: [
+        line("a", "A", { status: "waiting", procurement: { status: "at_pickup", auto: "at_pickup", manual: false, assumed: false, covered: 0 } }),
+        line("b", "B", { status: "waiting", procurement: { status: "ordered", auto: "ordered", manual: false, assumed: false, covered: 0 } }),
+        line("c", "C", { status: "waiting", procurement: { status: "not_ordered", auto: "not_ordered", manual: false, assumed: false, covered: 0 } }),
+      ],
+    });
+
+    expect(buyingOf(planned)).toBe("ordered"); // "c" goes on another route
+    expect(buyingName("ordered")).toBe("ordered");
+    expect(buyingName("not_ordered")).toBe("not bought yet");
+    expect(buyingName("at_pickup")).toBe("at pickup point");
+    expect(buyingName(null)).toBe("waiting");
   });
 });

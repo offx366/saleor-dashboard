@@ -1,5 +1,17 @@
 import { Button, Input } from "@saleor/macaw-ui-next";
-import { ChevronDown, ChevronUp, Link2, Package, Plus, RotateCcw, Sparkles, Trash2, Unlink, X } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronUp,
+  Hourglass,
+  Link2,
+  Package,
+  Plus,
+  RotateCcw,
+  Sparkles,
+  Trash2,
+  Unlink,
+  X,
+} from "lucide-react";
 import { type DragEvent, type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { type BoardOrder, type BoxQuote, createShipment, ROUTE_NAMES, type RouteId, unmergeOrder } from "./api";
@@ -10,7 +22,7 @@ import { DropZone } from "./Lane";
 import { MergeHints } from "./Merge";
 import { type Run } from "./types";
 import styles from "./UsShipmentsPage.module.css";
-import { hintSummary, kg, marginTone, orderList, parcels, usd, usd0 } from "./utils";
+import { buyingName, buyingOf, hintSummary, kg, marginTone, orderList, parcels, usd, usd0 } from "./utils";
 
 const TONE_CLASS = {
   success1: styles.pillGood,
@@ -107,15 +119,29 @@ const BoxPanel = ({
   );
   const showHints = fresh && (hints || hintsHere);
   const goods = orders.reduce((sum, order) => sum + (order.unit?.goods_usd ?? 0), 0);
+  // Boxes are planned before the goods arrive: only the orders in hand can leave.
+  const waiting = orders.filter(order =>
+    order.unit ? order.unit.status === "waiting" : order.status === "waiting",
+  );
+  const waitingSet = new Set(waiting.map(order => order.number));
+  const inHand = box.orders.filter(number => !waitingSet.has(number));
+  const allInHand = waiting.length === 0;
 
   const send = async (): Promise<void> => {
     const ok = await run(
-      () => createShipment({ route: box.route, orderNumbers: box.orders, tracking, note, boxGrams: box.grams }),
-      `${box.name} sent: ${box.orders.length} order(s)`,
+      () => createShipment({ route: box.route, orderNumbers: inHand, tracking, note, boxGrams: box.grams }),
+      allInHand
+        ? `${box.name} sent: ${inHand.length} order(s)`
+        : `${box.name}: ${inHand.length} order(s) in hand sent; ${waiting.length} still waiting stay in the box`,
     );
 
     if (ok) {
-      onSent();
+      if (allInHand) {
+        onSent();
+      } else {
+        inHand.forEach(onRemoveOrder);
+        setSending(false);
+      }
     }
   };
 
@@ -233,9 +259,10 @@ const BoxPanel = ({
             (quote.adds ?? []).map(add => (
               <div key={`add-${add.order}`} className={styles.adviceSplit}>
                 <span>
-                  💡 #{add.order} {add.customer ? `(${add.customer}, ${kg(add.grams)})` : `(${kg(add.grams)})`} is ready
-                  and not packed: in this box it adds only {usd(add.extraUsd)}, and postage per order drops from{" "}
-                  {usd(add.perOrderNow)} to {usd(add.perOrderAfter)}.
+                  💡 #{add.order} {add.customer ? `(${add.customer}, ${kg(add.grams)})` : `(${kg(add.grams)})`}{" "}
+                  {add.waiting ? "is not in a box yet (still waiting for goods)" : "is ready and not packed"}: in this
+                  box it adds only {usd(add.extraUsd)}, and postage per order drops from {usd(add.perOrderNow)} to{" "}
+                  {usd(add.perOrderAfter)}.
                 </span>
                 <Button size="small" disabled={busy} onClick={() => onAdd(add.order)} icon={<Plus size={14} />}>
                   Add #{add.order}
@@ -258,6 +285,20 @@ const BoxPanel = ({
               {quote.ordersWithoutCost.map(number => `#${number}`).join(", ")}
             </div>
           )}
+          {waiting.length > 0 && (
+            <div className={styles.boxWaiting}>
+              <Hourglass size={14} />
+              <span>
+                <b>
+                  {waiting.length === box.orders.length
+                    ? "Every order still waits for goods"
+                    : `${waiting.length} of ${box.orders.length} still wait for goods`}
+                </b>
+                :{" "}
+                {waiting.map(order => `#${order.number} ${buyingName(buyingOf(order))}`).join(" · ")}
+              </span>
+            </div>
+          )}
           <div className={styles.boxOrders}>
             {parcels(
               box.orders.map(number => ({
@@ -277,12 +318,31 @@ const BoxPanel = ({
                   ? details.reduce((sum, detail) => sum + (detail?.netInBox ?? 0), 0) / revenue
                   : null;
 
+              const late = numbers.filter(number => waitingSet.has(number));
+
               return (
                 <span
                   key={numbers.join("-")}
-                  className={`${styles.boxOrder} ${merged ? styles.boxParcel : ""}`}
-                  title={merged ? "One parcel to one buyer" : undefined}
+                  className={[
+                    styles.boxOrder,
+                    merged ? styles.boxParcel : "",
+                    late.length > 0 ? styles.boxOrderWaiting : "",
+                  ].join(" ")}
+                  title={
+                    late.length > 0
+                      ? `Still waiting for goods: ${late
+                          .map(number => {
+                            const order = orders.find(item => item.number === number);
+
+                            return `#${number} ${order ? buyingName(buyingOf(order)) : ""}`;
+                          })
+                          .join(", ")}`
+                      : merged
+                        ? "One parcel to one buyer"
+                        : undefined
+                  }
                 >
+                  {late.length > 0 && <Hourglass size={12} />}
                   {merged && <Link2 size={13} />}
                   {orderList(numbers)}
                   {margin !== undefined && (
@@ -317,9 +377,21 @@ const BoxPanel = ({
             })}
           </div>
           <div className={styles.boxActions}>
+            {inHand.length === 0 && (
+              <span className={styles.hint}>It can leave once the goods are in hand.</span>
+            )}
             <span className={styles.spacer} />
-            <Button size="small" disabled={busy} onClick={() => setSending(value => !value)}>
-              Send this box…
+            <Button
+              size="small"
+              disabled={busy || inHand.length === 0}
+              title={
+                allInHand
+                  ? undefined
+                  : "Only the orders in hand leave now; the ones still waiting stay in this box for the next one"
+              }
+              onClick={() => setSending(value => !value)}
+            >
+              {allInHand ? "Send this box…" : `Send the ${inHand.length} in hand…`}
             </Button>
           </div>
           {sending && (
@@ -338,8 +410,9 @@ const BoxPanel = ({
                 maxLength={500}
                 onChange={event => setNote(event.target.value)}
               />
-              <Button disabled={busy} onClick={() => void send()}>
-                Mark {box.orders.length} order(s) as sent in {box.name}
+              <Button disabled={busy || inHand.length === 0} onClick={() => void send()}>
+                Mark {inHand.length} order(s) as sent in {box.name}
+                {allInHand ? "" : ` (${waiting.length} waiting stay)`}
               </Button>
             </div>
           )}

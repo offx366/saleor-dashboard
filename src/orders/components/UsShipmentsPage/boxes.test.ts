@@ -34,14 +34,14 @@ describe("draft boxes", () => {
     expect(takeOut(moved, 826).every(box => box.orders.length === 0)).toBe(true);
   });
 
-  it("drops orders that are no longer ready on the box's route", () => {
+  it("keeps orders open on the box's route, waiting ones too, and drops the rest", () => {
     const { boxes, box } = createBox(empty, "KZ_box");
-    const filled = putInBox(putInBox(boxes, box.id, 1), box.id, 2);
+    const filled = putInBox(putInBox(putInBox(boxes, box.id, 1), box.id, 2), box.id, 3);
     const board = {
-      routes: [{ route: "KZ_box", ready: [{ number: 2 } as BoardOrder], waiting: [] }],
+      routes: [{ route: "KZ_box", ready: [{ number: 2 } as BoardOrder], waiting: [{ number: 3 } as BoardOrder] }],
     } as unknown as Board;
 
-    expect(pruneBoxes(filled, board)[0].orders).toEqual([2]);
+    expect(pruneBoxes(filled, board)[0].orders).toEqual([2, 3]);
   });
 });
 
