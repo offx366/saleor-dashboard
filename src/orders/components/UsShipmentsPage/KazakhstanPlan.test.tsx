@@ -5,7 +5,9 @@ import {
   type Board,
   type BoardLine,
   type BoardOrder,
+  changeShipment as realChange,
   type KzPlan,
+  newParcel as realNewParcel,
   setDest as realSetDest,
 } from "./api";
 import { KazakhstanPlan } from "./KazakhstanPlan";
@@ -14,9 +16,13 @@ import { byStage, kzStage, kzStageName, whereNow } from "./utils";
 jest.mock("./api", () => ({
   ...jest.requireActual("./api"),
   setDest: jest.fn(() => Promise.resolve({} as Board)),
+  changeShipment: jest.fn(() => Promise.resolve({} as Board)),
+  newParcel: jest.fn(() => Promise.resolve({} as Board)),
 }));
 
 const setDest = realSetDest as jest.Mock;
+const changeShipment = realChange as jest.Mock;
+const newParcel = realNewParcel as jest.Mock;
 
 const line = (sku: string, name: string, qty: number): BoardLine => ({
   sku,
@@ -160,7 +166,27 @@ const plan: KzPlan = {
     },
   ],
   movedUsd: 3.56,
-  boxes: [],
+  boxes: [
+    {
+      id: 12,
+      status: "planned",
+      note: "Alexander's parcel",
+      tracking: null,
+      orders: 2,
+      grams: 900,
+      shippedAt: "2026-11-09T08:00:00+00:00",
+      numbers: [890, 891],
+      fromMinsk: 0,
+      direct: [],
+      costUsd: 30,
+      netUsd: 50,
+      margin: 0.4,
+      straightSavingUsd: 20,
+      waiting: [891],
+      joinSavingUsd: 0,
+      addable: [853, 784],
+    },
+  ],
   breakdown: {
     route: "KZ_box",
     boxGrams: 1774,
@@ -190,11 +216,11 @@ const renderPlan = (
   );
 
 describe("KazakhstanPlan", () => {
-  beforeEach(() => setDest.mockClear());
+  beforeEach(() => jest.clearAllMocks());
 
   it("shows each side with its cost legs, totals and the cards with photos and items", () => {
     renderPlan();
-    expect(screen.getAllByText("Parcel to my US prep").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("To my US prep").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Alexander → buyer directly").length).toBeGreaterThan(0);
     expect(screen.getByText("Kazpost air parcel → US prep")).toBeTruthy();
     expect(screen.getByText("Straight: +$4.93 → 42%")).toBeTruthy();
@@ -231,6 +257,15 @@ describe("KazakhstanPlan", () => {
     expect(setDest).toHaveBeenCalledWith([853], "direct");
     fireEvent.click(screen.getByTitle(/You chose this side/));
     expect(setDest).toHaveBeenCalledWith([784], null);
+  });
+
+  it("puts an order in one of Alexander's parcels, or starts a new one with it", () => {
+    renderPlan();
+    fireEvent.change(screen.getByLabelText("Parcel for order #853"), { target: { value: "12" } });
+    expect(changeShipment).toHaveBeenCalledWith(12, { add: [853] });
+    fireEvent.change(screen.getByLabelText("Parcel for order #784"), { target: { value: "new" } });
+    expect(newParcel).toHaveBeenCalledWith("KZ_box", [784]); // from Minsk: a Kazakhstan box
+    expect(screen.getAllByText("Box #12 · Planned · forming (2)").length).toBe(2);
   });
 
   it("tags an order moved here by hand with the route it would take on its own", () => {

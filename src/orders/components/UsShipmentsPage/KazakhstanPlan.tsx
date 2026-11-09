@@ -21,10 +21,13 @@ import { Link } from "react-router-dom";
 import {
   type BoardOrder,
   type BreakdownItem,
+  changeShipment,
   type Dest,
+  type KzBox,
   type KzPlan,
   type KzPlanOrder,
   type KzPlanSide,
+  newParcel,
   setDest,
 } from "./api";
 import { readDrop, startOrderDrag } from "./dnd";
@@ -45,6 +48,8 @@ import {
   kzStageName,
   marginLabel,
   marginTone,
+  PARCEL_STATUS,
+  parcelRoute,
   shortName,
   usd,
   usd0,
@@ -73,12 +78,12 @@ const SIDES: Record<
   { title: string; how: string; other: string; move: string; moved: string; empty: string }
 > = {
   prep: {
-    title: "Parcel to my US prep",
+    title: "To my US prep",
     how: "Alexander packs each order in its own mailer and sends them all in one Kazpost parcel; the prep puts a USPS label on each",
     other: "Straight",
     move: "→ Straight",
     moved: "straight to the buyer",
-    empty: "Drag cards here: they go in Alexander's parcel to the US prep",
+    empty: "Drag cards here: they go via the US prep",
   },
   direct: {
     title: "Alexander → buyer directly",
@@ -255,11 +260,53 @@ const Legs = ({ items }: { items: BreakdownItem[] }): JSX.Element => (
 interface CardProps {
   row: KzPlanOrder;
   order: BoardOrder | undefined;
+  /** Alexander's parcels it could go in. */
+  boxes: KzBox[];
   busy: boolean;
   run: Run;
 }
 
-const PlanCard = ({ row, order, busy, run }: CardProps): JSX.Element => {
+/** Which of Alexander's parcels the order goes in: an existing one, or a new planned parcel of it. */
+const ParcelPick = ({ row, boxes, busy, run }: Omit<CardProps, "order">): JSX.Element => {
+  const parcels = boxes.filter(box => box.addable.includes(row.number));
+
+  return (
+    <div className={styles.boxPick}>
+      <Package size={16} />
+      <select
+        className={`${styles.select} ${styles.boxSelect}`}
+        aria-label={`Parcel for order #${row.number}`}
+        value=""
+        disabled={busy}
+        onChange={event => {
+          const value = event.target.value;
+
+          if (value === "new") {
+            void run(
+              () => newParcel(parcelRoute([row], [row.number]), [row.number]),
+              `#${row.number}: a new planned parcel`,
+            );
+          } else if (value) {
+            void run(
+              () => changeShipment(Number(value), { add: [row.number] }),
+              `#${row.number} → Box #${value}; it is priced again`,
+            );
+          }
+        }}
+      >
+        <option value="">Not in a parcel yet</option>
+        {parcels.map(box => (
+          <option key={box.id} value={box.id}>
+            Box #{box.id} · {PARCEL_STATUS[box.status] ?? box.status} ({box.orders})
+          </option>
+        ))}
+        <option value="new">+ New parcel</option>
+      </select>
+    </div>
+  );
+};
+
+const PlanCard = ({ row, order, boxes, busy, run }: CardProps): JSX.Element => {
   const [open, setOpen] = useState(false);
   const other: Dest = row.dest === "prep" ? "direct" : "prep";
   const unit = order?.unit;
@@ -392,6 +439,8 @@ const PlanCard = ({ row, order, busy, run }: CardProps): JSX.Element => {
         </div>
       )}
 
+      <ParcelPick row={row} boxes={boxes} busy={busy} run={run} />
+
       <div className={styles.kzCardFoot}>
         {row.fixed ? (
           <span className={styles.badge}>Kazakhstan packet: always straight</span>
@@ -452,6 +501,7 @@ interface ColumnProps {
   summary: KzPlanSide;
   rows: KzPlanOrder[];
   hidden: number;
+  boxes: KzBox[];
   orderOf: (number: number) => BoardOrder | undefined;
   busy: boolean;
   run: Run;
@@ -463,6 +513,7 @@ const Column = ({
   summary,
   rows,
   hidden,
+  boxes,
   orderOf,
   busy,
   run,
@@ -506,7 +557,14 @@ const Column = ({
       {summary.items.length > 0 && <Legs items={summary.items} />}
       <div className={styles.kzCards}>
         {rows.map(row => (
-          <PlanCard key={row.number} row={row} order={orderOf(row.number)} busy={busy} run={run} />
+          <PlanCard
+            key={row.number}
+            row={row}
+            order={orderOf(row.number)}
+            boxes={boxes}
+            busy={busy}
+            run={run}
+          />
         ))}
       </div>
       {rows.length === 0 && (
@@ -524,6 +582,9 @@ interface KazakhstanPlanProps {
   busy: boolean;
   run: Run;
   onTariffs?: () => void;
+  /** The Kazakhstan lanes below are shown too (the same orders as lanes). */
+  lanesShown?: boolean;
+  onToggleLanes?: () => void;
 }
 
 /** What Alexander sends where: the box to the owner's US prep and the orders straight to their buyers. */
@@ -533,6 +594,8 @@ export const KazakhstanPlan = ({
   busy,
   run,
   onTariffs,
+  lanesShown = false,
+  onToggleLanes,
 }: KazakhstanPlanProps): JSX.Element => {
   const [open, setOpenState] = useState(readOpen);
   const [stage, setStage] = useState<KzStage | null>(null);
@@ -602,13 +665,13 @@ export const KazakhstanPlan = ({
         <div className={styles.kzTitle}>
           <span>Kazakhstan · what Alexander sends where</span>
           <span className={styles.meta}>
-            Every open Kazakhstan order, bought or not yet. Move a card with its button or drag it
-            to the other side: postage and margins follow at once.
+            Orders still to distribute, bought or not yet: choose prep or straight, then a parcel on
+            each card. Parcels are saved and leave once their goods are in hand.
           </span>
         </div>
         <div className={styles.kzKpis}>
           <Kpi
-            label={`Postage · ${total} orders`}
+            label={`Postage · ${total} to distribute`}
             value={usd(plan.totalUsd)}
             sub={`${usd(total ? plan.totalUsd / total : 0)} per order`}
           />
@@ -620,9 +683,20 @@ export const KazakhstanPlan = ({
           />
           <Kpi label="Ready to go" value={`${ready} of ${total}`} sub="in hand / at Alexander's" />
         </div>
+        {onToggleLanes && (
+          <button
+            type="button"
+            className={styles.linkButton}
+            title="The same Kazakhstan orders as lanes further down, with route and item tools"
+            onClick={onToggleLanes}
+          >
+            {lanesShown ? "Hide the Kazakhstan lanes below" : "Show the Kazakhstan lanes below"}
+          </button>
+        )}
       </div>
 
-      {open && (
+      {open && total === 0 && <KzParcel plan={plan} busy={busy} run={run} />}
+      {open && total > 0 && (
         <>
           <Flow plan={plan} />
           {unpricedLegs.length > 0 && (
@@ -679,6 +753,7 @@ export const KazakhstanPlan = ({
                   summary={plan[side]}
                   rows={shown}
                   hidden={all.length - shown.length}
+                  boxes={plan.boxes ?? []}
                   orderOf={orderOf}
                   busy={busy}
                   run={run}

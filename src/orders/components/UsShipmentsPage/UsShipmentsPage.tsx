@@ -72,6 +72,10 @@ const findOrder = (board: Board, number: number): BoardOrder | undefined =>
 
 const KZ_ROUTES: RouteId[] = ["KZ_mp", "KZ_box", "KZ_single"];
 
+/** Kazakhstan's routes share Alexander's parcels: a box of one takes orders of the others. */
+const sameGroup = (a: RouteId, b: RouteId): boolean =>
+  a === b || (KZ_ROUTES.includes(a) && KZ_ROUTES.includes(b));
+
 /** A Kazakhstan order as its Kazakhstan lane shows it: a split order brings only the items that go that way. */
 const findKzOrder = (board: Board, number: number): BoardOrder | undefined =>
   board.routes
@@ -86,6 +90,24 @@ const readHelp = (): boolean => {
     return window.localStorage.getItem(HELP_KEY) === "open";
   } catch {
     return false;
+  }
+};
+
+const KZ_LANES_KEY = "us-shipments-kz-lanes";
+
+const readFlag = (key: string): boolean => {
+  try {
+    return window.localStorage.getItem(key) === "on";
+  } catch {
+    return false;
+  }
+};
+
+const saveFlag = (key: string, on: boolean): void => {
+  try {
+    window.localStorage.setItem(key, on ? "on" : "off");
+  } catch {
+    // Private windows: the choice lasts until the page reloads.
   }
 };
 
@@ -123,6 +145,11 @@ export const UsShipmentsPage = (): JSX.Element => {
   const [confirmReset, setConfirmReset] = useState(false);
   const [hints, setHints] = useState<boolean>(() => loadHints());
   const [helpOpen, setHelpOpen] = useState<boolean>(readHelp);
+  const [kzLanes, setKzLanesState] = useState<boolean>(() => readFlag(KZ_LANES_KEY));
+  const setKzLanes = (on: boolean): void => {
+    saveFlag(KZ_LANES_KEY, on);
+    setKzLanesState(on);
+  };
   const toggleHelp = (): void =>
     setHelpOpen(current => {
       try {
@@ -426,8 +453,14 @@ export const UsShipmentsPage = (): JSX.Element => {
   // Kazakhstan packets, Ozon/WB for Kazakhstan and Armenia (books, now mostly via Poland) get a lane only when they
   // hold orders.
   const openShipments = (board?.shipments ?? []).filter(item => item.status !== "delivered");
+  const kzPanel = Boolean(
+    board?.kazakhstan && (board.kazakhstan.orders.length > 0 || (board.kazakhstan.boxes ?? []).length > 0),
+  );
+  // The Kazakhstan panel shows the same orders as cards: its lanes stay folded unless asked for.
   const lanes = (board?.routes ?? []).filter(
-    box => !SPARE_ROUTES.includes(box.route) || box.ready.length > 0 || box.waiting.length > 0,
+    box =>
+      (!SPARE_ROUTES.includes(box.route) || box.ready.length > 0 || box.waiting.length > 0) &&
+      !(kzPanel && !kzLanes && KZ_ROUTES.includes(box.route)),
   );
   const isEmpty = (route: RouteId): boolean => !lanes.some(box => box.route === route);
   const packetEmpty = isEmpty("KZ_single");
@@ -493,9 +526,18 @@ export const UsShipmentsPage = (): JSX.Element => {
               {helpOpen && (
                 <>
                   <div>
-                    <b>Click</b> a card to put it in a box (or pick the box on the card) · <b>drag</b> a card onto a box
-                    at the bottom or onto another route · open <b>Items</b> to mark goods that have not arrived, or drag one
-                    item to another route to split the order · <b>Send this box…</b> freezes the postage of what you packed.
+                    <b>1. Distribute.</b> Kazakhstan: on each card choose prep or straight, then a parcel (as many
+                    parcels as you like). Other routes: <b>click</b> a card to put it in a box at the bottom, or{" "}
+                    <b>drag</b> it onto a box or another route.
+                  </div>
+                  <div>
+                    <b>2. Save.</b> Parcels are saved at once; a box at the bottom is saved with <b>Save as planned</b>.
+                    Planned boxes sit in Sent boxes → Planned, goods on the way included.
+                  </div>
+                  <div>
+                    <b>3. Send.</b> <b>Send the N in hand…</b> freezes the postage of what leaves; orders still waiting
+                    for goods stay planned in a new box. Then follow each box in Sent boxes: at the intermediary, at the
+                    US prep, delivered. Open <b>Items</b> on a card to mark goods that have not arrived.
                   </div>
                   <div className={styles.hint}>
                     Automatic: medicines, drops and dry supplements → Kazakhstan, bought on Ozon/WB for Alexander (goods only
@@ -509,13 +551,15 @@ export const UsShipmentsPage = (): JSX.Element => {
             {loading && !board && <Skeleton />}
             {board && (
               <>
-                {board.kazakhstan && board.kazakhstan.orders.length > 0 && (
+                {board.kazakhstan && kzPanel && (
                   <KazakhstanPlan
                     plan={board.kazakhstan}
                     orderOf={number => findKzOrder(board, number)}
                     busy={busy}
                     run={run}
                     onTariffs={() => openTab("tariffs")}
+                    lanesShown={kzLanes}
+                    onToggleLanes={() => setKzLanes(!kzLanes)}
                   />
                 )}
                 <div className={styles.workspace}>
@@ -526,7 +570,7 @@ export const UsShipmentsPage = (): JSX.Element => {
                       busy={busy}
                       run={run}
                       boxes={boxes}
-                      sentBoxes={openShipments.filter(item => item.route === box.route)}
+                      sentBoxes={openShipments.filter(item => sameGroup(item.route, box.route))}
                       boxOf={number => boxOf(boxes, number, box.route)}
                       onToggle={number => toggle(box.route, number)}
                       onPickBox={(number, boxId) => pickBox(box.route, number, boxId)}

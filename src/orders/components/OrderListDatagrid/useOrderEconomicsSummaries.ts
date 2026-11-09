@@ -38,7 +38,7 @@ export interface OrderLineSummary {
   image: string | null;
 }
 
-export type PackedBoxStatus = "sent" | "at_hub" | "at_prep" | "delivered";
+export type PackedBoxStatus = "planned" | "sent" | "at_hub" | "at_prep" | "delivered";
 
 export interface OrderPackedBox {
   id: number;

@@ -329,7 +329,8 @@ export const OrderCard = ({
             <option value="new">+ New box</option>
             {sentBoxes.map(item => (
               <option key={`sent-${item.id}`} value={`sent:${item.id}`}>
-                Box #{item.id} · already sent ({item.orders.length}) — add to it
+                Box #{item.id} · {item.status === "planned" ? "planned" : "already sent"} ({item.orders.length}) — add
+                to it
               </option>
             ))}
           </select>

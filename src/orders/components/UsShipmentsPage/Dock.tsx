@@ -127,6 +127,26 @@ const BoxPanel = ({
   const inHand = box.orders.filter(number => !waitingSet.has(number));
   const allInHand = waiting.length === 0;
 
+  /** Saved on the server as a planned box (Sent boxes → Planned): every order, its goods on the way or not. */
+  const savePlanned = async (): Promise<void> => {
+    const ok = await run(
+      () =>
+        createShipment({
+          route: box.route,
+          orderNumbers: box.orders,
+          tracking: "",
+          note: box.name,
+          boxGrams: box.grams,
+          status: "planned",
+        }),
+      `${box.name} saved as a planned box: ${box.orders.length} order(s), see Sent boxes → Planned`,
+    );
+
+    if (ok) {
+      onSent();
+    }
+  };
+
   const send = async (): Promise<void> => {
     const ok = await run(
       () => createShipment({ route: box.route, orderNumbers: inHand, tracking, note, boxGrams: box.grams }),
@@ -381,6 +401,15 @@ const BoxPanel = ({
               <span className={styles.hint}>It can leave once the goods are in hand.</span>
             )}
             <span className={styles.spacer} />
+            <Button
+              variant="secondary"
+              size="small"
+              disabled={busy || box.orders.length === 0}
+              title="Keep this box on the server (Sent boxes → Planned), goods on the way included; send it from there"
+              onClick={() => void savePlanned()}
+            >
+              Save as planned
+            </Button>
             <Button
               size="small"
               disabled={busy || inHand.length === 0}

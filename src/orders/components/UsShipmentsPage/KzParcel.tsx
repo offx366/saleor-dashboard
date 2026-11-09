@@ -1,14 +1,16 @@
-import { Button, Input } from "@saleor/macaw-ui-next";
-import { Boxes, CornerUpLeft, Package, PackagePlus, Trophy } from "lucide-react";
+import { Button } from "@saleor/macaw-ui-next";
+import { CornerUpLeft, Package, PackagePlus, Send, Trophy } from "lucide-react";
 import { useState } from "react";
 
 import {
   changeShipment,
-  createShipment,
   type KzBox,
   type KzPlan,
   type KzWay,
+  newParcel,
+  sendBox,
   setDest,
+  type ShipmentStatus,
   updateOrder,
 } from "./api";
 import { type Run } from "./types";
@@ -18,6 +20,9 @@ import {
   KZ_PLACES,
   type KzPlace,
   marginTone,
+  orderList,
+  PARCEL_STATUS,
+  parcelRoute,
   placeOf,
   splitText,
   usd,
@@ -196,127 +201,6 @@ const Ways = ({ plan, busy, run }: PartProps): JSX.Element | null => {
   );
 };
 
-/** A Kazakhstan box packed in Minsk or at Alexander's: what one parcel with the open orders saves, and the button
- * that puts the ones there into it. */
-const JoinBox = ({ box, busy, run }: { box: KzBox; busy: boolean; run: Run }): JSX.Element => {
-  const inMinsk = box.status === "sent";
-  const there = inMinsk ? "in hand" : "at Alexander's";
-  const list = box.addable.map(number => `#${number}`).join(", ");
-
-  return (
-    <div className={styles.kzJoin}>
-      <div className={styles.kzJoinHead}>
-        <Boxes size={16} />
-        <b>Box #{box.id}</b>
-        {box.note && <span className={styles.kzJoinNote}>{box.note}</span>}
-        <span className={styles.meta}>
-          {box.orders} order{box.orders === 1 ? "" : "s"}
-          {box.grams ? ` · ${kg(box.grams)}` : ""} ·{" "}
-          {inMinsk ? "packed in Minsk" : "at Alexander's"}
-        </span>
-      </div>
-      {box.joinSavingUsd >= 3 && (
-        <span>
-          {inMinsk
-            ? "Put these orders in it before it leaves"
-            : "If its parcel to the US has not left yet, ask Alexander to hold it"}
-          : one parcel instead of two saves{" "}
-          <b className={styles.kzSave}>{usd(box.joinSavingUsd)}</b>.
-        </span>
-      )}
-      <div className={styles.kzJoinFoot}>
-        <Button
-          variant="secondary"
-          size="small"
-          disabled={busy || box.addable.length === 0}
-          title={list ? `Puts ${list} into Box #${box.id}; the box is priced again` : undefined}
-          onClick={() =>
-            void run(
-              () => changeShipment(box.id, { add: box.addable }),
-              `Box #${box.id}: ${list} put in`,
-            )
-          }
-        >
-          <PackagePlus size={15} />
-          {box.addable.length > 0
-            ? `Put ${box.addable.length > 4 ? `the ${box.addable.length} ${there}` : list} into Box #${box.id}`
-            : `Put into Box #${box.id}`}
-        </Button>
-        {box.addable.length === 0 && (
-          <span className={styles.meta}>
-            Nothing {there} yet: orders go in once{" "}
-            {inMinsk ? "they are in hand" : "Alexander has them"}.
-          </span>
-        )}
-      </div>
-    </div>
-  );
-};
-
-/** Alexander sends a parcel of what he has collected when no box is there to join. */
-const NewParcel = ({
-  numbers,
-  busy,
-  run,
-}: {
-  numbers: number[];
-  busy: boolean;
-  run: Run;
-}): JSX.Element => {
-  const [open, setOpen] = useState(false);
-  const [tracking, setTracking] = useState("");
-  const list = numbers.map(number => `#${number}`).join(", ");
-  const record = async (): Promise<void> => {
-    const done = await run(
-      () =>
-        createShipment({
-          route: "KZ_mp",
-          orderNumbers: numbers,
-          tracking,
-          note: "Alexander's parcel",
-          status: "at_hub",
-        }),
-      `Alexander's parcel recorded: ${list}`,
-    );
-
-    if (done) {
-      setOpen(false);
-      setTracking("");
-    }
-  };
-
-  return (
-    <div className={styles.kzJoin}>
-      <div className={styles.kzJoinFoot}>
-        <Button
-          variant="secondary"
-          size="small"
-          disabled={busy}
-          onClick={() => setOpen(value => !value)}
-        >
-          <Package size={15} />
-          {`Record a new parcel of the ${numbers.length} at Alexander's…`}
-        </Button>
-        <span className={styles.meta}>{list}</span>
-      </div>
-      {open && (
-        <div className={styles.sendForm}>
-          <Input
-            name="kz-parcel-tracking"
-            label="Kazpost tracking (optional)"
-            value={tracking}
-            maxLength={100}
-            onChange={event => setTracking(event.target.value)}
-          />
-          <Button disabled={busy} onClick={() => void record()}>
-            Record the parcel ({numbers.length} order{numbers.length === 1 ? "" : "s"})
-          </Button>
-        </div>
-      )}
-    </div>
-  );
-};
-
 /** Orders put on a Kazakhstan route by hand: what each saves here against the route it would take on its own. */
 const Moved = ({ plan, busy, run }: PartProps): JSX.Element | null => {
   const rows = plan.orders.flatMap(row => (row.own ? [{ number: row.number, own: row.own }] : []));
@@ -381,68 +265,238 @@ const Moved = ({ plan, busy, run }: PartProps): JSX.Element | null => {
   );
 };
 
-/** Alexander's consolidated parcel to the owner's US prep: where its orders are, the boxes it can join, how to
- * record it, and what every other way of sending them would cost. */
+interface ParcelCardProps {
+  box: KzBox;
+  /** Open orders going to the US prep that are in no parcel yet. */
+  toPrep: number[];
+  busy: boolean;
+  run: Run;
+}
+
+/** One of Alexander's parcels: what it holds and costs, what it saves, and what to do with it now. */
+const ParcelCard = ({ box, toPrep, busy, run }: ParcelCardProps): JSX.Element => {
+  const [sending, setSending] = useState(false);
+  const [where, setWhere] = useState<ShipmentStatus>(box.fromMinsk > 0 ? "sent" : "at_hub");
+  const [tracking, setTracking] = useState("");
+  const planned = box.status === "planned";
+  const waiting = new Set(box.waiting);
+  const inHand = box.orders - box.waiting.length;
+  const toAdd = planned ? box.addable.filter(number => toPrep.includes(number)) : box.addable;
+  const name = `Box #${box.id}`;
+  const send = async (): Promise<void> => {
+    const stay = box.waiting.length
+      ? `; ${orderList(box.waiting)} stay planned in a new parcel`
+      : "";
+
+    if (
+      await run(() => sendBox(box.id, where, tracking), `${name}: ${inHand} order(s) left${stay}`)
+    ) {
+      setSending(false);
+    }
+  };
+
+  return (
+    <div className={`${styles.kzBox} ${planned ? styles.kzBoxPlanned : ""}`}>
+      <div className={styles.kzBoxHead}>
+        <Package size={16} />
+        <b>{name}</b>
+        <span className={`${styles.kzBoxStatus} ${planned ? styles.kzBoxStatusPlanned : ""}`}>
+          {PARCEL_STATUS[box.status] ?? box.status}
+        </span>
+        {box.note && box.note !== "Alexander's parcel" && (
+          <span className={styles.kzJoinNote}>{box.note}</span>
+        )}
+        <span className={styles.spacer} />
+        <span className={styles.meta}>
+          {box.orders} order{box.orders === 1 ? "" : "s"}
+          {box.grams ? ` · ${kg(box.grams)}` : ""}
+        </span>
+      </div>
+      <div className={styles.kzFacts}>
+        <span>
+          post <b>{usd(box.costUsd)}</b>
+        </span>
+        {box.netUsd !== null && (
+          <span>
+            net <b>{usd0(box.netUsd)}</b> ·{" "}
+            <b className={TONE_CLASS[marginTone(box.margin)]}>{percent(box.margin)}</b>
+          </span>
+        )}
+        {box.straightSavingUsd > 0.005 && (
+          <span className={styles.kzSave}>saves {usd(box.straightSavingUsd)} against straight</span>
+        )}
+        {box.straightSavingUsd < -0.005 && (
+          <span className={styles.kzDearer}>
+            {usd(-box.straightSavingUsd)} dearer than sending them straight
+          </span>
+        )}
+      </div>
+      <div className={styles.kzBoxOrders}>
+        {box.numbers.map(number => (
+          <span
+            key={number}
+            className={waiting.has(number) ? styles.kzBoxOrderWaiting : styles.kzBoxOrder}
+            title={
+              waiting.has(number)
+                ? "Its goods are still on the way"
+                : box.direct.includes(number)
+                  ? "In hand; Alexander sends it straight to its buyer"
+                  : "In hand"
+            }
+          >
+            #{number}
+            {box.direct.includes(number) ? " ↗" : ""}
+          </span>
+        ))}
+      </div>
+      {!planned && box.joinSavingUsd >= 3 && (
+        <span className={styles.meta}>
+          {box.status === "sent"
+            ? "Put the open orders in it before it leaves"
+            : "If it has not left for the US yet, ask Alexander to hold it"}
+          : one parcel with the open orders saves{" "}
+          <b className={styles.kzSave}>{usd(box.joinSavingUsd)}</b>.
+        </span>
+      )}
+      <div className={styles.kzJoinFoot}>
+        {toAdd.length > 0 && (
+          <Button
+            variant="secondary"
+            size="small"
+            disabled={busy}
+            title={`Puts ${orderList(toAdd)} into ${name}; it is priced again`}
+            onClick={() =>
+              void run(
+                () => changeShipment(box.id, { add: toAdd }),
+                `${name}: ${orderList(toAdd)} put in`,
+              )
+            }
+          >
+            <PackagePlus size={15} />
+            {planned
+              ? `Put the ${toAdd.length} still to distribute in it`
+              : `Put the ${toAdd.length} at Alexander's in it`}
+          </Button>
+        )}
+        {planned && (
+          <Button
+            variant={box.waiting.length === 0 ? "primary" : "secondary"}
+            size="small"
+            disabled={busy || inHand === 0}
+            onClick={() => setSending(value => !value)}
+          >
+            <Send size={14} />
+            {box.waiting.length === 0 ? "Send this parcel…" : `Send the ${inHand} in hand…`}
+          </Button>
+        )}
+        {planned && inHand === 0 && (
+          <span className={styles.meta}>It leaves once the goods are in hand.</span>
+        )}
+      </div>
+      {sending && (
+        <div className={styles.plannedSend}>
+          <select
+            className={styles.select}
+            aria-label={`Where ${name} is now`}
+            value={where}
+            disabled={busy}
+            onChange={event => setWhere(event.target.value as ShipmentStatus)}
+          >
+            <option value="sent">Packed in Minsk: the CDEK box leaves</option>
+            <option value="at_hub">At Alexander&apos;s: he sends it on</option>
+          </select>
+          <input
+            className={styles.select}
+            aria-label="Tracking"
+            placeholder="tracking (optional)"
+            value={tracking}
+            disabled={busy}
+            onChange={event => setTracking(event.target.value)}
+          />
+          <Button size="small" disabled={busy} onClick={() => void send()}>
+            Mark {inHand} order(s) as left
+            {box.waiting.length > 0 ? ` (${box.waiting.length} stay planned)` : ""}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+};
+
+/** Alexander's parcels to the owner's US prep: as many as the owner likes, each saved on the server while it is
+ * formed; with what every way of sending the orders still to distribute would cost. */
 export const KzParcel = ({ plan, busy, run }: PartProps): JSX.Element => {
-  const inParcel = plan.orders.filter(row => row.dest === "prep");
+  const boxes = plan.boxes ?? [];
+  const toPrep = plan.orders.filter(row => row.dest === "prep").map(row => row.number);
   const places = KZ_PLACES.map(place => ({
     place,
-    count: inParcel.filter(row => placeOf(row) === place).length,
+    count: plan.orders.filter(row => row.dest === "prep" && placeOf(row) === place).length,
   })).filter(item => item.count > 0);
-  const kazpost = plan.prep.items.find(item => /^Kazpost/.test(item.label));
-  const boxes = plan.boxes ?? [];
-  const atAlexander = plan.orders
-    .filter(row => row.route === "KZ_mp" && row.status === "ready")
-    .map(row => row.number);
-  const allThere = inParcel.length > 0 && inParcel.every(row => placeOf(row) === "alexander");
 
   return (
     <>
-      <div className={styles.kzParcel}>
-        <div className={styles.kzParcelMain}>
-          <div className={styles.kzParcelHead}>
-            <span className={styles.kzSideIconPrep}>
-              <Package size={20} />
-            </span>
-            <div className={styles.kzColumnTitle}>
-              <div className={styles.laneTitle}>
-                Consolidated parcel to my US prep
-                <span className={styles.count}>{plan.prep.orders}</span>
-              </div>
-              <span className={styles.meta}>
-                {kazpost
-                  ? `${kazpost.label} · ${kazpost.detail} · ${usd(plan.prep.costUsd)} with the prep and the USPS labels`
-                  : "Nothing in it: every order goes straight"}
-              </span>
+      <div className={styles.kzParcels}>
+        <div className={styles.kzParcelHead}>
+          <span className={styles.kzSideIconPrep}>
+            <Package size={20} />
+          </span>
+          <div className={styles.kzColumnTitle}>
+            <div className={styles.laneTitle}>
+              Alexander&apos;s parcels to my US prep
+              <span className={styles.count}>{boxes.length}</span>
             </div>
-          </div>
-          {places.length > 0 && (
-            <div className={styles.kzPlaces}>
-              {places.map(item => (
-                <span key={item.place} className={`${styles.kzStage} ${PLACE_CLASS[item.place]}`}>
-                  {item.count} {PLACE_NAMES[item.place]}
-                </span>
-              ))}
-              <span className={styles.meta}>
-                {allThere
-                  ? "everything is at Alexander's: the parcel can leave"
-                  : "it leaves once the goods are at Alexander's"}
-              </span>
-            </div>
-          )}
-          {boxes.map(box => (
-            <JoinBox key={box.id} box={box} busy={busy} run={run} />
-          ))}
-          {atAlexander.length > 0 && <NewParcel numbers={atAlexander} busy={busy} run={run} />}
-          {boxes.length === 0 && atAlexander.length === 0 && (
             <span className={styles.meta}>
-              Record the parcel here once Alexander has the goods: nothing at his place yet.
+              Split the orders over as many parcels as you like: pick a parcel on a card below or
+              start one here. Parcels are saved (Sent boxes → Planned) and leave once their goods
+              are in hand.
             </span>
-          )}
+          </div>
+          <span className={styles.spacer} />
+          <Button
+            disabled={busy || toPrep.length === 0}
+            title={toPrep.length ? `A planned parcel of ${orderList(toPrep)}` : undefined}
+            onClick={() =>
+              void run(
+                () => newParcel(parcelRoute(plan.orders, toPrep), toPrep),
+                `New planned parcel: ${toPrep.length} order(s), see it here and in Sent boxes`,
+              )
+            }
+          >
+            <PackagePlus size={16} />
+            {toPrep.length
+              ? `New parcel of the ${toPrep.length} to my prep`
+              : "Nothing left to distribute"}
+          </Button>
         </div>
-        <Ways plan={plan} busy={busy} run={run} />
+        {places.length > 0 && (
+          <div className={styles.kzPlaces}>
+            <span className={styles.meta}>Still to distribute, to my prep:</span>
+            {places.map(item => (
+              <span key={item.place} className={`${styles.kzStage} ${PLACE_CLASS[item.place]}`}>
+                {item.count} {PLACE_NAMES[item.place]}
+              </span>
+            ))}
+          </div>
+        )}
+        {boxes.length > 0 ? (
+          <div className={styles.kzBoxes}>
+            {boxes.map(box => (
+              <ParcelCard key={box.id} box={box} toPrep={toPrep} busy={busy} run={run} />
+            ))}
+          </div>
+        ) : (
+          <span className={styles.meta}>
+            No parcel yet. One parcel for everything, or several: one now with what is at
+            Alexander&apos;s, the rest later.
+          </span>
+        )}
       </div>
-      <Moved plan={plan} busy={busy} run={run} />
+      {plan.orders.length > 0 && (
+        <div className={styles.kzParcel}>
+          <Ways plan={plan} busy={busy} run={run} />
+          <Moved plan={plan} busy={busy} run={run} />
+        </div>
+      )}
     </>
   );
 };

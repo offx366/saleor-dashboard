@@ -185,11 +185,13 @@ export interface RouteBox {
   marketplaceAll?: { orders: number[]; saving: number; minskLeft: number[] } | null;
 }
 
-export type ShipmentStatus = "sent" | "at_hub" | "at_prep" | "delivered";
+/** planned: formed and saved, its goods may still be on the way; then packed in Minsk, at the intermediary… */
+export type ShipmentStatus = "planned" | "sent" | "at_hub" | "at_prep" | "delivered";
 
-export const SHIPMENT_STATUSES: ShipmentStatus[] = ["sent", "at_hub", "at_prep", "delivered"];
+export const SHIPMENT_STATUSES: ShipmentStatus[] = ["planned", "sent", "at_hub", "at_prep", "delivered"];
 
 export const SHIPMENT_STATUS_NAMES: Record<ShipmentStatus, string> = {
+  planned: "Planned · forming",
   sent: "Packing in Minsk",
   at_hub: "At the intermediary",
   at_prep: "At the US prep",
@@ -217,6 +219,12 @@ export interface ShipmentOrder {
   margin?: number | null;
   lines: ShipmentLine[];
   together?: number[] | null;
+  /** Its own route when it is not the box's (Alexander's parcel: Ozon/WB orders in a Kazakhstan box). */
+  route?: RouteId;
+  /** How far the buying of its goods in this box is (open orders only). */
+  buying?: LineStatus | null;
+  /** Its goods in this box are still on the way. */
+  waiting?: boolean;
 }
 
 export interface ShipmentComment {
@@ -247,8 +255,10 @@ export interface Shipment {
   /** The same box sent the cheapest way known now, when that saves money while it is on its way. */
   better?: { usd: number; saving: number; how: string[] } | null;
   mergeHints?: MergeHint[];
-  /** A box still in Minsk ("Packing in Minsk"): how to pack it cheaper. */
+  /** A box still in Minsk ("Packing in Minsk") or planned: how to pack it cheaper. */
   packing?: PackingAdvice | null;
+  /** Orders whose goods are still on the way (planned boxes). */
+  waiting?: number[];
 }
 
 export interface PackingAdvice {
@@ -312,9 +322,21 @@ export interface KzBox {
   orders: number;
   grams: number | null;
   shippedAt: string | null;
+  numbers: number[];
+  /** Orders in it that leave Minsk in the CDEK box (the rest are bought on Ozon/WB). */
+  fromMinsk: number;
+  /** Orders Alexander sends straight to their buyers. */
+  direct: number[];
+  costUsd: number | null;
+  netUsd: number | null;
+  margin: number | null;
+  /** What it costs less than sending each of its orders straight to its buyer (negative: more). */
+  straightSavingUsd: number;
+  /** Orders whose goods are still on the way. */
+  waiting: number[];
   /** What one parcel to the US prep with the open orders saves against two. */
   joinSavingUsd: number;
-  /** Open orders that can go in it now (at Alexander's; in hand in Minsk while the box is still there). */
+  /** Open orders that can go in it now (any, while it is planned; then only the goods at Alexander's). */
   addable: number[];
 }
 
@@ -338,7 +360,7 @@ export interface KzPlan {
   direct: KzPlanSide;
   how: string[];
   totalUsd: number;
-  breakdown: CostBreakdown;
+  breakdown: CostBreakdown | null;
   ways?: KzWay[];
   /** What every open box would cost more (negative: less) with the orders moved here back on their own routes. */
   movedUsd?: number | null;
@@ -407,6 +429,14 @@ export const updateShipment = (body: {
   actualCostUsd?: number | null;
   status?: ShipmentStatus;
 }): Promise<Board> => post("us-shipment-update", body);
+
+/** Start one of Alexander's parcels: a planned box saved on the server (Sent boxes → Planned). */
+export const newParcel = (route: RouteId, orderNumbers: number[]): Promise<Board> =>
+  createShipment({ route, orderNumbers, tracking: "", note: "Alexander's parcel", status: "planned" });
+
+/** A planned box leaves: the orders in hand go with it, the ones still waiting stay planned in a new box. */
+export const sendBox = (id: number, status: ShipmentStatus, tracking: string): Promise<Board> =>
+  post("us-shipment-send", { id, status, tracking });
 
 /** Put more orders into a box already sent, or take some out; the box is priced again. */
 export const changeShipment = (id: number, change: { add?: number[]; remove?: number[] }): Promise<Board> =>

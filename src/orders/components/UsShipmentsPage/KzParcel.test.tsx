@@ -3,9 +3,11 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import {
   type Board,
   changeShipment as realChange,
-  createShipment as realCreate,
+  type KzBox,
   type KzPlan,
   type KzPlanOrder,
+  newParcel as realNewParcel,
+  sendBox as realSendBox,
   setDest as realSetDest,
   updateOrder as realUpdate,
 } from "./api";
@@ -16,13 +18,15 @@ jest.mock("./api", () => ({
   ...jest.requireActual("./api"),
   setDest: jest.fn(() => Promise.resolve({} as Board)),
   changeShipment: jest.fn(() => Promise.resolve({} as Board)),
-  createShipment: jest.fn(() => Promise.resolve({} as Board)),
+  newParcel: jest.fn(() => Promise.resolve({} as Board)),
+  sendBox: jest.fn(() => Promise.resolve({} as Board)),
   updateOrder: jest.fn(() => Promise.resolve({} as Board)),
 }));
 
 const setDest = realSetDest as jest.Mock;
 const changeShipment = realChange as jest.Mock;
-const createShipment = realCreate as jest.Mock;
+const newParcel = realNewParcel as jest.Mock;
+const sendBox = realSendBox as jest.Mock;
 const updateOrder = realUpdate as jest.Mock;
 
 const row = (number: number, extra: Partial<KzPlanOrder> = {}): KzPlanOrder => ({
@@ -40,6 +44,31 @@ const row = (number: number, extra: Partial<KzPlanOrder> = {}): KzPlanOrder => (
   together: null,
   ...extra,
 });
+
+function box(extra: Partial<KzBox>): KzBox {
+  const numbers = extra.numbers ?? [30, 31];
+
+  return {
+    id: 1,
+    status: "planned",
+    note: "Alexander's parcel",
+    tracking: null,
+    orders: numbers.length,
+    grams: 900,
+    shippedAt: "2026-11-09T08:00:00+00:00",
+    numbers,
+    fromMinsk: 0,
+    direct: [],
+    costUsd: 30,
+    netUsd: 50,
+    margin: 0.4,
+    straightSavingUsd: 20,
+    waiting: [],
+    joinSavingUsd: 0,
+    addable: [],
+    ...extra,
+  };
+}
 
 const side = { orders: 0, grams: 0, costUsd: 0, items: [], netUsd: 0, margin: null, priced: 0 };
 
@@ -118,17 +147,22 @@ const basePlan = (): KzPlan => ({
   ],
   movedUsd: -3.96,
   boxes: [
-    {
+    box({
+      id: 12,
+      status: "planned",
+      numbers: [890, 891],
+      waiting: [891],
+      addable: [817, 825, 784, 843, 861, 876],
+    }),
+    box({
       id: 4,
       status: "at_hub",
       note: "KZ 1",
-      tracking: null,
       orders: 10,
       grams: 3717,
-      shippedAt: "2026-10-27T08:37:59+00:00",
       joinSavingUsd: 60.26,
       addable: [817],
-    },
+    }),
   ],
 });
 
@@ -140,10 +174,15 @@ const renderParcel = (plan: KzPlan = basePlan()): ReturnType<typeof render> =>
 describe("KzParcel", () => {
   beforeEach(() => jest.clearAllMocks());
 
-  it("shows the parcel, where its orders are and what it saves against sending them straight", () => {
+  it("shows Alexander's parcels with what each holds, costs and saves, and what is left to distribute", () => {
     renderParcel();
-    expect(screen.getByText("Consolidated parcel to my US prep")).toBeTruthy();
-    expect(screen.getByText(/1 × 1.30 kg 37,000 KZT/)).toBeTruthy();
+    expect(screen.getByText("Alexander's parcels to my US prep")).toBeTruthy();
+    expect(screen.getByText("Box #12")).toBeTruthy();
+    expect(screen.getByText("Planned · forming")).toBeTruthy();
+    expect(screen.getByText("At Alexander's")).toBeTruthy();
+    expect(screen.getAllByText("saves $20.00 against straight").length).toBe(2);
+    expect(screen.getByTitle("Its goods are still on the way").textContent).toBe("#891");
+    expect(screen.getByText("$60.26")).toBeTruthy(); // joining Box #4 at Alexander's
     expect(screen.getByText("1 at Alexander's")).toBeTruthy();
     expect(screen.getByText("1 in hand in Minsk")).toBeTruthy();
     expect(screen.getByText("1 problem")).toBeTruthy();
@@ -169,32 +208,32 @@ describe("KzParcel", () => {
     expect(setDest).toHaveBeenCalledWith([817, 825, 784, 843, 861, 876], "direct");
   });
 
-  it("puts the orders at Alexander's into the box there, or records a new parcel of them", async () => {
+  it("starts a parcel of the orders to the prep, and fills a parcel with what is left", () => {
     renderParcel();
-    expect(screen.getByText("$60.26")).toBeTruthy();
-    fireEvent.click(screen.getByText("Put #817 into Box #4"));
+    fireEvent.click(screen.getByText("New parcel of the 5 to my prep"));
+    // #784 leaves Minsk by CDEK: the parcel is a Kazakhstan box.
+    expect(newParcel).toHaveBeenCalledWith("KZ_box", [817, 825, 784, 861, 876]);
+    fireEvent.click(screen.getByText("Put the 5 still to distribute in it"));
+    expect(changeShipment).toHaveBeenCalledWith(12, { add: [817, 825, 784, 861, 876] });
+    fireEvent.click(screen.getByText("Put the 1 at Alexander's in it"));
     expect(changeShipment).toHaveBeenCalledWith(4, { add: [817] });
-    fireEvent.click(screen.getByText(/Record a new parcel of the 1 at Alexander's/));
-    fireEvent.click(screen.getByText("Record the parcel (1 order)"));
-    // The form closes once the parcel is recorded.
-    await waitFor(() => expect(screen.queryByText("Record the parcel (1 order)")).toBeNull());
-    expect(createShipment).toHaveBeenCalledWith({
-      route: "KZ_mp",
-      orderNumbers: [817],
-      tracking: "",
-      note: "Alexander's parcel",
-      status: "at_hub",
-    });
   });
 
-  it("says nothing can join yet when nothing is at Alexander's", () => {
+  it("sends the orders of a planned parcel that are in hand; the rest stay planned", async () => {
+    renderParcel();
+    fireEvent.click(screen.getByText("Send the 1 in hand…"));
+    fireEvent.click(screen.getByText("Mark 1 order(s) as left (1 stay planned)"));
+    await waitFor(() => expect(screen.queryByText(/Mark 1 order/)).toBeNull());
+    expect(sendBox).toHaveBeenCalledWith(12, "at_hub", ""); // nothing leaves Minsk: it starts at Alexander's
+  });
+
+  it("keeps a parcel with nothing in hand from leaving", () => {
     const plan = basePlan();
 
-    plan.orders = plan.orders.map(item => ({ ...item, status: "waiting", buying: "ordered" }));
-    plan.boxes = (plan.boxes ?? []).map(box => ({ ...box, addable: [] }));
+    plan.boxes = [box({ id: 12, numbers: [890], waiting: [890] })];
     renderParcel(plan);
-    expect(screen.getByText(/Nothing at Alexander's yet/)).toBeTruthy();
-    expect(screen.queryByText(/Record a new parcel/)).toBeNull();
+    expect(screen.getByText("It leaves once the goods are in hand.")).toBeTruthy();
+    expect(screen.getByText("Send the 0 in hand…").closest("button")?.disabled).toBe(true);
   });
 
   it("lists the orders moved here from other routes and sends one back", () => {

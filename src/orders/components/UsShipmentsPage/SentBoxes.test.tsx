@@ -3,6 +3,7 @@ import { MemoryRouter } from "react-router-dom";
 
 import { type RouteBox, type Shipment } from "./api";
 import { SentBoxes } from "./SentBoxes";
+import { boxCandidates } from "./utils";
 
 const shipment: Shipment = {
   id: 2,
@@ -210,5 +211,55 @@ describe("SentBoxes: hints switched off", () => {
     expect(screen.queryByRole("button", { name: "Move #773" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /^1 way to save · up to −\$16\.58$/ }));
     expect(screen.getByRole("button", { name: "Move #773" })).toBeTruthy();
+  });
+});
+
+describe("SentBoxes: a planned box", () => {
+  const planned: Shipment = {
+    ...shipment,
+    id: 12,
+    route: "KZ_mp",
+    label: "Kazakhstan, Ozon/WB",
+    status: "planned",
+    orders: [773, 774],
+    waiting: [774],
+    details: (shipment.details ?? []).flatMap(first => [
+      { ...first, route: "KZ_mp" as const },
+      { ...first, number: 774, customer: "Late Buyer", route: "KZ_mp" as const, waiting: true, buying: "ordered" as const },
+    ]),
+  };
+
+  it("is planned, says who still waits, and sends the orders in hand while the rest stay planned", () => {
+    const run = jest.fn().mockResolvedValue(true);
+
+    render(
+      <MemoryRouter>
+        <SentBoxes shipments={[planned, shipment]} busy={false} run={run} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText("Planned · 1")).toBeTruthy();
+    expect(screen.getByText("On the way · 1")).toBeTruthy();
+    expect(screen.getByText(/1 waiting for goods/)).toBeTruthy();
+    expect(screen.getByText(/1 of 2 in hand; #774 still on the way/)).toBeTruthy();
+    fireEvent.click(screen.getByText("Send the 1 in hand…"));
+    // Ozon/WB only: nothing leaves Minsk, the parcel starts at Alexander's.
+    expect((screen.getByLabelText("Where Box #12 is now") as HTMLSelectElement).value).toBe("at_hub");
+    fireEvent.click(screen.getByText("Mark 1 order(s) as left (1 stay planned)"));
+    expect(run).toHaveBeenCalledWith(expect.any(Function), "Box #12: 1 order(s) left; #774 stay planned in a new box");
+    fireEvent.click(screen.getByRole("button", { name: /Box #12/ }));
+    expect(screen.getByText("ordered")).toBeTruthy();
+  });
+
+  it("offers every open Kazakhstan order to a planned parcel, goods on the way included", () => {
+    const order = (number: number): never => ({ number, customer: "", parcelGrams: 200, unit: null }) as never;
+    const routes = [
+      { route: "KZ_mp", ready: [order(801)], waiting: [order(802)] },
+      { route: "KZ_box", ready: [order(803)], waiting: [order(804)] },
+      { route: "UK_box", ready: [order(805)], waiting: [] },
+    ] as unknown as RouteBox[];
+
+    expect(boxCandidates(planned, routes).map(item => item.number)).toEqual([801, 802, 803, 804]);
+    expect(boxCandidates({ ...planned, status: "at_hub" }, routes).map(item => item.number)).toEqual([801, 803]);
+    expect(boxCandidates(shipment, routes).map(item => item.number)).toEqual([805]);
   });
 });

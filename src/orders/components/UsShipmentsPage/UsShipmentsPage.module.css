@@ -896,8 +896,47 @@
   font-weight: 600;
 }
 
+.statusPlanned {
+  color: var(--mu-colors-text-accent1);
+  border-style: dashed;
+}
+
 .statusSent {
   color: var(--mu-colors-text-default1);
+}
+
+.sentWaiting {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: 6px;
+  border: 1px dashed var(--mu-colors-text-warning1);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--mu-colors-text-warning1);
+}
+
+.plannedBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0 14px 10px 42px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px dashed var(--mu-colors-text-accent1);
+  font-size: 14px;
+  background: color-mix(in srgb, var(--mu-colors-text-accent1) 6%, transparent);
+}
+
+.plannedSend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  flex-basis: 100%;
 }
 
 .statusHub {
@@ -1466,7 +1505,7 @@
   align-items: start;
 }
 
-.kzParcelMain,
+.kzParcels,
 .kzWaysBox,
 .kzMoved {
   display: flex;
@@ -1492,17 +1531,76 @@
   gap: 6px 8px;
 }
 
-.kzJoin {
+.kzBoxes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  gap: 10px;
+}
+
+.kzBox {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
+  min-width: 0;
   padding: 10px 12px;
   border-radius: 10px;
+  border: 1px solid var(--mu-colors-border-default1);
   font-size: 14px;
   background: var(--mu-colors-background-default2);
 }
 
-.kzJoinHead,
+.kzBoxPlanned {
+  border-style: dashed;
+  border-color: var(--mu-colors-text-accent1);
+  background: color-mix(in srgb, var(--mu-colors-text-accent1) 5%, transparent);
+}
+
+.kzBoxHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.kzBoxStatus {
+  padding: 1px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mu-colors-text-warning1);
+  background: color-mix(in srgb, var(--mu-colors-text-warning1) 12%, transparent);
+}
+
+.kzBoxStatusPlanned {
+  color: var(--mu-colors-text-accent1);
+  background: color-mix(in srgb, var(--mu-colors-text-accent1) 12%, transparent);
+}
+
+.kzBoxOrders {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.kzBoxOrder,
+.kzBoxOrderWaiting {
+  padding: 1px 7px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.kzBoxOrder {
+  color: var(--mu-colors-text-success1);
+  background: color-mix(in srgb, var(--mu-colors-text-success1) 12%, transparent);
+}
+
+.kzBoxOrderWaiting {
+  border: 1px dashed var(--mu-colors-text-warning1);
+  color: var(--mu-colors-text-warning1);
+}
+
 .kzJoinFoot {
   display: flex;
   flex-wrap: wrap;

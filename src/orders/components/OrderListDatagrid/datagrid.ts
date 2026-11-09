@@ -229,6 +229,7 @@ export function getCustomerCellContent(
 }
 
 const PACKED_STATUS: Record<PackedBoxStatus, [string, PillStatusType]> = {
+  planned: ["Planned", "info"],
   sent: ["Prepared", "info"],
   at_hub: ["At intermediary", "attention"],
   at_prep: ["At US prep", "attention"],

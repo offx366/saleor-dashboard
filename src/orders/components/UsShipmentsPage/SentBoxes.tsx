@@ -1,6 +1,18 @@
 import { orderUrl } from "@dashboard/orders/urls";
 import { Button, Text } from "@saleor/macaw-ui-next";
-import { ChevronDown, ChevronRight, ExternalLink, Link2, MessageSquare, Plus, Trash2, Unlink, X } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronRight,
+  ExternalLink,
+  Hourglass,
+  Link2,
+  MessageSquare,
+  Plus,
+  Send,
+  Trash2,
+  Unlink,
+  X,
+} from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -14,6 +26,7 @@ import {
   moveShipmentOrder,
   ROUTE_NAMES,
   type RouteBox,
+  sendBox,
   type Shipment,
   SHIPMENT_STATUS_NAMES,
   SHIPMENT_STATUSES,
@@ -32,7 +45,7 @@ import { PreviewImage } from "./preview";
 import { PackingHints } from "./Savings";
 import { type Run } from "./types";
 import styles from "./UsShipmentsPage.module.css";
-import { hintSummary, kg, marginTone, orderList, parcels, usd } from "./utils";
+import { boxCandidates, buyingName, hintSummary, kg, marginTone, orderList, parcels, usd } from "./utils";
 
 const THUMBS = 10;
 
@@ -44,6 +57,7 @@ const TONE_CLASS = {
 };
 
 const STATUS_CLASS: Record<ShipmentStatus, string> = {
+  planned: styles.statusPlanned,
   sent: styles.statusSent,
   at_hub: styles.statusHub,
   at_prep: styles.statusPrep,
@@ -107,6 +121,11 @@ const OrderBlock = ({
       )}
       {order.store === "books" && <span className={styles.badge}>books</span>}
       <span className={styles.sentCustomer}>{order.customer || "—"}</span>
+      {order.waiting && (
+        <span className={styles.sentWaiting} title="Its goods are still on the way: it leaves once they are in hand">
+          <Hourglass size={12} /> {buyingName(order.buying ?? null)}
+        </span>
+      )}
       <span className={styles.spacer} />
       {!inParcel && (
         <span className={styles.meta}>
@@ -177,7 +196,7 @@ const OrderBlock = ({
 
 interface ShipmentCardProps {
   shipment: Shipment;
-  /** Ready orders on the box's route that could still go in. */
+  /** Open orders that could still go in (ready ones; while it is planned, waiting ones too). */
   candidates: BoardOrder[];
   /** Hints switched on for every box; when off, a chip opens them box by box. */
   hints: boolean;
@@ -192,6 +211,7 @@ const ShipmentCard = ({ shipment, candidates, hints, busy, run }: ShipmentCardPr
   const [comment, setComment] = useState("");
   const [confirmUndo, setConfirmUndo] = useState(false);
   const [hintsHere, setHintsHere] = useState(false);
+  const [sending, setSending] = useState(false);
   const packing = shipment.packing;
   const summary = hintSummary([
     ...(shipment.better ? [shipment.better.saving] : []),
@@ -210,6 +230,20 @@ const ShipmentCard = ({ shipment, candidates, hints, busy, run }: ShipmentCardPr
   const cost = shipment.actualCostUsd ?? shipment.estCostUsd;
   const name = `Box #${shipment.id}`;
   const open_ = status !== "delivered";
+  const planned = status === "planned";
+  const waiting = shipment.waiting ?? [];
+  const inHand = shipment.orders.length - waiting.length;
+  // A Kazakhstan parcel of goods bought on Ozon/WB only starts at Alexander's: no CDEK box leaves Minsk.
+  const startsThere =
+    shipment.route === "KZ_mp" || details.every(order => (order.route ?? shipment.route) === "KZ_mp");
+  const [where, setWhere] = useState<ShipmentStatus>(startsThere ? "at_hub" : "sent");
+  const send = async (): Promise<void> => {
+    const left = waiting.length > 0 ? `; ${orderList(waiting)} stay planned in a new box` : "";
+
+    if (await run(() => sendBox(shipment.id, where, tracking), `${name}: ${inHand} order(s) left${left}`)) {
+      setSending(false);
+    }
+  };
   const add = (numbers: number[]): void =>
     void run(
       () => changeShipment(shipment.id, { add: numbers }),
@@ -279,6 +313,11 @@ const ShipmentCard = ({ shipment, candidates, hints, busy, run }: ShipmentCardPr
             net {usd(result.net)} · {Math.round(result.margin * 100)}%
           </span>
         )}
+        {planned && waiting.length > 0 && (
+          <span className={styles.sentWaiting} title={`Still waiting for goods: ${orderList(waiting)}`}>
+            <Hourglass size={12} /> {waiting.length} waiting for goods
+          </span>
+        )}
         {comments.length > 0 && (
           <span className={`${styles.meta} ${styles.withInfo}`} title={`${comments.length} comment(s)`}>
             <MessageSquare size={14} /> {comments.length}
@@ -315,6 +354,54 @@ const ShipmentCard = ({ shipment, candidates, hints, busy, run }: ShipmentCardPr
         </select>
       </div>
 
+      {planned && (
+        <div className={styles.plannedBar}>
+          <span>
+            <b>Planned:</b> saved here while it is formed.{" "}
+            {waiting.length === 0
+              ? "Every order is in hand: it can leave."
+              : inHand > 0
+                ? `${inHand} of ${shipment.orders.length} in hand; ${orderList(waiting)} still on the way.`
+                : "Nothing in hand yet: it leaves once the goods are there."}
+          </span>
+          <span className={styles.spacer} />
+          <Button
+            variant={waiting.length === 0 ? "primary" : "secondary"}
+            size="small"
+            disabled={busy || inHand === 0}
+            onClick={() => setSending(value => !value)}
+          >
+            <Send size={14} />
+            {waiting.length === 0 ? "Send this box…" : `Send the ${inHand} in hand…`}
+          </Button>
+          {sending && (
+            <div className={styles.plannedSend}>
+              <select
+                className={styles.select}
+                aria-label={`Where ${name} is now`}
+                value={where}
+                disabled={busy}
+                onChange={event => setWhere(event.target.value as ShipmentStatus)}
+              >
+                <option value="sent">{SHIPMENT_STATUS_NAMES.sent}: packed, leaves Minsk</option>
+                <option value="at_hub">{SHIPMENT_STATUS_NAMES.at_hub}: it starts there</option>
+              </select>
+              <input
+                className={styles.select}
+                aria-label="Tracking"
+                placeholder="tracking (optional)"
+                value={tracking}
+                disabled={busy}
+                onChange={event => setTracking(event.target.value)}
+              />
+              <Button size="small" disabled={busy} onClick={() => void send()}>
+                Mark {inHand} order(s) as left
+                {waiting.length > 0 ? ` (${waiting.length} stay planned)` : ""}
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
       {showHints && shipment.better && (
         <div className={styles.betterNow}>
           <span>
@@ -424,8 +511,8 @@ const ShipmentCard = ({ shipment, candidates, hints, busy, run }: ShipmentCardPr
                 >
                   <option value="">
                     {candidates.length
-                      ? `Add an order to this box (${candidates.length} ready on this route)…`
-                      : "No ready orders on this route to add"}
+                      ? `Add an order to this box (${candidates.length} ${planned ? "open" : "ready"} on this route)…`
+                      : `No ${planned ? "open" : "ready"} orders on this route to add`}
                   </option>
                   {candidates.map(order => (
                     <option key={order.number} value={order.number}>
@@ -571,7 +658,7 @@ const ShipmentCard = ({ shipment, candidates, hints, busy, run }: ShipmentCardPr
   );
 };
 
-type Filter = "all" | "moving" | "delivered";
+type Filter = "all" | "planned" | "moving" | "delivered";
 
 interface SentBoxesProps {
   shipments: Shipment[];
@@ -589,22 +676,22 @@ export const SentBoxes = ({ shipments, routes = [], hints = true, busy, run }: S
   if (shipments.length === 0) {
     return (
       <Text size={2} color="default2">
-        No boxes sent yet. Put orders in a box below and press “Send this box…”.
+        No boxes yet. Put orders in a box below and press “Save as planned” or “Send this box…”.
       </Text>
     );
   }
 
-  const delivered = shipments.filter(shipment => shipment.status === "delivered");
-  const shown =
-    filter === "all"
-      ? shipments
-      : filter === "delivered"
-        ? delivered
-        : shipments.filter(shipment => shipment.status !== "delivered");
+  const groups: Record<Exclude<Filter, "all">, Shipment[]> = {
+    planned: shipments.filter(shipment => shipment.status === "planned"),
+    moving: shipments.filter(shipment => shipment.status !== "planned" && shipment.status !== "delivered"),
+    delivered: shipments.filter(shipment => shipment.status === "delivered"),
+  };
+  const shown = filter === "all" ? shipments : groups[filter];
   const filters: Array<[Filter, string, number]> = [
     ["all", "All", shipments.length],
-    ["moving", "On the way", shipments.length - delivered.length],
-    ["delivered", "Delivered", delivered.length],
+    ["planned", "Planned", groups.planned.length],
+    ["moving", "On the way", groups.moving.length],
+    ["delivered", "Delivered", groups.delivered.length],
   ];
 
   return (
@@ -625,7 +712,7 @@ export const SentBoxes = ({ shipments, routes = [], hints = true, busy, run }: S
         <ShipmentCard
           key={shipment.id}
           shipment={shipment}
-          candidates={routes.find(route => route.route === shipment.route)?.ready ?? []}
+          candidates={boxCandidates(shipment, routes)}
           hints={hints}
           busy={busy}
           run={run}

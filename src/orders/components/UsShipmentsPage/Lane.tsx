@@ -167,6 +167,7 @@ export const Lane = ({
                 selectable
                 box={boxOf(order.number)}
                 boxes={boxes}
+                sentBoxes={sentBoxes.filter(item => item.status === "planned")}
                 onToggle={() => onToggle(order.number)}
                 onPickBox={boxId => onPickBox(order.number, boxId)}
               />

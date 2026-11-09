@@ -5,7 +5,9 @@ import {
   type KzPlanOrder,
   type KzWay,
   type LineChange,
+  type RouteBox,
   type RouteId,
+  type Shipment,
 } from "./api";
 
 export const MARGIN_TARGET = 0.4;
@@ -250,3 +252,29 @@ export const splitText = (way: KzWay, total: number): string =>
 /** Postage against now: "saves $51.60", "+$298.20", "same". */
 export const versus = (delta: number): string =>
   delta < -0.005 ? `saves ${usd(-delta)}` : delta > 0.005 ? `+${usd(delta)}` : "same";
+
+/** Where one of Alexander's parcels is. */
+export const PARCEL_STATUS: Record<string, string> = {
+  planned: "Planned · forming",
+  sent: "Packing in Minsk",
+  at_hub: "At Alexander's",
+};
+
+/** The route a parcel of these orders is saved on: a Kazakhstan box when any leaves Minsk by CDEK. */
+export const parcelRoute = (rows: KzPlanOrder[], numbers: number[]): RouteId =>
+  rows.some(row => numbers.includes(row.number) && row.route !== "KZ_mp") ? "KZ_box" : "KZ_mp";
+
+const KZ_GROUP: RouteId[] = ["KZ_box", "KZ_mp", "KZ_single"];
+
+/** Open orders that can still go into a box: ready ones on its route, and while it is planned the ones waiting
+ * for goods too. A Kazakhstan box is Alexander's parcel: it takes orders of every Kazakhstan route. */
+export const boxCandidates = (shipment: Shipment, routes: RouteBox[]): BoardOrder[] => {
+  const group = KZ_GROUP.includes(shipment.route) ? KZ_GROUP : [shipment.route];
+  const planned = shipment.status === "planned";
+  const seen = new Set<number>(shipment.orders);
+
+  return routes
+    .filter(route => group.includes(route.route))
+    .flatMap(route => (planned ? [...route.ready, ...route.waiting] : route.ready))
+    .filter(order => !seen.has(order.number) && seen.add(order.number));
+};
