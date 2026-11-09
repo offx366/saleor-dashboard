@@ -1601,6 +1601,35 @@
   color: var(--mu-colors-text-warning1);
 }
 
+.kzBoxOrder,
+.kzBoxOrderWaiting {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.kzBoxOrderOut {
+  display: inline-flex;
+  align-items: center;
+  border: 0;
+  padding: 0 0 0 2px;
+  background: none;
+  color: inherit;
+  opacity: 0.6;
+  cursor: pointer;
+}
+
+.kzBoxOrderOut:hover {
+  opacity: 1;
+}
+
+/* A Kazakhstan card already in a box being packed */
+.kzInBox .boxSelect {
+  border-color: var(--mu-colors-text-accent1);
+  color: var(--mu-colors-text-accent1);
+  font-weight: 600;
+}
+
 .kzJoinFoot {
   display: flex;
   flex-wrap: wrap;

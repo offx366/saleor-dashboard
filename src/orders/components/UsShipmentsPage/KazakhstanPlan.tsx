@@ -20,16 +20,15 @@ import { Link } from "react-router-dom";
 
 import {
   type BoardOrder,
+  type BoxQuote,
   type BreakdownItem,
-  changeShipment,
   type Dest,
-  type KzBox,
   type KzPlan,
   type KzPlanOrder,
   type KzPlanSide,
-  newParcel,
   setDest,
 } from "./api";
+import { type DraftBox } from "./boxes";
 import { readDrop, startOrderDrag } from "./dnd";
 import { KzParcel } from "./KzParcel";
 import { DropZone } from "./Lane";
@@ -48,8 +47,6 @@ import {
   kzStageName,
   marginLabel,
   marginTone,
-  PARCEL_STATUS,
-  parcelRoute,
   shortName,
   usd,
   usd0,
@@ -260,53 +257,45 @@ const Legs = ({ items }: { items: BreakdownItem[] }): JSX.Element => (
 interface CardProps {
   row: KzPlanOrder;
   order: BoardOrder | undefined;
-  /** Alexander's parcels it could go in. */
-  boxes: KzBox[];
+  /** Alexander's parcels being packed (boxes at the bottom of the page). */
+  drafts: DraftBox[];
+  onPick: (row: KzPlanOrder, boxId: string) => void;
   busy: boolean;
   run: Run;
 }
 
-/** Which of Alexander's parcels the order goes in: an existing one, or a new planned parcel of it. */
-const ParcelPick = ({ row, boxes, busy, run }: Omit<CardProps, "order">): JSX.Element => {
-  const parcels = boxes.filter(box => box.addable.includes(row.number));
+/** Which of Alexander's parcels being packed the order goes in: one of them, a new one, or none. */
+const ParcelPick = ({
+  row,
+  drafts,
+  onPick,
+  busy,
+}: Pick<CardProps, "row" | "drafts" | "onPick" | "busy">): JSX.Element => {
+  const current = drafts.find(box => box.orders.includes(row.number));
 
   return (
-    <div className={styles.boxPick}>
+    <div className={`${styles.boxPick} ${current ? styles.kzInBox : ""}`}>
       <Package size={16} />
       <select
         className={`${styles.select} ${styles.boxSelect}`}
-        aria-label={`Parcel for order #${row.number}`}
-        value=""
+        aria-label={`Box for order #${row.number}`}
+        value={current?.id ?? ""}
         disabled={busy}
-        onChange={event => {
-          const value = event.target.value;
-
-          if (value === "new") {
-            void run(
-              () => newParcel(parcelRoute([row], [row.number]), [row.number]),
-              `#${row.number}: a new planned parcel`,
-            );
-          } else if (value) {
-            void run(
-              () => changeShipment(Number(value), { add: [row.number] }),
-              `#${row.number} → Box #${value}; it is priced again`,
-            );
-          }
-        }}
+        onChange={event => onPick(row, event.target.value)}
       >
-        <option value="">Not in a parcel yet</option>
-        {parcels.map(box => (
+        <option value="">Not in a box</option>
+        {drafts.map(box => (
           <option key={box.id} value={box.id}>
-            Box #{box.id} · {PARCEL_STATUS[box.status] ?? box.status} ({box.orders})
+            {box.name} ({box.orders.length})
           </option>
         ))}
-        <option value="new">+ New parcel</option>
+        <option value="new">+ New box</option>
       </select>
     </div>
   );
 };
 
-const PlanCard = ({ row, order, boxes, busy, run }: CardProps): JSX.Element => {
+const PlanCard = ({ row, order, drafts, onPick, busy, run }: CardProps): JSX.Element => {
   const [open, setOpen] = useState(false);
   const other: Dest = row.dest === "prep" ? "direct" : "prep";
   const unit = order?.unit;
@@ -439,7 +428,7 @@ const PlanCard = ({ row, order, boxes, busy, run }: CardProps): JSX.Element => {
         </div>
       )}
 
-      <ParcelPick row={row} boxes={boxes} busy={busy} run={run} />
+      <ParcelPick row={row} drafts={drafts} onPick={onPick} busy={busy} />
 
       <div className={styles.kzCardFoot}>
         {row.fixed ? (
@@ -501,7 +490,8 @@ interface ColumnProps {
   summary: KzPlanSide;
   rows: KzPlanOrder[];
   hidden: number;
-  boxes: KzBox[];
+  drafts: DraftBox[];
+  onPick: (row: KzPlanOrder, boxId: string) => void;
   orderOf: (number: number) => BoardOrder | undefined;
   busy: boolean;
   run: Run;
@@ -513,7 +503,8 @@ const Column = ({
   summary,
   rows,
   hidden,
-  boxes,
+  drafts,
+  onPick,
   orderOf,
   busy,
   run,
@@ -561,7 +552,8 @@ const Column = ({
             key={row.number}
             row={row}
             order={orderOf(row.number)}
-            boxes={boxes}
+            drafts={drafts}
+            onPick={onPick}
             busy={busy}
             run={run}
           />
@@ -585,6 +577,13 @@ interface KazakhstanPlanProps {
   /** The Kazakhstan lanes below are shown too (the same orders as lanes). */
   lanesShown?: boolean;
   onToggleLanes?: () => void;
+  /** Alexander's parcels being packed: the Kazakhstan boxes at the bottom of the page, with their prices. */
+  drafts?: DraftBox[];
+  quotes?: Record<string, BoxQuote | null>;
+  onPick?: (row: KzPlanOrder, boxId: string) => void;
+  onNewBox?: (numbers: number[]) => void;
+  onAddTo?: (boxId: string, numbers: number[]) => void;
+  onRemove?: (number: number) => void;
 }
 
 /** What Alexander sends where: the box to the owner's US prep and the orders straight to their buyers. */
@@ -596,7 +595,25 @@ export const KazakhstanPlan = ({
   onTariffs,
   lanesShown = false,
   onToggleLanes,
+  drafts = [],
+  quotes = {},
+  onPick = () => undefined,
+  onNewBox = () => undefined,
+  onAddTo = () => undefined,
+  onRemove = () => undefined,
 }: KazakhstanPlanProps): JSX.Element => {
+  const parcels = (
+    <KzParcel
+      plan={plan}
+      busy={busy}
+      run={run}
+      drafts={drafts}
+      quotes={quotes}
+      onNewBox={onNewBox}
+      onAddTo={onAddTo}
+      onRemove={onRemove}
+    />
+  );
   const [open, setOpenState] = useState(readOpen);
   const [stage, setStage] = useState<KzStage | null>(null);
   const setOpen = (next: boolean): void => {
@@ -665,13 +682,13 @@ export const KazakhstanPlan = ({
         <div className={styles.kzTitle}>
           <span>Kazakhstan · what Alexander sends where</span>
           <span className={styles.meta}>
-            Orders still to distribute, bought or not yet: choose prep or straight, then a parcel on
-            each card. Parcels are saved and leave once their goods are in hand.
+            Every open Kazakhstan order, bought or not yet: choose prep or straight, then its box on
+            the card. Boxes are packed at the bottom of the page and saved for every device.
           </span>
         </div>
         <div className={styles.kzKpis}>
           <Kpi
-            label={`Postage · ${total} to distribute`}
+            label={`Postage · ${total} orders`}
             value={usd(plan.totalUsd)}
             sub={`${usd(total ? plan.totalUsd / total : 0)} per order`}
           />
@@ -695,7 +712,7 @@ export const KazakhstanPlan = ({
         )}
       </div>
 
-      {open && total === 0 && <KzParcel plan={plan} busy={busy} run={run} />}
+      {open && total === 0 && parcels}
       {open && total > 0 && (
         <>
           <Flow plan={plan} />
@@ -713,7 +730,7 @@ export const KazakhstanPlan = ({
               )}
             </div>
           )}
-          <KzParcel plan={plan} busy={busy} run={run} />
+          {parcels}
           {plan.how.length > 0 && <Instructions how={plan.how} />}
           {stages.length > 1 && (
             <div
@@ -753,7 +770,8 @@ export const KazakhstanPlan = ({
                   summary={plan[side]}
                   rows={shown}
                   hidden={all.length - shown.length}
-                  boxes={plan.boxes ?? []}
+                  drafts={drafts}
+                  onPick={onPick}
                   orderOf={orderOf}
                   busy={busy}
                   run={run}

@@ -24,7 +24,7 @@ import { isControlClick, startLineDrag, startOrderDrag } from "./dnd";
 import { PreviewImage } from "./preview";
 import { type Run } from "./types";
 import styles from "./UsShipmentsPage.module.css";
-import { kg, lineChanges, lineTags, marginLabel, marginTone, shortName, usd } from "./utils";
+import { kg, lineChanges, lineTags, marginLabel, marginTone, sameRouteGroup, shortName, usd } from "./utils";
 
 const AUTO = "AUTO";
 const THUMBS = 6;
@@ -144,7 +144,7 @@ export const OrderCard = ({
   footer,
 }: OrderCardProps): JSX.Element => {
   const selected = Boolean(box);
-  const routeBoxes = boxes.filter(item => item.route === lane);
+  const routeBoxes = boxes.filter(item => lane !== null && sameRouteGroup(item.route, lane as RouteId));
   const [open, setOpen] = useState(order.status === "hand");
   const unit = order.unit;
   const lines = unit ? order.lines.filter(line => unit.skus.includes(line.sku)) : order.lines;

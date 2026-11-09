@@ -29,6 +29,7 @@ import {
   ROUTE_NAMES,
   type RouteChoice,
   type RouteId,
+  saveDrafts,
   updateOrder,
 } from "./api";
 import {
@@ -40,6 +41,7 @@ import {
   loadHints,
   pruneBoxes,
   putInBox,
+  repairName,
   saveBoxes,
   saveHints,
   setBoxGrams,
@@ -58,7 +60,7 @@ import { SentBoxes } from "./SentBoxes";
 import { TariffsPage } from "./TariffsPage";
 import { type Run } from "./types";
 import styles from "./UsShipmentsPage.module.css";
-import { describeSplit, lineChanges, splitChanges } from "./utils";
+import { describeSplit, lineChanges, sameRouteGroup, splitChanges } from "./utils";
 
 const SPARE_ROUTES: RouteId[] = ["KZ_single", "AM_box", "KZ_mp"];
 
@@ -72,9 +74,8 @@ const findOrder = (board: Board, number: number): BoardOrder | undefined =>
 
 const KZ_ROUTES: RouteId[] = ["KZ_mp", "KZ_box", "KZ_single"];
 
-/** Kazakhstan's routes share Alexander's parcels: a box of one takes orders of the others. */
-const sameGroup = (a: RouteId, b: RouteId): boolean =>
-  a === b || (KZ_ROUTES.includes(a) && KZ_ROUTES.includes(b));
+/** New boxes for Kazakhstan are Alexander's parcels (CDEK from Minsk and Ozon/WB together): one key for all. */
+const boxRoute = (route: RouteId): RouteId => (KZ_ROUTES.includes(route) ? "KZ_box" : route);
 
 /** A Kazakhstan order as its Kazakhstan lane shows it: a split order brings only the items that go that way. */
 const findKzOrder = (board: Board, number: number): BoardOrder | undefined =>
@@ -187,14 +188,57 @@ export const UsShipmentsPage = (): JSX.Element => {
     [load],
   );
 
+  const saveTimer = useRef<number | undefined>(undefined);
+  const savePending = useRef(false);
+  // The boxes saved on the server are taken over on the first load and on Refresh (another device may have
+  // changed them); in between, this page is the one changing them.
+  const adoptSaved = useRef(true);
+
+  /** Change the boxes being packed: cached in this browser at once, saved on the server a moment later. */
   const setBoxes = (update: (current: DraftBox[]) => DraftBox[]): void =>
     setRawBoxes(current => {
       const next = update(current);
 
       saveBoxes(next);
+      savePending.current = true;
+      window.clearTimeout(saveTimer.current);
+      saveTimer.current = window.setTimeout(() => {
+        saveDrafts(next.map(({ id, route, name, orders, grams }) => ({ id, route, name, orders, grams: grams ?? null })))
+          .catch(error =>
+            setMessage({
+              ok: false,
+              text: `${error instanceof Error ? error.message : String(error)}: the boxes stay in this browser and are saved with the next change`,
+            }),
+          )
+          .finally(() => {
+            savePending.current = false;
+          });
+      }, 400);
 
       return next;
     });
+
+  useEffect(
+    function adoptSavedBoxes() {
+      if (!board?.drafts || !adoptSaved.current || savePending.current) {
+        return;
+      }
+
+      adoptSaved.current = false;
+
+      if (board.drafts.length > 0) {
+        const saved = board.drafts.map(box => repairName({ ...box, grams: box.grams ?? null }));
+
+        saveBoxes(saved);
+        setRawBoxes(saved);
+      } else if (rawBoxes.length > 0) {
+        // Boxes packed in this browser before boxes were saved on the server: save them now.
+        setBoxes(current => current);
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [board],
+  );
 
   // Boxes only keep orders still ready on their route.
   const boxes = useMemo(() => (board ? pruneBoxes(rawBoxes, board) : rawBoxes), [board, rawBoxes]);
@@ -326,27 +370,27 @@ export const UsShipmentsPage = (): JSX.Element => {
     }
   };
 
-  const newBox = (route: RouteId): DraftBox => {
-    const created = createBox(rawBoxes, route);
+  const newBox = (route: RouteId, orders: number[] = []): DraftBox => {
+    const created = createBox(rawBoxes, boxRoute(route));
 
-    setBoxes(() => created.boxes);
-    setActiveBoxes(current => ({ ...current, [route]: created.box.id }));
+    setBoxes(() => orders.reduce((next, number) => putInBox(next, created.box.id, number), created.boxes));
+    setActiveBoxes(current => ({ ...current, [boxRoute(route)]: created.box.id }));
 
     return created.box;
   };
 
   /** The box clicks go to on a route: the one marked, else the last one, else a new one. */
   const clickBox = (route: RouteId): string => {
-    const marked = activeBoxes[route];
+    const marked = activeBoxes[boxRoute(route)];
 
     if (marked && rawBoxes.some(box => box.id === marked)) {
       return marked;
     }
 
-    const last = [...rawBoxes].reverse().find(box => box.route === route);
+    const last = [...rawBoxes].reverse().find(box => sameRouteGroup(box.route, route));
 
     if (last) {
-      setActiveBoxes(current => ({ ...current, [route]: last.id }));
+      setActiveBoxes(current => ({ ...current, [boxRoute(route)]: last.id }));
 
       return last.id;
     }
@@ -373,10 +417,7 @@ export const UsShipmentsPage = (): JSX.Element => {
     } else if (!boxId) {
       setBoxes(current => takeOut(current, number));
     } else if (boxId === "new") {
-      const created = createBox(rawBoxes, route);
-
-      setBoxes(() => putInBox(created.boxes, created.box.id, number));
-      setActiveBoxes(current => ({ ...current, [route]: created.box.id }));
+      newBox(route, [number]);
     } else {
       setBoxes(current => putInBox(current, boxId, number));
     }
@@ -468,12 +509,13 @@ export const UsShipmentsPage = (): JSX.Element => {
   const marketplaceEmpty = isEmpty("KZ_mp");
   const ordersByBox = Object.fromEntries(
     boxes.map(box => {
-      const lane = board?.routes.find(route => route.route === box.route);
+      const seen = new Set<number>();
+      const orders = (board?.routes ?? [])
+        .filter(route => sameRouteGroup(route.route, box.route))
+        .flatMap(route => [...route.ready, ...route.waiting])
+        .filter(order => box.orders.includes(order.number) && !seen.has(order.number) && Boolean(seen.add(order.number)));
 
-      return [
-        box.id,
-        [...(lane?.ready ?? []), ...(lane?.waiting ?? [])].filter(order => box.orders.includes(order.number)),
-      ];
+      return [box.id, orders];
     }),
   );
 
@@ -507,7 +549,10 @@ export const UsShipmentsPage = (): JSX.Element => {
         <Button
           variant="secondary"
           disabled={loading || busy}
-          onClick={() => void load()}
+          onClick={() => {
+            adoptSaved.current = true;
+            void load();
+          }}
           icon={<RefreshCw size={16} />}
         >
           Refresh
@@ -560,6 +605,14 @@ export const UsShipmentsPage = (): JSX.Element => {
                     onTariffs={() => openTab("tariffs")}
                     lanesShown={kzLanes}
                     onToggleLanes={() => setKzLanes(!kzLanes)}
+                    drafts={boxes.filter(box => KZ_ROUTES.includes(box.route))}
+                    quotes={quotes}
+                    onPick={(row, value) => pickBox(row.route, row.number, value)}
+                    onNewBox={numbers => void newBox("KZ_box", numbers)}
+                    onAddTo={(boxId, numbers) =>
+                      setBoxes(current => numbers.reduce((next, number) => putInBox(next, boxId, number), current))
+                    }
+                    onRemove={number => setBoxes(current => takeOut(current, number))}
                   />
                 )}
                 <div className={styles.workspace}>
@@ -570,7 +623,7 @@ export const UsShipmentsPage = (): JSX.Element => {
                       busy={busy}
                       run={run}
                       boxes={boxes}
-                      sentBoxes={openShipments.filter(item => sameGroup(item.route, box.route))}
+                      sentBoxes={openShipments.filter(item => sameRouteGroup(item.route, box.route))}
                       boxOf={number => boxOf(boxes, number, box.route)}
                       onToggle={number => toggle(box.route, number)}
                       onPickBox={(number, boxId) => pickBox(box.route, number, boxId)}
@@ -703,7 +756,7 @@ export const UsShipmentsPage = (): JSX.Element => {
                   busy={busy}
                   run={run}
                   onCreate={route => void newBox(route)}
-                  onActivate={box => setActiveBoxes(current => ({ ...current, [box.route]: box.id }))}
+                  onActivate={box => setActiveBoxes(current => ({ ...current, [boxRoute(box.route)]: box.id }))}
                   onRemoveOrder={(box, number) =>
                     setBoxes(current =>
                       current.map(item =>

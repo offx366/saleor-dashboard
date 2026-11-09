@@ -5,9 +5,7 @@ import {
   type Board,
   type BoardLine,
   type BoardOrder,
-  changeShipment as realChange,
   type KzPlan,
-  newParcel as realNewParcel,
   setDest as realSetDest,
 } from "./api";
 import { KazakhstanPlan } from "./KazakhstanPlan";
@@ -16,13 +14,10 @@ import { byStage, kzStage, kzStageName, whereNow } from "./utils";
 jest.mock("./api", () => ({
   ...jest.requireActual("./api"),
   setDest: jest.fn(() => Promise.resolve({} as Board)),
-  changeShipment: jest.fn(() => Promise.resolve({} as Board)),
-  newParcel: jest.fn(() => Promise.resolve({} as Board)),
 }));
 
 const setDest = realSetDest as jest.Mock;
-const changeShipment = realChange as jest.Mock;
-const newParcel = realNewParcel as jest.Mock;
+const onPick = jest.fn();
 
 const line = (sku: string, name: string, qty: number): BoardLine => ({
   sku,
@@ -166,27 +161,7 @@ const plan: KzPlan = {
     },
   ],
   movedUsd: 3.56,
-  boxes: [
-    {
-      id: 12,
-      status: "planned",
-      note: "Alexander's parcel",
-      tracking: null,
-      orders: 2,
-      grams: 900,
-      shippedAt: "2026-11-09T08:00:00+00:00",
-      numbers: [890, 891],
-      fromMinsk: 0,
-      direct: [],
-      costUsd: 30,
-      netUsd: 50,
-      margin: 0.4,
-      straightSavingUsd: 20,
-      waiting: [891],
-      joinSavingUsd: 0,
-      addable: [853, 784],
-    },
-  ],
+  boxes: [],
   breakdown: {
     route: "KZ_box",
     boxGrams: 1774,
@@ -211,7 +186,14 @@ const renderPlan = (
 ): ReturnType<typeof render> =>
   render(
     <MemoryRouter>
-      <KazakhstanPlan plan={plan} orderOf={number => orders[number]} busy={false} run={run} />
+      <KazakhstanPlan
+        plan={plan}
+        orderOf={number => orders[number]}
+        busy={false}
+        run={run}
+        drafts={[{ id: "KZ_box-1", route: "KZ_box", name: "Kazakhstan box 1", orders: [784, 900] }]}
+        onPick={onPick}
+      />
     </MemoryRouter>,
   );
 
@@ -246,8 +228,8 @@ describe("KazakhstanPlan", () => {
     renderPlan();
     fireEvent.click(screen.getByText(/^In hand 1$/));
     // The cards only: the list of orders moved here by hand stays.
-    expect(screen.queryByText("#853", { selector: "span" })).toBeNull();
-    expect(screen.getByText("#784", { selector: "span" })).toBeTruthy();
+    expect(screen.queryByLabelText("Box for order #853")).toBeNull();
+    expect(screen.getByLabelText("Box for order #784")).toBeTruthy();
     expect(screen.getByText("1 order(s) hidden by the filter")).toBeTruthy();
   });
 
@@ -259,13 +241,19 @@ describe("KazakhstanPlan", () => {
     expect(setDest).toHaveBeenCalledWith([784], null);
   });
 
-  it("puts an order in one of Alexander's parcels, or starts a new one with it", () => {
+  it("shows the box each card is in and puts it in another, a new one or none", () => {
     renderPlan();
-    fireEvent.change(screen.getByLabelText("Parcel for order #853"), { target: { value: "12" } });
-    expect(changeShipment).toHaveBeenCalledWith(12, { add: [853] });
-    fireEvent.change(screen.getByLabelText("Parcel for order #784"), { target: { value: "new" } });
-    expect(newParcel).toHaveBeenCalledWith("KZ_box", [784]); // from Minsk: a Kazakhstan box
-    expect(screen.getAllByText("Box #12 · Planned · forming (2)").length).toBe(2);
+    expect((screen.getByLabelText("Box for order #784") as HTMLSelectElement).value).toBe(
+      "KZ_box-1",
+    );
+    expect((screen.getByLabelText("Box for order #853") as HTMLSelectElement).value).toBe("");
+    fireEvent.change(screen.getByLabelText("Box for order #853"), {
+      target: { value: "KZ_box-1" },
+    });
+    expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ number: 853 }), "KZ_box-1");
+    fireEvent.change(screen.getByLabelText("Box for order #784"), { target: { value: "" } });
+    expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ number: 784 }), "");
+    expect(screen.getAllByText("Kazakhstan box 1 (2)").length).toBe(2);
   });
 
   it("tags an order moved here by hand with the route it would take on its own", () => {

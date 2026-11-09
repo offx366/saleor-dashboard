@@ -676,7 +676,7 @@ export const SentBoxes = ({ shipments, routes = [], hints = true, busy, run }: S
   if (shipments.length === 0) {
     return (
       <Text size={2} color="default2">
-        No boxes yet. Put orders in a box below and press “Save as planned” or “Send this box…”.
+        No boxes sent yet. Pack orders in a box at the bottom and press “Send this box…”.
       </Text>
     );
   }
@@ -689,7 +689,8 @@ export const SentBoxes = ({ shipments, routes = [], hints = true, busy, run }: S
   const shown = filter === "all" ? shipments : groups[filter];
   const filters: Array<[Filter, string, number]> = [
     ["all", "All", shipments.length],
-    ["planned", "Planned", groups.planned.length],
+    // Boxes being packed live at the bottom of the page; old planned boxes, if any, still show here.
+    ...(groups.planned.length > 0 ? [["planned", "Planned", groups.planned.length] as [Filter, string, number]] : []),
     ["moving", "On the way", groups.moving.length],
     ["delivered", "Delivered", groups.delivered.length],
   ];

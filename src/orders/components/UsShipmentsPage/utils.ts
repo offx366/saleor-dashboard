@@ -260,11 +260,11 @@ export const PARCEL_STATUS: Record<string, string> = {
   at_hub: "At Alexander's",
 };
 
-/** The route a parcel of these orders is saved on: a Kazakhstan box when any leaves Minsk by CDEK. */
-export const parcelRoute = (rows: KzPlanOrder[], numbers: number[]): RouteId =>
-  rows.some(row => numbers.includes(row.number) && row.route !== "KZ_mp") ? "KZ_box" : "KZ_mp";
-
 const KZ_GROUP: RouteId[] = ["KZ_box", "KZ_mp", "KZ_single"];
+
+/** Kazakhstan's routes share Alexander's parcels: a box of one takes orders of the others. */
+export const sameRouteGroup = (a: RouteId, b: RouteId): boolean =>
+  a === b || (KZ_GROUP.includes(a) && KZ_GROUP.includes(b));
 
 /** Open orders that can still go into a box: ready ones on its route, and while it is planned the ones waiting
  * for goods too. A Kazakhstan box is Alexander's parcel: it takes orders of every Kazakhstan route. */

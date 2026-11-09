@@ -43,6 +43,22 @@ describe("draft boxes", () => {
 
     expect(pruneBoxes(filled, board)[0].orders).toEqual([2, 3]);
   });
+
+  it("keeps a Kazakhstan box as Alexander's parcel: CDEK and Ozon/WB orders alike", () => {
+    const { boxes, box } = createBox(empty, "KZ_box");
+    const filled = putInBox(putInBox(putInBox(boxes, box.id, 1), box.id, 2), box.id, 7);
+    const board = {
+      routes: [
+        { route: "KZ_box", ready: [{ number: 1 } as BoardOrder], waiting: [] },
+        { route: "KZ_mp", ready: [], waiting: [{ number: 2 } as BoardOrder] },
+        { route: "UK_box", ready: [{ number: 7 } as BoardOrder], waiting: [] },
+      ],
+    } as unknown as Board;
+
+    expect(pruneBoxes(filled, board)[0].orders).toEqual([1, 2]);
+    expect(boxOf(filled, 2, "KZ_mp")?.id).toBe(box.id);
+    expect(boxOf(filled, 7, "UK_box")).toBeUndefined();
+  });
 });
 
 describe("boxes from the automatic distribution", () => {

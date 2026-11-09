@@ -188,7 +188,7 @@ export interface RouteBox {
 /** planned: formed and saved, its goods may still be on the way; then packed in Minsk, at the intermediary… */
 export type ShipmentStatus = "planned" | "sent" | "at_hub" | "at_prep" | "delivered";
 
-export const SHIPMENT_STATUSES: ShipmentStatus[] = ["planned", "sent", "at_hub", "at_prep", "delivered"];
+export const SHIPMENT_STATUSES: ShipmentStatus[] = ["sent", "at_hub", "at_prep", "delivered"];
 
 export const SHIPMENT_STATUS_NAMES: Record<ShipmentStatus, string> = {
   planned: "Planned · forming",
@@ -367,8 +367,19 @@ export interface KzPlan {
   boxes?: KzBox[];
 }
 
+/** A box being packed, as saved on the server (every device sees the same boxes). */
+export interface ServerDraft {
+  id: string;
+  route: RouteId;
+  name: string;
+  orders: number[];
+  grams?: number | null;
+}
+
 export interface Board {
   routes: RouteBox[];
+  /** The boxes being packed; missing on an older server. */
+  drafts?: ServerDraft[];
   hand: BoardOrder[];
   held: BoardOrder[];
   shipments: Shipment[];
@@ -430,10 +441,6 @@ export const updateShipment = (body: {
   status?: ShipmentStatus;
 }): Promise<Board> => post("us-shipment-update", body);
 
-/** Start one of Alexander's parcels: a planned box saved on the server (Sent boxes → Planned). */
-export const newParcel = (route: RouteId, orderNumbers: number[]): Promise<Board> =>
-  createShipment({ route, orderNumbers, tracking: "", note: "Alexander's parcel", status: "planned" });
-
 /** A planned box leaves: the orders in hand go with it, the ones still waiting stay planned in a new box. */
 export const sendBox = (id: number, status: ShipmentStatus, tracking: string): Promise<Board> =>
   post("us-shipment-send", { id, status, tracking });
@@ -475,6 +482,8 @@ export interface BoxQuoteLine {
 }
 
 export interface BoxQuote {
+  /** Every order of the box straight from the intermediary to its buyer (null: not offered on this route). */
+  straightUsd?: number | null;
   route: RouteId;
   orders: Record<string, number>;
   details: Record<string, BoxQuoteLine>;
@@ -515,6 +524,22 @@ export interface PackingContext {
   others: Array<{ id: string; name: string; route: RouteId; orders: number[] }>;
   packed: number[];
 }
+
+/** Save the boxes being packed (all of them, as the page has them now). */
+export const saveDrafts = async (boxes: ServerDraft[]): Promise<ServerDraft[]> => {
+  const response = await authenticatedFetch(`${ORDER_OPS_API}/us-drafts`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ boxes }),
+  });
+  const payload = (await response.json().catch(() => ({}))) as { drafts?: ServerDraft[]; error?: string };
+
+  if (!response.ok || !payload.drafts) {
+    throw new Error(payload.error || `Could not save the boxes (${response.status})`);
+  }
+
+  return payload.drafts;
+};
 
 export const quoteBox = async (
   route: RouteId,

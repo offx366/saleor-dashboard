@@ -1,6 +1,7 @@
 import { type Board, type ProposalBox, ROUTE_NAMES, type RouteId } from "./api";
+import { sameRouteGroup } from "./utils";
 
-/** A box the owner is packing: kept in this browser until it is sent. */
+/** A box the owner is packing: saved on the server (and cached in this browser) until it is sent. */
 export interface DraftBox {
   id: string;
   route: RouteId;
@@ -89,14 +90,15 @@ export const takeOut = (boxes: DraftBox[], number: number): DraftBox[] =>
   boxes.map(box => withOrders(box, box.orders.filter(n => n !== number)));
 
 export const boxOf = (boxes: DraftBox[], number: number, route: RouteId): DraftBox | undefined =>
-  boxes.find(box => box.route === route && box.orders.includes(number));
+  boxes.find(box => sameRouteGroup(box.route, route) && box.orders.includes(number));
 
 /** Only orders still open on the box's route can stay in it: in hand, or still waiting for goods (boxes are
- * planned before the goods arrive). Sent ones and ones moved to another route drop out. */
+ * planned before the goods arrive). Sent ones and ones moved to another route drop out. A Kazakhstan box is
+ * Alexander's parcel: it keeps orders of every Kazakhstan route. */
 export const pruneBoxes = (boxes: DraftBox[], board: Board): DraftBox[] =>
   boxes.map(box => {
-    const lane = board.routes.find(route => route.route === box.route);
-    const open = new Set([...(lane?.ready ?? []), ...(lane?.waiting ?? [])].map(order => order.number));
+    const lanes = board.routes.filter(route => sameRouteGroup(route.route, box.route));
+    const open = new Set(lanes.flatMap(lane => [...lane.ready, ...lane.waiting]).map(order => order.number));
 
     return withOrders(box, box.orders.filter(number => open.has(number)));
   });

@@ -31,7 +31,9 @@ const TONE_CLASS = {
   default2: styles.pillNone,
 };
 
-const ROUTES_WITH_BOXES: RouteId[] = ["KZ_box", "UK_box", "PL_box", "AM_box", "KZ_single", "KZ_mp"];
+// A Kazakhstan box takes CDEK and Ozon/WB orders alike (Alexander's parcel): no separate Ozon/WB box.
+const ROUTES_WITH_BOXES: RouteId[] = ["KZ_box", "UK_box", "PL_box", "AM_box", "KZ_single"];
+const KZ_GROUP: RouteId[] = ["KZ_box", "KZ_mp", "KZ_single"];
 
 interface BoxPanelProps {
   box: DraftBox;
@@ -126,30 +128,22 @@ const BoxPanel = ({
   const waitingSet = new Set(waiting.map(order => order.number));
   const inHand = box.orders.filter(number => !waitingSet.has(number));
   const allInHand = waiting.length === 0;
+  const startsAtAlexander =
+    KZ_GROUP.includes(box.route) &&
+    orders.filter(order => inHand.includes(order.number)).every(order => (order.unit?.route ?? order.route) === "KZ_mp");
 
-  /** Saved on the server as a planned box (Sent boxes → Planned): every order, its goods on the way or not. */
-  const savePlanned = async (): Promise<void> => {
+  const send = async (): Promise<void> => {
     const ok = await run(
       () =>
         createShipment({
           route: box.route,
-          orderNumbers: box.orders,
-          tracking: "",
-          note: box.name,
+          orderNumbers: inHand,
+          tracking,
+          note,
           boxGrams: box.grams,
-          status: "planned",
+          // A Kazakhstan parcel of Ozon/WB goods only starts at Alexander's: no CDEK box leaves Minsk.
+          status: startsAtAlexander ? "at_hub" : "sent",
         }),
-      `${box.name} saved as a planned box: ${box.orders.length} order(s), see Sent boxes → Planned`,
-    );
-
-    if (ok) {
-      onSent();
-    }
-  };
-
-  const send = async (): Promise<void> => {
-    const ok = await run(
-      () => createShipment({ route: box.route, orderNumbers: inHand, tracking, note, boxGrams: box.grams }),
       allInHand
         ? `${box.name} sent: ${inHand.length} order(s)`
         : `${box.name}: ${inHand.length} order(s) in hand sent; ${waiting.length} still waiting stay in the box`,
@@ -402,15 +396,6 @@ const BoxPanel = ({
             )}
             <span className={styles.spacer} />
             <Button
-              variant="secondary"
-              size="small"
-              disabled={busy || box.orders.length === 0}
-              title="Keep this box on the server (Sent boxes → Planned), goods on the way included; send it from there"
-              onClick={() => void savePlanned()}
-            >
-              Save as planned
-            </Button>
-            <Button
               size="small"
               disabled={busy || inHand.length === 0}
               title={
@@ -563,7 +548,9 @@ export const Dock = ({
       <div className={styles.dockHead}>
         <span className={styles.boxName}>Boxes being packed</span>
         <span className={styles.count}>{boxes.length}</span>
-        <span className={styles.hint}>{packed} order(s) packed · drop cards on a box from anywhere</span>
+        <span className={styles.hint}>
+          {packed} order(s) packed · saved for every device · drop cards on a box from anywhere · × takes an order out
+        </span>
         <span className={styles.spacer} />
         <Button disabled={busy} onClick={onAuto} icon={<Sparkles size={14} />}>
           Auto-distribute
