@@ -294,13 +294,14 @@ export const straightSaving = (
   return { straight: quote.straightUsd, saving, share: saving / quote.straightUsd };
 };
 
-/** "saves $93.63 (38%)" / "$10.59 dearer than straight" / "same as straight". */
+/** Which way is cheaper, said so it cannot be read backwards:
+ * "The box is $93.63 cheaper (38%)" / "Straight is $10.59 cheaper" / "Same as straight". */
 export const savingText = (saving: { saving: number; share: number }): string =>
   saving.saving > 0.005
-    ? `saves ${usd(saving.saving)} (${Math.round(saving.share * 100)}%)`
+    ? `The box is ${usd(saving.saving)} cheaper (${Math.round(saving.share * 100)}%)`
     : saving.saving < -0.005
-      ? `${usd(-saving.saving)} dearer than straight`
-      : "same as straight";
+      ? `Straight is ${usd(-saving.saving)} cheaper`
+      : "Same as straight";
 
 /** Kazpost's leg from Alexander to the US prep: small packets (2 kg each at most) or parcels (20 kg). */
 export const kazpostLeg = (

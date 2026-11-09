@@ -123,8 +123,8 @@ const Ways = ({ plan, busy, run }: PartProps): JSX.Element | null => {
         <b>Is the parcel worth it?</b>
         {saving > 0.005 && (
           <span>
-            Against sending every order straight it saves{" "}
-            <b className={styles.kzSave}>{usd(saving)}</b> ({usd(saving / total)} per order).
+            Yes: the parcel is <b className={styles.kzSave}>{usd(saving)}</b> cheaper than sending
+            every order straight ({usd(saving / total)} less per order).
           </span>
         )}
         {picks > 0.5 && (
@@ -324,8 +324,14 @@ const DraftParcel = ({
       )}
       {box.orders.length > 0 && fresh && against && (
         <div className={against.saving > 0.005 ? styles.againstGood : styles.againstBad}>
-          Each straight to its buyer: <b>{usd(against.straight)}</b> → this box{" "}
-          <b>{savingText(against)}</b>
+          <b>
+            {against.saving > 0.005 ? "✓ " : "✗ "}
+            {savingText(against)}
+          </b>
+          <span>
+            this box {usd(quote?.totalUsd ?? 0)} · each order sent straight to its buyer{" "}
+            {usd(against.straight)}
+          </span>
         </div>
       )}
       {box.orders.length > 0 && fresh && packet && (
@@ -422,7 +428,7 @@ const SentParcel = ({ box, busy, run }: { box: KzBox; busy: boolean; run: Run })
           </span>
         )}
         {box.straightSavingUsd > 0.005 && (
-          <span className={styles.kzSave}>saves {usd(box.straightSavingUsd)} against straight</span>
+          <span className={styles.kzSave}>{usd(box.straightSavingUsd)} cheaper than straight</span>
         )}
       </div>
       {box.joinSavingUsd >= 3 && (

@@ -2171,10 +2171,20 @@
 /* A box against sending each of its orders straight to its buyer */
 .againstGood,
 .againstBad {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   padding: 6px 10px;
+  border-left: 3px solid currentColor;
   border-radius: 8px;
   font-size: 13px;
   line-height: 1.4;
+}
+
+.againstGood span,
+.againstBad span {
+  color: var(--mu-colors-text-default2);
+  font-size: 12px;
 }
 
 .againstGood {

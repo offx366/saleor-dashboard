@@ -248,9 +248,14 @@ const BoxPanel = ({
           </div>
           {fresh && against && (
             <div className={against.saving > 0.005 ? styles.againstGood : styles.againstBad}>
-              <b>{against.saving > 0.005 ? "Worth it:" : "Not worth it:"}</b> each order straight to its buyer
-              would cost {usd(against.straight)}; this box {savingText(against)}
-              {against.saving > 0.005 ? "." : ": send them straight instead (Cheaper way on their cards)."}
+              <b>
+                {against.saving > 0.005 ? "✓ " : "✗ "}
+                {savingText(against)}
+              </b>
+              <span>
+                this box {usd(quote.totalUsd)} · each order sent straight to its buyer {usd(against.straight)}
+                {against.saving < -0.005 ? " · send them straight instead (Cheaper way on their cards)" : ""}
+              </span>
             </div>
           )}
           {fresh && packet && packet.mode === "small packet" && packet.heaviestKg > packet.limitKg * 0.9 && (

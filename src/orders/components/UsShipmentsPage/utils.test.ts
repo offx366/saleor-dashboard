@@ -119,8 +119,8 @@ describe("a box against sending its orders straight", () => {
     const quote = { totalUsd: 155.67, straightUsd: 249.3 } as never;
 
     expect(straightSaving(quote)).toEqual({ straight: 249.3, saving: 93.63000000000002, share: expect.any(Number) });
-    expect(savingText(straightSaving(quote) ?? { saving: 0, share: 0 })).toBe("saves $93.63 (38%)");
-    expect(savingText({ saving: -10.59, share: -0.1 })).toBe("$10.59 dearer than straight");
+    expect(savingText(straightSaving(quote) ?? { saving: 0, share: 0 })).toBe("The box is $93.63 cheaper (38%)");
+    expect(savingText({ saving: -10.59, share: -0.1 })).toBe("Straight is $10.59 cheaper");
     expect(straightSaving({ totalUsd: 10, straightUsd: null } as never)).toBeNull();
 
     const leg = kazpostLeg({
