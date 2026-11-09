@@ -14,6 +14,7 @@ import { type DraftBox } from "./boxes";
 import { type Run } from "./types";
 import styles from "./UsShipmentsPage.module.css";
 import {
+  kazpostLeg,
   kg,
   KZ_PLACES,
   type KzPlace,
@@ -21,7 +22,9 @@ import {
   orderList,
   PARCEL_STATUS,
   placeOf,
+  savingText,
   splitText,
+  straightSaving,
   usd,
   usd0,
   versus,
@@ -285,10 +288,8 @@ const DraftParcel = ({
   const fresh = quote ? Object.keys(quote.orders).length === box.orders.length : false;
   const waiting = new Set(fresh ? (quote?.waiting ?? []) : []);
   const direct = new Set(fresh ? (quote?.breakdown?.direct ?? []) : []);
-  const saving =
-    fresh && quote?.straightUsd !== null && quote?.straightUsd !== undefined
-      ? quote.straightUsd - quote.totalUsd
-      : null;
+  const against = fresh ? straightSaving(quote) : null;
+  const packet = fresh ? kazpostLeg(quote?.breakdown) : null;
 
   return (
     <div className={`${styles.kzBox} ${styles.kzBoxPlanned}`}>
@@ -299,7 +300,7 @@ const DraftParcel = ({
         <span className={styles.spacer} />
         <span className={styles.meta}>
           {box.orders.length} order{box.orders.length === 1 ? "" : "s"}
-          {fresh && quote ? ` · ${kg(quote.boxGrams)}` : ""}
+          {fresh && quote && !packet ? ` · ${kg(quote.boxGrams)}` : ""}
         </span>
       </div>
       {box.orders.length === 0 ? (
@@ -317,17 +318,28 @@ const DraftParcel = ({
               <b className={TONE_CLASS[marginTone(quote.margin)]}>{percent(quote.margin)}</b>
             </span>
           )}
-          {saving !== null && saving > 0.005 && (
-            <span className={styles.kzSave}>saves {usd(saving)} against straight</span>
-          )}
-          {saving !== null && saving < -0.005 && (
-            <span className={styles.kzDearer}>
-              {usd(-saving)} dearer than sending them straight
-            </span>
-          )}
         </div>
       ) : (
         <span className={styles.meta}>Pricing…</span>
+      )}
+      {box.orders.length > 0 && fresh && against && (
+        <div className={against.saving > 0.005 ? styles.againstGood : styles.againstBad}>
+          Each straight to its buyer: <b>{usd(against.straight)}</b> → this box{" "}
+          <b>{savingText(against)}</b>
+        </div>
+      )}
+      {box.orders.length > 0 && fresh && packet && (
+        <span
+          className={
+            packet.mode === "small packet" && packet.heaviestKg > packet.limitKg * 0.9
+              ? styles.kzDearer
+              : styles.meta
+          }
+          title="Kazpost takes small packets up to 2 kg and parcels up to 20 kg; over the limit it is dearer"
+        >
+          Kazpost {packet.count > 1 ? `${packet.count} ${packet.mode}s` : packet.mode}:{" "}
+          {packet.heaviestKg.toFixed(2)} kg of {packet.limitKg} kg
+        </span>
       )}
       {box.orders.length > 0 && (
         <div className={styles.kzBoxOrders}>

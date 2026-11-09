@@ -3,12 +3,15 @@ import {
   buyingName,
   buyingOf,
   describeSplit,
+  kazpostLeg,
   lineChanges,
   marginLabel,
   orderList,
   parcels,
+  savingText,
   selectionTotals,
   splitChanges,
+  straightSaving,
   usd,
 } from "./utils";
 
@@ -108,5 +111,23 @@ describe("buying of a box planned before its goods arrive", () => {
     expect(buyingName("not_ordered")).toBe("not bought yet");
     expect(buyingName("at_pickup")).toBe("at pickup point");
     expect(buyingName(null)).toBe("waiting");
+  });
+});
+
+describe("a box against sending its orders straight", () => {
+  it("tells what the box saves, and Kazpost's packets with their weight limit", () => {
+    const quote = { totalUsd: 155.67, straightUsd: 249.3 } as never;
+
+    expect(straightSaving(quote)).toEqual({ straight: 249.3, saving: 93.63000000000002, share: expect.any(Number) });
+    expect(savingText(straightSaving(quote) ?? { saving: 0, share: 0 })).toBe("saves $93.63 (38%)");
+    expect(savingText({ saving: -10.59, share: -0.1 })).toBe("$10.59 dearer than straight");
+    expect(straightSaving({ totalUsd: 10, straightUsd: null } as never)).toBeNull();
+
+    const leg = kazpostLeg({
+      items: [{ label: "Kazpost air small packets → US prep", usd: 90, detail: "2 × a 1.20 kg 23,000 KZT; b 1.91 kg 29,000 KZT", side: "prep" }],
+    } as never);
+
+    expect(leg).toEqual({ mode: "small packet", count: 2, heaviestKg: 1.91, limitKg: 2 });
+    expect(kazpostLeg({ items: [] } as never)).toBeNull();
   });
 });

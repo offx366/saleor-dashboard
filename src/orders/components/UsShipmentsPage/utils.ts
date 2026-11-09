@@ -2,6 +2,8 @@ import { LINE_STATUS_NAMES } from "../Procurement/api";
 import {
   type BoardLine,
   type BoardOrder,
+  type BoxQuote,
+  type CostBreakdown,
   type KzPlanOrder,
   type KzWay,
   type LineChange,
@@ -277,4 +279,46 @@ export const boxCandidates = (shipment: Shipment, routes: RouteBox[]): BoardOrde
     .filter(route => group.includes(route.route))
     .flatMap(route => (planned ? [...route.ready, ...route.waiting] : route.ready))
     .filter(order => !seen.has(order.number) && seen.add(order.number));
+};
+
+/** What a box saves against sending each of its orders straight to its buyer from the intermediary. */
+export const straightSaving = (
+  quote: BoxQuote | null | undefined,
+): { straight: number; saving: number; share: number } | null => {
+  if (!quote || quote.straightUsd === null || quote.straightUsd === undefined || !quote.straightUsd) {
+    return null;
+  }
+
+  const saving = quote.straightUsd - quote.totalUsd;
+
+  return { straight: quote.straightUsd, saving, share: saving / quote.straightUsd };
+};
+
+/** "saves $93.63 (38%)" / "$10.59 dearer than straight" / "same as straight". */
+export const savingText = (saving: { saving: number; share: number }): string =>
+  saving.saving > 0.005
+    ? `saves ${usd(saving.saving)} (${Math.round(saving.share * 100)}%)`
+    : saving.saving < -0.005
+      ? `${usd(-saving.saving)} dearer than straight`
+      : "same as straight";
+
+/** Kazpost's leg from Alexander to the US prep: small packets (2 kg each at most) or parcels (20 kg). */
+export const kazpostLeg = (
+  breakdown: CostBreakdown | null | undefined,
+): { mode: "small packet" | "parcel"; count: number; heaviestKg: number; limitKg: number } | null => {
+  const item = breakdown?.items.find(entry => /^Kazpost/.test(entry.label));
+
+  if (!item) {
+    return null;
+  }
+
+  const mode = /small packet/.test(item.label) ? "small packet" : "parcel";
+  const weights = [...item.detail.matchAll(/([\d.]+) kg/g)].map(match => Number(match[1]));
+
+  return {
+    mode,
+    count: Number(item.detail.match(/^(\d+) ×/)?.[1] ?? 1),
+    heaviestKg: weights.length ? Math.max(...weights) : 0,
+    limitKg: mode === "small packet" ? 2 : 20,
+  };
 };

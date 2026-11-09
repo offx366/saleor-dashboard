@@ -2167,3 +2167,29 @@
   border-style: dashed;
   color: var(--mu-colors-text-warning1);
 }
+
+/* A box against sending each of its orders straight to its buyer */
+.againstGood,
+.againstBad {
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.againstGood {
+  color: var(--mu-colors-text-success1);
+  background: color-mix(in srgb, var(--mu-colors-text-success1) 10%, transparent);
+}
+
+.againstBad {
+  color: var(--mu-colors-text-critical1);
+  background: color-mix(in srgb, var(--mu-colors-text-critical1) 10%, transparent);
+}
+
+/* A Kazakhstan card's postage and margin in the box it is packed in */
+.kzInBoxFacts {
+  font-size: 13px;
+  color: var(--mu-colors-text-accent1);
+  font-variant-numeric: tabular-nums;
+}

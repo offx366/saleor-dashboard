@@ -172,7 +172,17 @@ const quotes = {
     straightUsd: 50,
     waiting: [891],
     boxGrams: 900,
-    breakdown: { direct: [] },
+    breakdown: {
+      direct: [],
+      items: [
+        {
+          label: "Kazpost air small packet → US prep",
+          usd: 64.3,
+          detail: "1 × #890+#891 1.83 kg 29,000 KZT",
+          side: "prep",
+        },
+      ],
+    },
   } as unknown as BoxQuote,
 };
 
@@ -202,7 +212,10 @@ describe("KzParcel", () => {
     expect(screen.getByText("Alexander's parcels to my US prep")).toBeTruthy();
     expect(screen.getByText("Kazakhstan box 1")).toBeTruthy();
     expect(screen.getByText("being packed")).toBeTruthy();
-    expect(screen.getByText("saves $20.00 against straight")).toBeTruthy();
+    expect(screen.getByText("Each straight to its buyer:", { exact: false }).textContent).toBe(
+      "Each straight to its buyer: $50.00 → this box saves $20.00 (40%)",
+    );
+    expect(screen.getByText("Kazpost small packet: 1.83 kg of 2 kg")).toBeTruthy(); // close to the limit
     expect(screen.getByTitle(/Its goods are still on the way/).textContent).toBe("#891");
     expect(screen.getByText("Box #4")).toBeTruthy();
     expect(screen.getByText("saves $130.70 against straight")).toBeTruthy();

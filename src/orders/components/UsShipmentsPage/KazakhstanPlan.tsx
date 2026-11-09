@@ -259,6 +259,7 @@ interface CardProps {
   order: BoardOrder | undefined;
   /** Alexander's parcels being packed (boxes at the bottom of the page). */
   drafts: DraftBox[];
+  quotes: Record<string, BoxQuote | null>;
   onPick: (row: KzPlanOrder, boxId: string) => void;
   busy: boolean;
   run: Run;
@@ -295,7 +296,9 @@ const ParcelPick = ({
   );
 };
 
-const PlanCard = ({ row, order, drafts, onPick, busy, run }: CardProps): JSX.Element => {
+const PlanCard = ({ row, order, drafts, quotes, onPick, busy, run }: CardProps): JSX.Element => {
+  const box = drafts.find(item => item.orders.includes(row.number));
+  const inBox = box ? quotes[box.id]?.details?.[row.number] : undefined;
   const [open, setOpen] = useState(false);
   const other: Dest = row.dest === "prep" ? "direct" : "prep";
   const unit = order?.unit;
@@ -428,6 +431,24 @@ const PlanCard = ({ row, order, drafts, onPick, busy, run }: CardProps): JSX.Ele
         </div>
       )}
 
+      {box && inBox && (
+        <div
+          className={styles.kzInBoxFacts}
+          title="Its postage and margin in the box it is packed in"
+        >
+          in {box.name}: post <b>{usd(inBox.postInBox)}</b>
+          {inBox.netInBox !== null && (
+            <>
+              {" "}
+              · net <b>{usd(inBox.netInBox)}</b> ·{" "}
+              <b className={TONE_CLASS[marginTone(inBox.marginInBox)]}>
+                {percent(inBox.marginInBox)}
+              </b>
+            </>
+          )}
+        </div>
+      )}
+
       <ParcelPick row={row} drafts={drafts} onPick={onPick} busy={busy} />
 
       <div className={styles.kzCardFoot}>
@@ -491,6 +512,7 @@ interface ColumnProps {
   rows: KzPlanOrder[];
   hidden: number;
   drafts: DraftBox[];
+  quotes: Record<string, BoxQuote | null>;
   onPick: (row: KzPlanOrder, boxId: string) => void;
   orderOf: (number: number) => BoardOrder | undefined;
   busy: boolean;
@@ -504,6 +526,7 @@ const Column = ({
   rows,
   hidden,
   drafts,
+  quotes,
   onPick,
   orderOf,
   busy,
@@ -553,6 +576,7 @@ const Column = ({
             row={row}
             order={orderOf(row.number)}
             drafts={drafts}
+            quotes={quotes}
             onPick={onPick}
             busy={busy}
             run={run}
@@ -771,6 +795,7 @@ export const KazakhstanPlan = ({
                   rows={shown}
                   hidden={all.length - shown.length}
                   drafts={drafts}
+                  quotes={quotes}
                   onPick={onPick}
                   orderOf={orderOf}
                   busy={busy}

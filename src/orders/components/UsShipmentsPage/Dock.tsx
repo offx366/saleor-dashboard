@@ -22,7 +22,20 @@ import { DropZone } from "./Lane";
 import { MergeHints } from "./Merge";
 import { type Run } from "./types";
 import styles from "./UsShipmentsPage.module.css";
-import { buyingName, buyingOf, hintSummary, kg, marginTone, orderList, parcels, usd, usd0 } from "./utils";
+import {
+  buyingName,
+  buyingOf,
+  hintSummary,
+  kazpostLeg,
+  kg,
+  marginTone,
+  orderList,
+  parcels,
+  savingText,
+  straightSaving,
+  usd,
+  usd0,
+} from "./utils";
 
 const TONE_CLASS = {
   success1: styles.pillGood,
@@ -106,6 +119,7 @@ const BoxPanel = ({
   };
   const [tracking, setTracking] = useState("");
   const [note, setNote] = useState("");
+  const [howOpen, setHowOpen] = useState(false);
   const fresh = quote !== null && Object.keys(quote.orders).length === box.orders.length;
   const [hintsHere, setHintsHere] = useState(false);
   const summary = hintSummary(
@@ -120,6 +134,8 @@ const BoxPanel = ({
       : [],
   );
   const showHints = fresh && (hints || hintsHere);
+  const against = fresh ? straightSaving(quote) : null;
+  const packet = fresh ? kazpostLeg(quote?.breakdown) : null;
   const goods = orders.reduce((sum, order) => sum + (order.unit?.goods_usd ?? 0), 0);
   // Boxes are planned before the goods arrive: only the orders in hand can leave.
   const waiting = orders.filter(order =>
@@ -230,10 +246,29 @@ const BoxPanel = ({
               )}
             </b>
           </div>
+          {fresh && against && (
+            <div className={against.saving > 0.005 ? styles.againstGood : styles.againstBad}>
+              <b>{against.saving > 0.005 ? "Worth it:" : "Not worth it:"}</b> each order straight to its buyer
+              would cost {usd(against.straight)}; this box {savingText(against)}
+              {against.saving > 0.005 ? "." : ": send them straight instead (Cheaper way on their cards)."}
+            </div>
+          )}
+          {fresh && packet && packet.mode === "small packet" && packet.heaviestKg > packet.limitKg * 0.9 && (
+            <div className={styles.hint}>
+              ⚖️ Kazpost small packet {packet.heaviestKg.toFixed(2)} kg of {packet.limitKg} kg: weigh it, over{" "}
+              {packet.limitKg} kg it goes as a dearer parcel.
+            </div>
+          )}
+          {fresh && (quote.howToSend ?? []).length > 0 && (
+            <button type="button" className={styles.linkButton} onClick={() => setHowOpen(value => !value)}>
+              {howOpen ? "Hide how it is priced" : "How it is priced"}
+            </button>
+          )}
           {fresh &&
+            howOpen &&
             (quote.howToSend ?? []).map(text => (
               <div key={text} className={styles.hint}>
-                Priced as: {text}
+                {text}
               </div>
             ))}
           {fresh && !hints && (

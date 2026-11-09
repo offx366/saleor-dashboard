@@ -5,6 +5,7 @@ import {
   type Board,
   type BoardLine,
   type BoardOrder,
+  type BoxQuote,
   type KzPlan,
   setDest as realSetDest,
 } from "./api";
@@ -192,6 +193,21 @@ const renderPlan = (
         busy={false}
         run={run}
         drafts={[{ id: "KZ_box-1", route: "KZ_box", name: "Kazakhstan box 1", orders: [784, 900] }]}
+        quotes={{
+          "KZ_box-1": {
+            orders: { 784: 40.12, 900: 10 },
+            details: {
+              784: {
+                postNow: 65.04,
+                postInBox: 40.12,
+                revenue: 100,
+                netInBox: 55,
+                marginInBox: 0.55,
+                costMissing: false,
+              },
+            },
+          } as unknown as BoxQuote,
+        }}
         onPick={onPick}
       />
     </MemoryRouter>,
@@ -254,6 +270,9 @@ describe("KazakhstanPlan", () => {
     fireEvent.change(screen.getByLabelText("Box for order #784"), { target: { value: "" } });
     expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ number: 784 }), "");
     expect(screen.getAllByText("Kazakhstan box 1 (2)").length).toBe(2);
+    expect(screen.getByTitle("Its postage and margin in the box it is packed in").textContent).toBe(
+      "in Kazakhstan box 1: post $40.12 · net $55.00 · 55%",
+    );
   });
 
   it("tags an order moved here by hand with the route it would take on its own", () => {
