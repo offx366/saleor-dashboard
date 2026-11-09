@@ -28,6 +28,7 @@ import {
   setDest,
 } from "./api";
 import { readDrop, startOrderDrag } from "./dnd";
+import { KzParcel } from "./KzParcel";
 import { DropZone } from "./Lane";
 import { ItemRow } from "./OrderCard";
 import { PreviewImage } from "./preview";
@@ -72,19 +73,19 @@ const SIDES: Record<
   { title: string; how: string; other: string; move: string; moved: string; empty: string }
 > = {
   prep: {
-    title: "Box to my US prep",
+    title: "Parcel to my US prep",
     how: "Alexander packs each order in its own mailer and sends them all in one Kazpost parcel; the prep puts a USPS label on each",
     other: "Straight",
     move: "→ Straight",
     moved: "straight to the buyer",
-    empty: "Drag cards here: they go in Alexander's box to the US prep",
+    empty: "Drag cards here: they go in Alexander's parcel to the US prep",
   },
   direct: {
     title: "Alexander → buyer directly",
     how: "Alexander sends each order by Kazpost straight to its buyer, no US prep",
     other: "Via my prep",
     move: "→ To my prep",
-    moved: "box to the US prep",
+    moved: "parcel to the US prep",
     empty: "Drag cards here: Alexander sends each one by Kazpost straight to its buyer",
   },
 };
@@ -348,6 +349,23 @@ const PlanCard = ({ row, order, busy, run }: CardProps): JSX.Element => {
             🔗 {partners.map(number => `#${number}`).join(", ")}
           </span>
         )}
+        {row.own && (
+          <span
+            className={`${styles.kzOwn} ${row.own.deltaUsd < -0.005 ? styles.kzDearer : ""}`}
+            title={`You moved it here from the ${row.own.label}. Every open box would cost ${
+              row.own.deltaUsd >= 0
+                ? `${usd(row.own.deltaUsd)} more`
+                : `${usd(-row.own.deltaUsd)} less`
+            } with it back there`}
+          >
+            ↩ {row.own.label}{" "}
+            {row.own.deltaUsd > 0.005
+              ? `+${usd(row.own.deltaUsd)}`
+              : row.own.deltaUsd < -0.005
+                ? `−${usd(-row.own.deltaUsd)}`
+                : "same"}
+          </span>
+        )}
         <span className={styles.spacer} />
         <span className={styles.meta}>
           {kg(row.grams)} · {pieces} pc{pieces === 1 ? "" : "s"}
@@ -523,8 +541,6 @@ export const KazakhstanPlan = ({
     setOpenState(next);
   };
   const total = plan.orders.length;
-  const movable = plan.orders.filter(row => !row.fixed).map(row => row.number);
-  const chosen = plan.orders.filter(row => row.chosen !== null).map(row => row.number);
   const ready = plan.orders.filter(row => row.status === "ready").length;
   const net = plan.prep.netUsd + plan.direct.netUsd;
   const priced = plan.prep.priced + plan.direct.priced;
@@ -566,7 +582,7 @@ export const KazakhstanPlan = ({
       } else if (row.dest !== side || row.chosen !== side) {
         void run(
           () => setDest([row.number], side),
-          `#${row.number} → ${side === "prep" ? "box to the US prep" : "straight to the buyer"}`,
+          `#${row.number} → ${side === "prep" ? "parcel to the US prep" : "straight to the buyer"}`,
         );
       }
     };
@@ -604,39 +620,6 @@ export const KazakhstanPlan = ({
           />
           <Kpi label="Ready to go" value={`${ready} of ${total}`} sub="in hand / at Alexander's" />
         </div>
-        <div className={styles.kzActions}>
-          <Button
-            variant="secondary"
-            size="small"
-            disabled={busy || movable.length === 0}
-            onClick={() =>
-              void run(() => setDest(movable, "prep"), "Kazakhstan: every order to the US prep")
-            }
-          >
-            All to my prep
-          </Button>
-          <Button
-            variant="secondary"
-            size="small"
-            disabled={busy || movable.length === 0}
-            onClick={() =>
-              void run(() => setDest(movable, "direct"), "Kazakhstan: every order straight")
-            }
-          >
-            All straight
-          </Button>
-          <Button
-            variant="secondary"
-            size="small"
-            disabled={busy || chosen.length === 0}
-            title="Forget the sides picked by hand: each order goes the cheaper way"
-            onClick={() =>
-              void run(() => setDest(chosen, null), "Kazakhstan: the cheaper way for every order")
-            }
-          >
-            Cheaper way for all{chosen.length > 0 ? ` (${chosen.length} picked)` : ""}
-          </Button>
-        </div>
       </div>
 
       {open && (
@@ -656,6 +639,7 @@ export const KazakhstanPlan = ({
               )}
             </div>
           )}
+          <KzParcel plan={plan} busy={busy} run={run} />
           {plan.how.length > 0 && <Instructions how={plan.how} />}
           {stages.length > 1 && (
             <div

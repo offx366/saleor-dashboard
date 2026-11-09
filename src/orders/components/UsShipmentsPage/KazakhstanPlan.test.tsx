@@ -74,6 +74,7 @@ const plan: KzPlan = {
       otherUsd: 4.93,
       otherMargin: 0.4166,
       together: null,
+      own: { route: "UK_box", label: "UK box", deltaUsd: 3.56 },
     },
     {
       number: 784,
@@ -120,6 +121,46 @@ const plan: KzPlan = {
   },
   how: ["Alexander sends #784 straight to the buyer; the rest goes to the US prep"],
   totalUsd: 92.18,
+  ways: [
+    {
+      key: "now",
+      totalUsd: 92.18,
+      deltaUsd: 0,
+      direct: [784],
+      prep: 1,
+      netUsd: 76.5,
+      margin: 0.383,
+    },
+    {
+      key: "prep",
+      totalUsd: 80,
+      deltaUsd: -12.18,
+      direct: [],
+      prep: 2,
+      netUsd: 88.68,
+      margin: 0.4434,
+    },
+    {
+      key: "straight",
+      totalUsd: 97.11,
+      deltaUsd: 4.93,
+      direct: [784, 853],
+      prep: 0,
+      netUsd: 71.57,
+      margin: 0.3579,
+    },
+    {
+      key: "cheapest",
+      totalUsd: 80,
+      deltaUsd: -12.18,
+      direct: [],
+      prep: 2,
+      netUsd: 88.68,
+      margin: 0.4434,
+    },
+  ],
+  movedUsd: 3.56,
+  boxes: [],
   breakdown: {
     route: "KZ_box",
     boxGrams: 1774,
@@ -153,7 +194,7 @@ describe("KazakhstanPlan", () => {
 
   it("shows each side with its cost legs, totals and the cards with photos and items", () => {
     renderPlan();
-    expect(screen.getAllByText("Box to my US prep").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Parcel to my US prep").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Alexander → buyer directly").length).toBeGreaterThan(0);
     expect(screen.getByText("Kazpost air parcel → US prep")).toBeTruthy();
     expect(screen.getByText("Straight: +$4.93 → 42%")).toBeTruthy();
@@ -178,8 +219,9 @@ describe("KazakhstanPlan", () => {
   it("filters the cards by buying stage", () => {
     renderPlan();
     fireEvent.click(screen.getByText(/^In hand 1$/));
-    expect(screen.queryByText("#853")).toBeNull();
-    expect(screen.getByText("#784")).toBeTruthy();
+    // The cards only: the list of orders moved here by hand stays.
+    expect(screen.queryByText("#853", { selector: "span" })).toBeNull();
+    expect(screen.getByText("#784", { selector: "span" })).toBeTruthy();
     expect(screen.getByText("1 order(s) hidden by the filter")).toBeTruthy();
   });
 
@@ -189,8 +231,11 @@ describe("KazakhstanPlan", () => {
     expect(setDest).toHaveBeenCalledWith([853], "direct");
     fireEvent.click(screen.getByTitle(/You chose this side/));
     expect(setDest).toHaveBeenCalledWith([784], null);
-    fireEvent.click(screen.getByText("All to my prep"));
-    expect(setDest).toHaveBeenCalledWith([853, 784], "prep");
+  });
+
+  it("tags an order moved here by hand with the route it would take on its own", () => {
+    renderPlan();
+    expect(screen.getByText("↩ UK box +$3.56")).toBeTruthy();
   });
 
   it("says how each order reaches Alexander and how far its buying is", () => {

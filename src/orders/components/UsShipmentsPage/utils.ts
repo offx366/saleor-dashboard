@@ -1,5 +1,12 @@
 import { LINE_STATUS_NAMES } from "../Procurement/api";
-import { type BoardLine, type BoardOrder, type KzPlanOrder, type LineChange, type RouteId } from "./api";
+import {
+  type BoardLine,
+  type BoardOrder,
+  type KzPlanOrder,
+  type KzWay,
+  type LineChange,
+  type RouteId,
+} from "./api";
 
 export const MARGIN_TARGET = 0.4;
 export const MARGIN_THIN = 0.35;
@@ -216,3 +223,30 @@ export const byStage = (rows: KzPlanOrder[]): KzPlanOrder[] =>
   [...rows].sort(
     (a, b) => KZ_STAGES.indexOf(kzStage(a)) - KZ_STAGES.indexOf(kzStage(b)) || a.number - b.number,
   );
+
+/** Where an order of Alexander's parcel is now: at his place, in hand in Minsk, or how far its buying is. */
+export type KzPlace = "alexander" | "minsk" | Exclude<KzStage, "in_hand">;
+
+export const KZ_PLACES: KzPlace[] = ["alexander", "minsk", "at_pickup", "ordered", "not_ordered", "problem"];
+
+export const placeOf = (row: KzPlanOrder): KzPlace => {
+  const stage = kzStage(row);
+
+  if (stage === "in_hand") {
+    return row.route === "KZ_mp" ? "alexander" : "minsk";
+  }
+
+  return stage;
+};
+
+/** "all 21 in the parcel", "18 in the parcel · 3 straight". */
+export const splitText = (way: KzWay, total: number): string =>
+  way.direct.length === 0
+    ? `all ${total} in the parcel`
+    : way.prep === 0
+      ? `all ${total} straight`
+      : `${way.prep} in the parcel · ${way.direct.length} straight`;
+
+/** Postage against now: "saves $51.60", "+$298.20", "same". */
+export const versus = (delta: number): string =>
+  delta < -0.005 ? `saves ${usd(-delta)}` : delta > 0.005 ? `+${usd(delta)}` : "same";

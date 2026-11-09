@@ -1327,13 +1327,6 @@
   color: var(--mu-colors-text-default2);
 }
 
-.kzActions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-left: auto;
-}
-
 /* The way the goods travel, left to right */
 .kzFlow {
   display: flex;
@@ -1463,6 +1456,189 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+}
+
+/* Alexander's consolidated parcel to the US prep, and every way of sending the orders */
+.kzParcel {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.kzParcelMain,
+.kzWaysBox,
+.kzMoved {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--mu-colors-border-default1);
+  background: var(--mu-colors-background-default1);
+}
+
+.kzParcelHead {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.kzPlaces {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.kzJoin {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 14px;
+  background: var(--mu-colors-background-default2);
+}
+
+.kzJoinHead,
+.kzJoinFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.kzJoinNote {
+  font-weight: 500;
+}
+
+.kzWaysLead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  font-size: 14px;
+}
+
+.kzWaysScroll {
+  overflow-x: auto;
+}
+
+.kzWays {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.kzWays th {
+  padding: 4px 8px;
+  text-align: left;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--mu-colors-text-default2);
+  border-bottom: 1px solid var(--mu-colors-border-default1);
+}
+
+.kzWays td {
+  padding: 8px;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--mu-colors-border-default1);
+}
+
+.kzWays tr:last-child td {
+  border-bottom: 0;
+}
+
+.kzWays td > .meta {
+  display: block;
+}
+
+.kzWays td:nth-child(n + 2) {
+  white-space: nowrap;
+}
+
+.kzWays td:last-child {
+  text-align: right;
+}
+
+.kzWayNow td {
+  background: color-mix(in srgb, var(--mu-colors-text-accent1) 6%, transparent);
+}
+
+.kzWayName {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.kzBest {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mu-colors-text-success1);
+  background: color-mix(in srgb, var(--mu-colors-text-success1) 12%, transparent);
+}
+
+.kzSave {
+  color: var(--mu-colors-text-success1);
+  font-weight: 600;
+}
+
+.kzDearer {
+  color: var(--mu-colors-text-critical1);
+  font-weight: 600;
+}
+
+.kzMovedHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 14px;
+}
+
+.kzMovedList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.kzMovedChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px 2px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  background: var(--mu-colors-background-default2);
+}
+
+.kzMovedChip .linkButton {
+  padding: 2px 6px;
+  font-size: 13px;
+}
+
+.kzOwn {
+  padding: 1px 7px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--mu-colors-text-default2);
+  background: var(--mu-colors-background-default2);
 }
 
 /* The two sides: wide where the orders are */

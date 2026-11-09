@@ -278,6 +278,44 @@ export interface KzPlanOrder {
   otherUsd: number | null;
   otherMargin: number | null;
   together?: number[] | null;
+  /** Put on a Kazakhstan route by hand: the route it would take on its own and what every open box would cost
+   * more (negative: less) with it back there. */
+  own?: KzOwnRoute | null;
+}
+
+export interface KzOwnRoute {
+  route: RouteId;
+  label: string;
+  deltaUsd: number;
+}
+
+/** The whole Kazakhstan plan sent one way, against how it goes now. */
+export interface KzWay {
+  key: "now" | "prep" | "straight" | "cheapest";
+  totalUsd: number;
+  /** Postage more (negative: less) than now. */
+  deltaUsd: number;
+  /** Orders Alexander sends straight to their buyers this way. */
+  direct: number[];
+  /** Orders in the parcel to the US prep this way. */
+  prep: number;
+  netUsd: number;
+  margin: number | null;
+}
+
+/** A Kazakhstan box still packed in Minsk or at Alexander's, which the open orders could join. */
+export interface KzBox {
+  id: number;
+  status: ShipmentStatus;
+  note: string | null;
+  tracking: string | null;
+  orders: number;
+  grams: number | null;
+  shippedAt: string | null;
+  /** What one parcel to the US prep with the open orders saves against two. */
+  joinSavingUsd: number;
+  /** Open orders that can go in it now (at Alexander's; in hand in Minsk while the box is still there). */
+  addable: number[];
 }
 
 export interface KzPlanSide {
@@ -301,6 +339,10 @@ export interface KzPlan {
   how: string[];
   totalUsd: number;
   breakdown: CostBreakdown;
+  ways?: KzWay[];
+  /** What every open box would cost more (negative: less) with the orders moved here back on their own routes. */
+  movedUsd?: number | null;
+  boxes?: KzBox[];
 }
 
 export interface Board {
@@ -354,6 +396,8 @@ export const createShipment = (body: {
   tracking: string;
   note: string;
   boxGrams?: number | null;
+  /** "at_hub": a parcel that starts at the intermediary (Alexander's, goods bought on Ozon/WB). */
+  status?: ShipmentStatus;
 }): Promise<Board> => post("us-shipment-create", body);
 
 export const updateShipment = (body: {
