@@ -33,10 +33,78 @@ export interface LineProcurement {
   manual: boolean;
   assumed: boolean;
   covered: number;
+  /** The Ozon/WB delivery list moved it forward (ordered → at the pickup point). */
+  listed?: boolean;
+}
+
+/** How far a position on the Ozon/WB delivery list is. */
+export type ArrivalState = "unknown" | "preparing" | "delayed" | "in_transit" | "ready_for_pickup";
+
+/** What the Ozon/WB delivery lists (read on the owner's computer) say about an order line's goods. */
+export interface LineArrival {
+  source: "wildberries" | "ozon";
+  /** The position's title on the marketplace. */
+  title: string;
+  qty: number;
+  /** How many of the line's units the list shows. */
+  covered: number;
+  state: ArrivalState;
+  statusText: string | null;
+  from: string | null;
+  to: string | null;
+  /** The marketplace's own words for the date ("Ожидаем 13 – 14 ноября"). */
+  text: string | null;
+  pickupUntil: string | null;
+  /** A day the marketplace missed (WB). */
+  missed: string | null;
+  lastEvent: string | null;
+  /** How surely the title names this product (1 = the same product id). */
+  score: number | null;
+  how: string | null;
+  firstSeen: string;
+  lastSeen: string;
+  readySince: string | null;
+  /** It left the active list then: collected, or cancelled (nobody confirmed which). */
+  gone: string | null;
+  observedAt: string | null;
+}
+
+/** When an order's goods still on the way arrive, by the Ozon/WB delivery lists. */
+export interface OrderArrival {
+  /** The least advanced state of its lines on a list; null when every listed line left the list. */
+  state: ArrivalState | null;
+  /** The latest expected day of its lines on the way (the order is complete then). */
+  by: string | null;
+  from: string | null;
+  /** Lines with a date. */
+  dated: number;
+  /** Lines on a list now. */
+  onList: number;
+  /** Lines not in hand yet. */
+  waiting: number;
+  /** Lines that left a list (collected?). */
+  gone: number;
+  pickupUntil: string | null;
+  delayed: boolean;
+  sources: string[];
+}
+
+/** One marketplace's delivery list: when it was read and what no order line matched. */
+export interface DeliveryFeed {
+  observedAt: string | null;
+  fetchedAt: string | null;
+  /** Not read for more than two hours (the computer is off, or the API stopped). */
+  stale: boolean;
+  positions: number;
+  lines: number;
+  unmatched: Array<{ title: string; qty: number; state: ArrivalState; from: string | null; to: string | null }>;
+  error: string | null;
+  errorAt: string | null;
 }
 
 export interface BoardLine {
   procurement?: LineProcurement | null;
+  arrival?: LineArrival | null;
   sku: string;
   name: string;
   qty: number;
@@ -91,6 +159,7 @@ export interface BoardOrder {
   dest?: Dest | null;
   /** Not bought yet for Kazakhstan: what buying it on Ozon/WB for Alexander saves all Kazakhstan boxes. */
   marketplace?: { saving: number } | null;
+  arrival?: OrderArrival | null;
 }
 
 /** Orders in one box going to the same address, not merged yet: what one parcel would save. */
@@ -225,6 +294,7 @@ export interface ShipmentOrder {
   buying?: LineStatus | null;
   /** Its goods in this box are still on the way. */
   waiting?: boolean;
+  arrival?: OrderArrival | null;
 }
 
 export interface ShipmentComment {
@@ -276,6 +346,8 @@ export interface KzPlanOrder {
   status: "ready" | "waiting";
   /** The least advanced buying status of its goods. */
   buying: LineStatus | null;
+  /** When its goods reach Alexander, by the Ozon/WB delivery lists. */
+  arrival?: OrderArrival | null;
   dest: Dest;
   /** The owner's choice; null = the cheaper way. */
   chosen: Dest | null;
@@ -385,6 +457,8 @@ export interface Board {
   shipments: Shipment[];
   usdByn: number;
   kazakhstan?: KzPlan | null;
+  /** The Ozon/WB delivery lists by marketplace; missing on an older server. */
+  deliveries?: Partial<Record<"wildberries" | "ozon", DeliveryFeed>>;
 }
 
 export interface LineChange {

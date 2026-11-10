@@ -617,6 +617,7 @@ export const UsShipmentsPage = (): JSX.Element => {
                       setBoxes(current => numbers.reduce((next, number) => putInBox(next, boxId, number), current))
                     }
                     onRemove={number => setBoxes(current => takeOut(current, number))}
+                    deliveries={board.deliveries}
                   />
                 )}
                 <div className={styles.workspace}>

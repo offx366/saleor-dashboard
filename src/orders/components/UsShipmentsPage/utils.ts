@@ -1,12 +1,16 @@
 import { LINE_STATUS_NAMES } from "../Procurement/api";
 import {
+  type ArrivalState,
   type BoardLine,
   type BoardOrder,
   type BoxQuote,
   type CostBreakdown,
+  type DeliveryFeed,
   type KzPlanOrder,
   type KzWay,
+  type LineArrival,
   type LineChange,
+  type OrderArrival,
   type RouteBox,
   type RouteId,
   type Shipment,
@@ -339,3 +343,254 @@ export const saveText = (saved: SaveState): string =>
       : saved.at
         ? `✓ Saved ${saved.at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
         : "✓ Saved for every device";
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** "2026-11-13" → "13 Nov". */
+export const dayText = (iso: string): string => {
+  const [, month, day] = iso.slice(0, 10).split("-").map(Number);
+
+  return `${day} ${MONTHS[month - 1] ?? ""}`.trim();
+};
+
+/** "13–14 Nov", "30 Nov–2 Dec", "13 Nov". */
+export const rangeText = (from: string | null, to: string | null): string => {
+  const end = to ?? from;
+
+  if (!end) {
+    return "";
+  }
+
+  if (!from || from.slice(0, 10) === end.slice(0, 10)) {
+    return dayText(end);
+  }
+
+  const [a, b] = [dayText(from), dayText(end)];
+  const [dayA, monthA] = a.split(" ");
+  const [dayB, monthB] = b.split(" ");
+
+  return monthA === monthB ? `${dayA}–${dayB} ${monthB}` : `${a}–${b}`;
+};
+
+export const MARKETPLACE_SHORT: Record<string, string> = { wildberries: "WB", ozon: "Ozon" };
+
+const ARRIVAL_NAMES: Record<ArrivalState, string> = {
+  unknown: "on the list",
+  preparing: "being prepared",
+  delayed: "delayed",
+  in_transit: "on the way",
+  ready_for_pickup: "at the pickup point",
+};
+
+/** One line on a delivery list: "WB: on the way · 13–14 Nov", "Ozon: at the pickup point until 18 Nov". */
+export const lineArrivalText = (arrival: LineArrival): string => {
+  const source = MARKETPLACE_SHORT[arrival.source] ?? arrival.source;
+
+  if (arrival.gone) {
+    return `${source}: left the delivery list ${dayText(arrival.gone)}: collected?`;
+  }
+
+  if (arrival.state === "ready_for_pickup") {
+    return `${source}: at the pickup point${arrival.pickupUntil ? ` until ${dayText(arrival.pickupUntil)}` : ""}`;
+  }
+
+  const when = rangeText(arrival.from, arrival.to);
+  const part = arrival.covered < arrival.qty ? ` · ${arrival.covered} of ${arrival.qty} on the list` : "";
+
+  return `${source}: ${ARRIVAL_NAMES[arrival.state]}${when ? ` · ${when}` : ", no date yet"}${
+    arrival.missed ? ` (was due ${dayText(arrival.missed)})` : ""
+  }${part}`;
+};
+
+/** An order: "arrives 13–14 Nov", "at the pickup point until 18 Nov", "on the way, no date yet". */
+export const arrivalText = (arrival: OrderArrival | null | undefined): string | null => {
+  if (!arrival) {
+    return null;
+  }
+
+  const missing = arrival.waiting - arrival.onList - arrival.gone;
+  const tail = missing > 0 ? ` · ${missing} item${missing === 1 ? "" : "s"} not on the WB/Ozon lists` : "";
+
+  if (arrival.by) {
+    return `arrives ${rangeText(arrival.from, arrival.by)}${arrival.delayed ? " · delayed" : ""}${tail}`;
+  }
+
+  if (arrival.state === "ready_for_pickup") {
+    return `at the pickup point${arrival.pickupUntil ? ` until ${dayText(arrival.pickupUntil)}` : ""}${tail}`;
+  }
+
+  return arrival.state ? `${ARRIVAL_NAMES[arrival.state]}, no date yet${tail}` : `left the list: collected?${tail}`;
+};
+
+/** When an order's goods are all with the intermediary: now, at the pickup point (to collect), on a day, or not
+ * known (on the lists without a date, or not on them: not bought yet, or bought elsewhere). */
+export type ArrivalWhen =
+  | { kind: "now" }
+  | { kind: "pickup" }
+  | { kind: "day"; day: string }
+  | { kind: "unknown"; why: string };
+
+export const arrivalWhen = (row: KzPlanOrder): ArrivalWhen => {
+  if (row.status === "ready") {
+    return { kind: "now" };
+  }
+
+  const arrival = row.arrival;
+  const listed = arrival ? arrival.onList + arrival.gone : 0;
+
+  if (arrival && listed >= arrival.waiting) {
+    if (arrival.by) {
+      return { kind: "day", day: arrival.by };
+    }
+
+    if (arrival.state === "ready_for_pickup" || arrival.state === null) {
+      return { kind: "pickup" };
+    }
+
+    return { kind: "unknown", why: "on the WB/Ozon list without a date" };
+  }
+
+  if (!arrival && row.buying === "at_pickup") {
+    return { kind: "pickup" };
+  }
+
+  return {
+    kind: "unknown",
+    why:
+      row.buying === "not_ordered" || row.buying === null
+        ? "not bought yet"
+        : row.buying === "problem"
+          ? "a buying problem"
+          : "not on the WB/Ozon delivery lists",
+  };
+};
+
+/** One step of the arrival timeline: the orders whose goods are all there by then, and every order before. */
+export interface ArrivalStep {
+  key: string;
+  label: string;
+  /** The orders this step adds. */
+  numbers: number[];
+  /** Every order ready by this step. */
+  total: number[];
+}
+
+/** The orders of Alexander's parcel by when their goods are all at his place: in hand now, at the pickup point,
+ * then each expected day (a box of a step can leave that day); the ones nobody can date apart. */
+export const arrivalSteps = (
+  rows: KzPlanOrder[],
+): { steps: ArrivalStep[]; unknown: Array<{ number: number; why: string }> } => {
+  const now: number[] = [];
+  const pickup: number[] = [];
+  const days = new Map<string, number[]>();
+  const unknown: Array<{ number: number; why: string }> = [];
+
+  rows.forEach(row => {
+    const when = arrivalWhen(row);
+
+    if (when.kind === "now") {
+      now.push(row.number);
+    } else if (when.kind === "pickup") {
+      pickup.push(row.number);
+    } else if (when.kind === "day") {
+      days.set(when.day, [...(days.get(when.day) ?? []), row.number]);
+    } else {
+      unknown.push({ number: row.number, why: when.why });
+    }
+  });
+
+  const raw: Array<Omit<ArrivalStep, "total">> = [
+    ...(now.length ? [{ key: "now", label: "In hand now", numbers: now }] : []),
+    ...(pickup.length ? [{ key: "pickup", label: "At the pickup point", numbers: pickup }] : []),
+    ...[...days.keys()].sort().map(day => ({ key: day, label: `By ${dayText(day)}`, numbers: days.get(day) ?? [] })),
+  ];
+  const steps: ArrivalStep[] = [];
+
+  raw.forEach(step =>
+    steps.push({ ...step, total: [...(steps[steps.length - 1]?.total ?? []), ...step.numbers] }),
+  );
+
+  return { steps, unknown };
+};
+
+/** When a box being packed has all its goods: the latest of its orders, the ones nobody can date, and the one
+ * order that holds it back two days or more after the rest. */
+export const boxReadiness = (
+  numbers: number[],
+  rows: Map<number, KzPlanOrder>,
+): {
+  by: string | null;
+  allInHand: boolean;
+  unknown: number[];
+  late: { number: number; day: string; rest: string | null } | null;
+} => {
+  const dated: Array<{ number: number; day: string }> = [];
+  const unknown: number[] = [];
+  let waiting = 0;
+
+  numbers.forEach(number => {
+    const row = rows.get(number);
+
+    if (!row) {
+      return;
+    }
+
+    const when = arrivalWhen(row);
+
+    if (when.kind !== "now") {
+      waiting += 1;
+    }
+
+    if (when.kind === "day") {
+      dated.push({ number, day: when.day });
+    } else if (when.kind === "unknown") {
+      unknown.push(number);
+    }
+  });
+  dated.sort((a, b) => a.day.localeCompare(b.day));
+
+  const last = dated[dated.length - 1];
+  const before = dated[dated.length - 2];
+  const gap = last && before ? (Date.parse(last.day) - Date.parse(before.day)) / 86_400_000 : 0;
+  const late =
+    last && gap >= 2 && dated.filter(entry => entry.day === last.day).length === 1
+      ? { number: last.number, day: last.day, rest: before?.day ?? null }
+      : null;
+
+  return { by: last?.day ?? null, allInHand: waiting === 0, unknown, late };
+};
+
+/** How fresh the delivery lists are: "WB list read 14:16 · Ozon list read 14:16", or what is wrong. */
+export const feedText = (
+  deliveries: Partial<Record<string, DeliveryFeed>> | undefined,
+): { text: string; stale: boolean } | null => {
+  const entries = Object.entries(deliveries ?? {}).filter(
+    (entry): entry is [string, DeliveryFeed] => entry[1] !== undefined,
+  );
+
+  if (entries.length === 0) {
+    return null;
+  }
+
+  const time = (iso: string): string => {
+    const at = new Date(iso);
+    const today = new Date().toDateString() === at.toDateString();
+
+    return today
+      ? at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+      : `${dayText(at.toISOString())} ${at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+  };
+  const parts = entries.map(([source, feed]) => {
+    const name = MARKETPLACE_SHORT[source] ?? source;
+
+    if (!feed.fetchedAt) {
+      return `${name} list not read yet`;
+    }
+
+    return feed.stale
+      ? `${name} list last read ${time(feed.fetchedAt)} (the computer is off?)`
+      : `${name} list read ${time(feed.fetchedAt)}`;
+  });
+
+  return { text: parts.join(" · "), stale: entries.some(([, feed]) => feed.stale) };
+};

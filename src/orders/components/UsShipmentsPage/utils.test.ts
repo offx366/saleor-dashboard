@@ -1,13 +1,20 @@
-import { type BoardLine, type BoardOrder, ROUTE_NAMES } from "./api";
+import { type BoardLine, type BoardOrder, type KzPlanOrder, type OrderArrival, ROUTE_NAMES } from "./api";
 import {
+  arrivalSteps,
+  arrivalText,
+  boxReadiness,
   buyingName,
   buyingOf,
+  dayText,
   describeSplit,
+  feedText,
   kazpostLeg,
+  lineArrivalText,
   lineChanges,
   marginLabel,
   orderList,
   parcels,
+  rangeText,
   saveText,
   savingText,
   selectionTotals,
@@ -134,5 +141,129 @@ describe("a box against sending its orders straight", () => {
 
     expect(leg).toEqual({ mode: "small packet", count: 2, heaviestKg: 1.91, limitKg: 2 });
     expect(kazpostLeg({ items: [] } as never)).toBeNull();
+  });
+
+  describe("arrivals from the WB/Ozon delivery lists", () => {
+    const arrival = (extra: Partial<OrderArrival>): OrderArrival => ({
+      state: "in_transit",
+      by: null,
+      from: null,
+      dated: 0,
+      onList: 1,
+      waiting: 1,
+      gone: 0,
+      pickupUntil: null,
+      delayed: false,
+      sources: ["ozon"],
+      ...extra,
+    });
+    const row = (number: number, extra: Partial<KzPlanOrder> = {}): KzPlanOrder => ({
+      number,
+      route: "KZ_mp",
+      status: "waiting",
+      buying: "ordered",
+      dest: "prep",
+      chosen: null,
+      fixed: false,
+      grams: 200,
+      costUsd: 15,
+      otherUsd: 20,
+      otherMargin: 0.3,
+      ...extra,
+    });
+
+    it("says the days the way people read them", () => {
+      expect(dayText("2026-11-13")).toBe("13 Nov");
+      expect(rangeText("2026-11-13", "2026-11-14")).toBe("13–14 Nov");
+      expect(rangeText("2026-11-30", "2026-12-02")).toBe("30 Nov–2 Dec");
+      expect(rangeText(null, "2026-11-14")).toBe("14 Nov");
+      expect(rangeText(null, null)).toBe("");
+      expect(arrivalText(arrival({ by: "2026-11-14", from: "2026-11-13", dated: 1 }))).toBe("arrives 13–14 Nov");
+      expect(arrivalText(arrival({ by: "2026-11-14", waiting: 2, delayed: true }))).toBe(
+        "arrives 14 Nov · delayed · 1 item not on the WB/Ozon lists",
+      );
+      expect(arrivalText(arrival({ state: "ready_for_pickup", pickupUntil: "2026-11-18" }))).toBe(
+        "at the pickup point until 18 Nov",
+      );
+      expect(arrivalText(arrival({ state: "preparing" }))).toBe("being prepared, no date yet");
+      expect(arrivalText(null)).toBeNull();
+      expect(
+        lineArrivalText({
+          source: "wildberries",
+          title: "Зостерин",
+          qty: 2,
+          covered: 1,
+          state: "in_transit",
+          statusText: "В пути",
+          from: "2026-11-12",
+          to: "2026-11-12",
+          text: null,
+          pickupUntil: null,
+          missed: "2026-11-10",
+          lastEvent: null,
+          score: 1,
+          how: "title",
+          firstSeen: "",
+          lastSeen: "",
+          readySince: null,
+          gone: null,
+          observedAt: null,
+        }),
+      ).toBe("WB: on the way · 12 Nov (was due 10 Nov) · 1 of 2 on the list");
+    });
+
+    it("lays the orders out by when their goods are all at Alexander's, each step counting the ones before", () => {
+      const { steps, unknown } = arrivalSteps([
+        row(1, { status: "ready" }),
+        row(2, { arrival: arrival({ by: "2026-11-14", dated: 1 }) }),
+        row(3, { arrival: arrival({ state: "ready_for_pickup" }) }),
+        row(4, { arrival: arrival({ by: "2026-11-12", dated: 1 }) }),
+        row(5, { arrival: arrival({ by: "2026-11-14", waiting: 2 }) }), // one item not on a list
+        row(6, { buying: "not_ordered" }),
+      ]);
+
+      expect(steps.map(step => [step.label, step.numbers, step.total])).toEqual([
+        ["In hand now", [1], [1]],
+        ["At the pickup point", [3], [1, 3]],
+        ["By 12 Nov", [4], [1, 3, 4]],
+        ["By 14 Nov", [2], [1, 3, 4, 2]],
+      ]);
+      expect(unknown).toEqual([
+        { number: 5, why: "not on the WB/Ozon delivery lists" },
+        { number: 6, why: "not bought yet" },
+      ]);
+    });
+
+    it("tells when a box has all its goods and which order holds it back", () => {
+      const rows = new Map(
+        [
+          row(1, { status: "ready" }),
+          row(2, { arrival: arrival({ by: "2026-11-12", dated: 1 }) }),
+          row(3, { arrival: arrival({ by: "2026-11-18", dated: 1 }) }),
+          row(4, { buying: "not_ordered" }),
+        ].map(r => [r.number, r]),
+      );
+
+      expect(boxReadiness([1, 2, 3], rows)).toEqual({
+        by: "2026-11-18",
+        allInHand: false,
+        unknown: [],
+        late: { number: 3, day: "2026-11-18", rest: "2026-11-12" },
+      });
+      expect(boxReadiness([1, 2, 4], rows)).toMatchObject({ by: "2026-11-12", unknown: [4], late: null });
+      expect(boxReadiness([1], rows)).toMatchObject({ allInHand: true, by: null });
+    });
+
+    it("says how fresh the lists are", () => {
+      const read = new Date().toISOString();
+
+      expect(feedText(undefined)).toBeNull();
+      expect(
+        feedText({
+          wildberries: { observedAt: read, fetchedAt: read, stale: false, positions: 3, lines: 2, unmatched: [], error: null, errorAt: null },
+          ozon: { observedAt: null, fetchedAt: null, stale: true, positions: 0, lines: 0, unmatched: [], error: "timeout", errorAt: read },
+        }),
+      ).toEqual({ text: expect.stringMatching(/^WB list read \d\d?:\d\d.* · Ozon list not read yet$/), stale: true });
+    });
   });
 });

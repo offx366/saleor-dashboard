@@ -24,7 +24,20 @@ import { isControlClick, startLineDrag, startOrderDrag } from "./dnd";
 import { PreviewImage } from "./preview";
 import { type Run } from "./types";
 import styles from "./UsShipmentsPage.module.css";
-import { kg, lineChanges, lineTags, marginLabel, marginTone, sameRouteGroup, shortName, usd } from "./utils";
+import {
+  dayText,
+  kg,
+  lineArrivalText,
+  lineChanges,
+  lineTags,
+  marginLabel,
+  marginTone,
+  MARKETPLACE_SHORT,
+  rangeText,
+  sameRouteGroup,
+  shortName,
+  usd,
+} from "./utils";
 
 const AUTO = "AUTO";
 const THUMBS = 6;
@@ -66,6 +79,20 @@ export const ItemRow = ({ order, line, busy, run }: ItemRowProps): JSX.Element =
           {line.route ? ` · own route: ${ROUTE_NAMES[line.route]}` : ""}
           {sent ? ` · sent in box #${line.shipment}` : ""}
         </span>
+        {!sent && line.status === "waiting" && line.arrival && (
+          <span
+            className={
+              line.arrival.state === "delayed" || line.arrival.missed ? styles.kzArrivalLate : styles.kzArrival
+            }
+            title={`On the ${MARKETPLACE_SHORT[line.arrival.source] ?? line.arrival.source} delivery list as «${
+              line.arrival.title
+            }»${line.arrival.text ? ` · ${line.arrival.text}` : ""}${
+              line.arrival.lastEvent ? ` · ${line.arrival.lastEvent}` : ""
+            }`}
+          >
+            {lineArrivalText(line.arrival)}
+          </span>
+        )}
         {!sent && (
           <div className={styles.itemControls}>
             <StatusSelect
@@ -223,7 +250,23 @@ export const OrderCard = ({
       )}
       {waiting.length > 0 && (
         <div className={styles.warn}>
-          Not in hand yet: {waiting.map(line => `${shortName(line)}${line.eta ? ` (${line.eta})` : ""}`).join(", ")}
+          Not in hand yet:{" "}
+          {waiting
+            .map(line => {
+              const arrival = line.arrival;
+              const when = arrival
+                ? arrival.gone
+                  ? "collected?"
+                  : arrival.state === "ready_for_pickup"
+                    ? "at the pickup point"
+                    : rangeText(arrival.from, arrival.to) || "no date yet"
+                : line.eta
+                  ? dayText(line.eta)
+                  : null;
+
+              return `${shortName(line)}${when ? ` (${when})` : ""}`;
+            })
+            .join(", ")}
         </div>
       )}
       {order.notes.map(note => (

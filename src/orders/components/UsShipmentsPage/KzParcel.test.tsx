@@ -291,4 +291,110 @@ describe("KzParcel", () => {
     expect(versus(4.5)).toBe("+$4.50");
     expect(versus(0)).toBe("same");
   });
+
+  it("lays out when the goods are at Alexander's and packs a box of everything there by a day", () => {
+    const plan = basePlan();
+    const at = (
+      number: number,
+      by: string | null,
+      state: "in_transit" | "ready_for_pickup" = "in_transit",
+    ): void => {
+      const found = plan.orders.find(row => row.number === number);
+
+      if (found) {
+        found.arrival = {
+          state,
+          by,
+          from: null,
+          dated: by ? 1 : 0,
+          onList: 1,
+          waiting: 1,
+          gone: 0,
+          pickupUntil: null,
+          delayed: false,
+          sources: ["wildberries"],
+        };
+      }
+    };
+
+    at(825, "2026-11-13");
+    at(876, "2026-11-16");
+    render(
+      <KzParcel
+        plan={plan}
+        busy={false}
+        run={run}
+        drafts={drafts}
+        quotes={quotes}
+        deliveries={{
+          wildberries: {
+            observedAt: null,
+            fetchedAt: null,
+            stale: true,
+            positions: 0,
+            lines: 0,
+            unmatched: [],
+            error: null,
+            errorAt: null,
+          },
+        }}
+        onNewBox={onNewBox}
+        onAddTo={onAddTo}
+        onRemove={onRemove}
+      />,
+    );
+    expect(screen.getByText("When the goods are at Alexander's")).toBeTruthy();
+    expect(screen.getByText("WB list not read yet")).toBeTruthy();
+    expect(screen.getByText("In hand now")).toBeTruthy();
+    expect(screen.getByText("By 13 Nov")).toBeTruthy();
+    expect(screen.getByText("+1 → 4 orders")).toBeTruthy(); // 817, 784 in hand, 825 by 13 Nov, 876 by 16 Nov
+    expect(screen.getByText("No date yet")).toBeTruthy();
+    expect(screen.getByTitle("a buying problem").textContent).toBe("#861");
+    fireEvent.click(screen.getByText("New box of the 3"));
+    expect(onNewBox).toHaveBeenCalledWith([817, 784, 825]);
+  });
+
+  it("says when a box being packed has all its goods and who holds it back", () => {
+    const plan = basePlan();
+
+    plan.orders.push(
+      row(890, {
+        arrival: {
+          state: "in_transit",
+          by: "2026-11-12",
+          from: null,
+          dated: 1,
+          onList: 1,
+          waiting: 1,
+          gone: 0,
+          pickupUntil: null,
+          delayed: false,
+          sources: ["ozon"],
+        },
+      }),
+      row(891, {
+        arrival: {
+          state: "in_transit",
+          by: "2026-11-18",
+          from: null,
+          dated: 1,
+          onList: 1,
+          waiting: 1,
+          gone: 0,
+          pickupUntil: null,
+          delayed: false,
+          sources: ["ozon"],
+        },
+      }),
+    );
+    renderParcel(plan);
+    expect(
+      screen.getByText(
+        "Complete by 18 Nov · #891 holds it back to 18 Nov (the rest by 12 Nov): take it out with × to send the box sooner",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByTitle(/Its goods are still on the way \(arrives 18 Nov\)/).textContent).toBe(
+      "#891 · 18 Nov",
+    );
+  });
 });

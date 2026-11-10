@@ -2223,3 +2223,70 @@
 .hidden {
   display: none;
 }
+
+/* When the goods reach Alexander: the Ozon/WB delivery lists, step by step. */
+.kzArrivals {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.kzArrivalSteps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.kzArrivalStep {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 150px;
+  max-width: 260px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border-left: 3px solid var(--mu-colors-text-success1);
+  background: var(--mu-colors-background-default2);
+}
+
+.kzArrivalUnknown {
+  border-left-color: var(--mu-colors-text-default2);
+}
+
+.kzArrivalStepHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  font-size: 13px;
+}
+
+.kzArrivalOrders {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.kzArrivalOrder {
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  background: var(--mu-colors-background-default1);
+}
+
+.kzArrival,
+.kzArrivalLate {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.kzArrival {
+  color: var(--mu-colors-text-default2);
+}
+
+.kzArrivalLate {
+  color: var(--mu-colors-text-warning1);
+}

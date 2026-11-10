@@ -1,11 +1,13 @@
 import { Button } from "@saleor/macaw-ui-next";
-import { CornerUpLeft, Package, PackagePlus, Trophy, Truck, X } from "lucide-react";
+import { CalendarClock, CornerUpLeft, Package, PackagePlus, Trophy, Truck, X } from "lucide-react";
 
 import {
   type BoxQuote,
   changeShipment,
+  type DeliveryFeed,
   type KzBox,
   type KzPlan,
+  type KzPlanOrder,
   type KzWay,
   setDest,
   updateOrder,
@@ -14,6 +16,12 @@ import { type DraftBox } from "./boxes";
 import { type Run } from "./types";
 import styles from "./UsShipmentsPage.module.css";
 import {
+  arrivalSteps,
+  arrivalText,
+  arrivalWhen,
+  boxReadiness,
+  dayText,
+  feedText,
   kazpostLeg,
   kg,
   KZ_PLACES,
@@ -64,6 +72,13 @@ const PLACE_CLASS: Record<KzPlace, string> = {
 
 const percent = (margin: number | null | undefined): string =>
   margin === null || margin === undefined ? "—" : `${Math.round(margin * 100)}%`;
+
+/** "14 Nov" when the order's goods have an expected day. */
+const dayOf = (row: KzPlanOrder | undefined): string | null => {
+  const when = row ? arrivalWhen(row) : null;
+
+  return when?.kind === "day" ? dayText(when.day) : null;
+};
 
 const sameSplit = (a: KzWay, b: KzWay): boolean => a.direct.join(",") === b.direct.join(",");
 
@@ -265,8 +280,136 @@ const Moved = ({ plan, busy, run }: PartProps): JSX.Element | null => {
   );
 };
 
+interface ArrivalsProps {
+  /** Orders to my prep in no box yet. */
+  rows: KzPlanOrder[];
+  deliveries: Partial<Record<string, DeliveryFeed>> | undefined;
+  busy: boolean;
+  onNewBox: (numbers: number[]) => void;
+}
+
+/** When the goods of the orders not in a box yet are all at Alexander's, by the Ozon/WB delivery lists: in hand
+ * now, at the pickup point, then by each expected day. A box of a step can leave that day; "New box" packs every
+ * order ready by then, so the first box goes with what is there and the later goods wait for the next one. */
+const Arrivals = ({ rows, deliveries, busy, onNewBox }: ArrivalsProps): JSX.Element | null => {
+  const { steps, unknown } = arrivalSteps(rows);
+  const feed = feedText(deliveries);
+  const byNumber = new Map(rows.map(row => [row.number, row]));
+
+  if (rows.length === 0 || (steps.length <= 1 && unknown.length === 0)) {
+    return null;
+  }
+
+  const chip = (number: number, why?: string): JSX.Element => (
+    <span
+      key={number}
+      className={styles.kzArrivalOrder}
+      title={why ?? arrivalText(byNumber.get(number)?.arrival) ?? undefined}
+    >
+      #{number}
+    </span>
+  );
+
+  return (
+    <div className={styles.kzArrivals}>
+      <div className={styles.kzMovedHead}>
+        <CalendarClock size={16} />
+        <b>When the goods are at Alexander&apos;s</b>
+        <span className={feed?.stale ? styles.kzDearer : styles.meta}>
+          {feed
+            ? feed.text
+            : "the WB/Ozon delivery lists are not connected yet: dates are the ones set on the cards"}
+        </span>
+      </div>
+      <div className={styles.kzArrivalSteps}>
+        {steps.map((step, i) => (
+          <div key={step.key} className={styles.kzArrivalStep}>
+            <div className={styles.kzArrivalStepHead}>
+              <b>{step.label}</b>
+              <span className={styles.meta}>
+                {i === 0
+                  ? `${step.total.length} order${step.total.length === 1 ? "" : "s"}`
+                  : `+${step.numbers.length} → ${step.total.length} orders`}
+              </span>
+            </div>
+            <div className={styles.kzArrivalOrders}>{step.numbers.map(number => chip(number))}</div>
+            <Button
+              variant="secondary"
+              size="small"
+              disabled={busy}
+              title={`A new box with every order ready ${
+                step.key === "now"
+                  ? "now"
+                  : step.key === "pickup"
+                    ? "once Alexander collects them"
+                    : step.label.toLowerCase()
+              }: ${step.total.map(number => `#${number}`).join(", ")}`}
+              onClick={() => onNewBox(step.total)}
+            >
+              <PackagePlus size={15} />
+              New box of the {step.total.length}
+            </Button>
+          </div>
+        ))}
+        {unknown.length > 0 && (
+          <div className={`${styles.kzArrivalStep} ${styles.kzArrivalUnknown}`}>
+            <div className={styles.kzArrivalStepHead}>
+              <b>No date yet</b>
+              <span className={styles.meta}>
+                {unknown.length} order{unknown.length === 1 ? "" : "s"}
+              </span>
+            </div>
+            <div className={styles.kzArrivalOrders}>
+              {unknown.map(entry => chip(entry.number, entry.why))}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+/** "Complete by 14 Nov · #891 holds it back to 18 Nov (the rest by 14 Nov)". */
+const Readiness = ({
+  numbers,
+  rows,
+}: {
+  numbers: number[];
+  rows: Map<number, KzPlanOrder>;
+}): JSX.Element | null => {
+  const ready = boxReadiness(numbers, rows);
+
+  if (numbers.length === 0) {
+    return null;
+  }
+
+  const head = ready.allInHand
+    ? "Every order's goods are in hand"
+    : ready.by
+      ? `Complete by ${dayText(ready.by)}`
+      : ready.unknown.length === 0
+        ? "The rest is at the pickup point: Alexander to collect"
+        : "Not complete yet";
+
+  return (
+    <span className={ready.late ? styles.kzDearer : styles.meta}>
+      {head}
+      {ready.unknown.length > 0
+        ? ` · no date for ${ready.unknown.map(number => `#${number}`).join(", ")}`
+        : ""}
+      {ready.late
+        ? ` · #${ready.late.number} holds it back to ${dayText(ready.late.day)}${
+            ready.late.rest ? ` (the rest by ${dayText(ready.late.rest)})` : ""
+          }: take it out with × to send the box sooner`
+        : ""}
+    </span>
+  );
+};
+
 interface DraftParcelProps {
   box: DraftBox;
+  /** The plan's orders by number: when each one's goods arrive. */
+  rows: Map<number, KzPlanOrder>;
   quote: BoxQuote | null | undefined;
   /** Open orders going to the US prep that are in no box yet. */
   loose: number[];
@@ -279,6 +422,7 @@ interface DraftParcelProps {
  * take one out, its price, what it saves against sending them straight, and who still waits for goods. */
 const DraftParcel = ({
   box,
+  rows,
   quote,
   loose,
   busy,
@@ -347,6 +491,7 @@ const DraftParcel = ({
           {packet.heaviestKg.toFixed(2)} kg of {packet.limitKg} kg
         </span>
       )}
+      {box.orders.length > 0 && fresh && <Readiness numbers={box.orders} rows={rows} />}
       {box.orders.length > 0 && (
         <div className={styles.kzBoxOrders}>
           {box.orders.map(number => (
@@ -355,7 +500,11 @@ const DraftParcel = ({
               className={waiting.has(number) ? styles.kzBoxOrderWaiting : styles.kzBoxOrder}
               title={
                 waiting.has(number)
-                  ? "Its goods are still on the way: it leaves with the box once they are in hand"
+                  ? `Its goods are still on the way${
+                      rows.get(number)?.arrival
+                        ? ` (${arrivalText(rows.get(number)?.arrival)})`
+                        : ""
+                    }: it leaves with the box once they are in hand`
                   : direct.has(number)
                     ? "Alexander sends it straight to its buyer"
                     : "In hand"
@@ -363,6 +512,9 @@ const DraftParcel = ({
             >
               #{number}
               {direct.has(number) ? " ↗" : ""}
+              {waiting.has(number) && dayOf(rows.get(number))
+                ? ` · ${dayOf(rows.get(number))}`
+                : ""}
               <button
                 type="button"
                 className={styles.kzBoxOrderOut}
@@ -467,6 +619,8 @@ const SentParcel = ({ box, busy, run }: { box: KzBox; busy: boolean; run: Run })
 
 interface KzParcelProps extends PartProps {
   drafts: DraftBox[];
+  /** The Ozon/WB delivery lists: when each was read. */
+  deliveries?: Partial<Record<string, DeliveryFeed>>;
   quotes: Record<string, BoxQuote | null>;
   onNewBox: (numbers: number[]) => void;
   onAddTo: (boxId: string, numbers: number[]) => void;
@@ -480,12 +634,14 @@ export const KzParcel = ({
   busy,
   run,
   drafts,
+  deliveries,
   quotes,
   onNewBox,
   onAddTo,
   onRemove,
 }: KzParcelProps): JSX.Element => {
   const boxed = new Set(drafts.flatMap(box => box.orders));
+  const rows = new Map(plan.orders.map(row => [row.number, row]));
   const loose = plan.orders.filter(row => row.dest === "prep" && !boxed.has(row.number));
   const looseNumbers = loose.map(row => row.number);
   const sent = plan.boxes ?? [];
@@ -533,12 +689,14 @@ export const KzParcel = ({
             ))}
           </div>
         )}
+        <Arrivals rows={loose} deliveries={deliveries} busy={busy} onNewBox={onNewBox} />
         {drafts.length > 0 || sent.length > 0 ? (
           <div className={styles.kzBoxes}>
             {drafts.map(box => (
               <DraftParcel
                 key={box.id}
                 box={box}
+                rows={rows}
                 quote={quotes[box.id]}
                 loose={looseNumbers}
                 busy={busy}

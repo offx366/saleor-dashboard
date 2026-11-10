@@ -19,6 +19,7 @@ import { type DragEvent, type ReactNode, useState } from "react";
 import { Link } from "react-router-dom";
 
 import {
+  type Board,
   type BoardOrder,
   type BoxQuote,
   type BreakdownItem,
@@ -37,6 +38,7 @@ import { PreviewImage } from "./preview";
 import { type Run } from "./types";
 import styles from "./UsShipmentsPage.module.css";
 import {
+  arrivalText,
   byStage,
   kg,
   KZ_SOURCE,
@@ -383,6 +385,14 @@ const PlanCard = ({ row, order, drafts, quotes, onPick, busy, run }: CardProps):
         <span className={`${styles.kzStage} ${STAGE_CLASS[stage]}`}>
           {kzStageName(stage, row.route)}
         </span>
+        {stage !== "in_hand" && row.arrival && (
+          <span
+            className={row.arrival.delayed ? styles.kzArrivalLate : styles.kzArrival}
+            title="From the Wildberries/Ozon delivery lists read on your computer"
+          >
+            {arrivalText(row.arrival)}
+          </span>
+        )}
         {partners.length > 0 && (
           <span className={styles.badge} title="Merged: one parcel for one buyer">
             🔗 {partners.map(number => `#${number}`).join(", ")}
@@ -608,6 +618,8 @@ interface KazakhstanPlanProps {
   onNewBox?: (numbers: number[]) => void;
   onAddTo?: (boxId: string, numbers: number[]) => void;
   onRemove?: (number: number) => void;
+  /** The Ozon/WB delivery lists: when each was read. */
+  deliveries?: Board["deliveries"];
 }
 
 /** What Alexander sends where: the box to the owner's US prep and the orders straight to their buyers. */
@@ -625,6 +637,7 @@ export const KazakhstanPlan = ({
   onNewBox = () => undefined,
   onAddTo = () => undefined,
   onRemove = () => undefined,
+  deliveries,
 }: KazakhstanPlanProps): JSX.Element => {
   const parcels = (
     <KzParcel
@@ -632,6 +645,7 @@ export const KazakhstanPlan = ({
       busy={busy}
       run={run}
       drafts={drafts}
+      deliveries={deliveries}
       quotes={quotes}
       onNewBox={onNewBox}
       onAddTo={onAddTo}
