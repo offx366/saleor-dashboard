@@ -8,6 +8,7 @@ import {
   marginLabel,
   orderList,
   parcels,
+  saveText,
   savingText,
   selectionTotals,
   splitChanges,
@@ -122,6 +123,10 @@ describe("a box against sending its orders straight", () => {
     expect(savingText(straightSaving(quote) ?? { saving: 0, share: 0 })).toBe("The box is $93.63 cheaper (38%)");
     expect(savingText({ saving: -10.59, share: -0.1 })).toBe("Straight is $10.59 cheaper");
     expect(straightSaving({ totalUsd: 10, straightUsd: null } as never)).toBeNull();
+    expect(saveText({ state: "saved", at: null })).toBe("✓ Saved for every device");
+    expect(saveText({ state: "saving", at: null })).toBe("Saving…");
+    expect(saveText({ state: "failed", at: null })).toBe("⚠ Not saved yet: kept in this browser");
+    expect(saveText({ state: "saved", at: new Date(2026, 10, 10, 8, 9) })).toMatch(/^✓ Saved 0?8:09/);
 
     const leg = kazpostLeg({
       items: [{ label: "Kazpost air small packets → US prep", usd: 90, detail: "2 × a 1.20 kg 23,000 KZT; b 1.91 kg 29,000 KZT", side: "prep" }],

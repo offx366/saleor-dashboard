@@ -391,8 +391,9 @@ const DraftParcel = ({
           </Button>
         )}
         <span className={styles.meta}>
-          {waiting.size > 0 ? `${waiting.size} still waiting for goods · ` : ""}send it from Boxes
-          being packed below
+          {waiting.size > 0
+            ? `Saved automatically · ${waiting.size} still waiting for goods: set them In hand when Alexander collects them, then send it from Boxes being packed below`
+            : "Saved automatically · send it from Boxes being packed below"}
         </span>
       </div>
     </div>

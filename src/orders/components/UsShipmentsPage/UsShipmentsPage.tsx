@@ -60,7 +60,7 @@ import { SentBoxes } from "./SentBoxes";
 import { TariffsPage } from "./TariffsPage";
 import { type Run } from "./types";
 import styles from "./UsShipmentsPage.module.css";
-import { describeSplit, lineChanges, sameRouteGroup, splitChanges } from "./utils";
+import { describeSplit, lineChanges, sameRouteGroup, type SaveState, splitChanges } from "./utils";
 
 const SPARE_ROUTES: RouteId[] = ["KZ_single", "AM_box", "KZ_mp"];
 
@@ -189,6 +189,7 @@ export const UsShipmentsPage = (): JSX.Element => {
   );
 
   const saveTimer = useRef<number | undefined>(undefined);
+  const [saved, setSaved] = useState<SaveState>({ state: "saved", at: null });
   const savePending = useRef(false);
   // The boxes saved on the server are taken over on the first load and on Refresh (another device may have
   // changed them); in between, this page is the one changing them.
@@ -203,13 +204,16 @@ export const UsShipmentsPage = (): JSX.Element => {
       savePending.current = true;
       window.clearTimeout(saveTimer.current);
       saveTimer.current = window.setTimeout(() => {
+        setSaved({ state: "saving", at: null });
         saveDrafts(next.map(({ id, route, name, orders, grams }) => ({ id, route, name, orders, grams: grams ?? null })))
-          .catch(error =>
+          .then(() => setSaved({ state: "saved", at: new Date() }))
+          .catch(error => {
+            setSaved({ state: "failed", at: null });
             setMessage({
               ok: false,
               text: `${error instanceof Error ? error.message : String(error)}: the boxes stay in this browser and are saved with the next change`,
-            }),
-          )
+            });
+          })
           .finally(() => {
             savePending.current = false;
           });
@@ -749,6 +753,7 @@ export const UsShipmentsPage = (): JSX.Element => {
                     setConfirmReset(true);
                   }}
                   boxes={boxes}
+                  saved={saved}
                   ordersByBox={ordersByBox}
                   quotes={quotes}
                   hints={hints}

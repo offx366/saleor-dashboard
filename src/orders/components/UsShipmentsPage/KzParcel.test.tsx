@@ -220,6 +220,11 @@ describe("KzParcel", () => {
     ).toBeTruthy();
     expect(screen.getByText("Kazpost small packet: 1.83 kg of 2 kg")).toBeTruthy(); // close to the limit
     expect(screen.getByTitle(/Its goods are still on the way/).textContent).toBe("#891");
+    expect(
+      screen.getByText(
+        "Saved automatically · 1 still waiting for goods: set them In hand when Alexander collects them, then send it from Boxes being packed below",
+      ),
+    ).toBeTruthy();
     expect(screen.getByText("Box #4")).toBeTruthy();
     expect(screen.getByText("$130.70 cheaper than straight")).toBeTruthy();
     expect(screen.getByText("At Alexander's")).toBeTruthy();

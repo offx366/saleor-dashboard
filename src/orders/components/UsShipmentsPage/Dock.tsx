@@ -31,6 +31,8 @@ import {
   marginTone,
   orderList,
   parcels,
+  type SaveState,
+  saveText,
   savingText,
   straightSaving,
   usd,
@@ -432,11 +434,15 @@ const BoxPanel = ({
           </div>
           <div className={styles.boxActions}>
             {inHand.length === 0 && (
-              <span className={styles.hint}>It can leave once the goods are in hand.</span>
+              <span className={styles.hint}>
+                Saved, nothing to press. When {startsAtAlexander ? "Alexander collects the goods" : "the goods arrive"},
+                set them <b>In hand</b> (Buying status on each card, or Procurement): then Send appears here.
+              </span>
             )}
             <span className={styles.spacer} />
             <Button
               size="small"
+              className={inHand.length === 0 ? styles.hidden : undefined}
               disabled={busy || inHand.length === 0}
               title={
                 allInHand
@@ -485,6 +491,8 @@ interface DockProps {
   onAuto: () => void;
   onReset: () => void;
   boxes: DraftBox[];
+  /** Whether the boxes being packed are saved on the server. */
+  saved: SaveState;
   ordersByBox: Record<string, BoardOrder[]>;
   quotes: Record<string, BoxQuote | null>;
   hints: boolean;
@@ -511,6 +519,7 @@ export const Dock = ({
   onAuto,
   onReset,
   boxes,
+  saved,
   ordersByBox,
   quotes,
   hints,
@@ -588,8 +597,14 @@ export const Dock = ({
       <div className={styles.dockHead}>
         <span className={styles.boxName}>Boxes being packed</span>
         <span className={styles.count}>{boxes.length}</span>
+        <span
+          className={saved.state === "failed" ? styles.saveFailed : styles.saveOk}
+          title="Boxes being packed are kept on the server: every device sees them, nothing to press"
+        >
+          {saveText(saved)}
+        </span>
         <span className={styles.hint}>
-          {packed} order(s) packed · saved for every device · drop cards on a box from anywhere · × takes an order out
+          {packed} order(s) packed · drop cards on a box from anywhere · × takes an order out
         </span>
         <span className={styles.spacer} />
         <Button disabled={busy} onClick={onAuto} icon={<Sparkles size={14} />}>

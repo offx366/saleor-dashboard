@@ -2203,3 +2203,23 @@
   color: var(--mu-colors-text-accent1);
   font-variant-numeric: tabular-nums;
 }
+
+/* Whether the boxes being packed are saved on the server */
+.saveOk,
+.saveFailed {
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.saveOk {
+  color: var(--mu-colors-text-success1);
+}
+
+.saveFailed {
+  color: var(--mu-colors-text-critical1);
+}
+
+.hidden {
+  display: none;
+}

@@ -323,3 +323,19 @@ export const kazpostLeg = (
     limitKg: mode === "small packet" ? 2 : 20,
   };
 };
+
+/** Whether the boxes being packed are saved on the server. */
+export interface SaveState {
+  state: "saved" | "saving" | "failed";
+  at: Date | null;
+}
+
+/** "✓ Saved 08:09" / "✓ Saved" / "Saving…" / "⚠ Not saved yet". */
+export const saveText = (saved: SaveState): string =>
+  saved.state === "saving"
+    ? "Saving…"
+    : saved.state === "failed"
+      ? "⚠ Not saved yet: kept in this browser"
+      : saved.at
+        ? `✓ Saved ${saved.at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
+        : "✓ Saved for every device";
