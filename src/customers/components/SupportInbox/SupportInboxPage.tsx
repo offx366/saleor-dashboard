@@ -133,7 +133,7 @@ const TicketTableRow = ({
         <div className={styles.subject}>{ticket.subject || "(no subject)"}</div>
         <div className={styles.snippet}>{ticket.snippet}</div>
         {ticket.status === "spam" && ticket.kindReason && (
-          <div className={styles.sub}>Why spam: {ticket.kindReason}</div>
+          <div className={`${styles.sub} ${styles.why}`}>Why spam: {ticket.kindReason}</div>
         )}
       </td>
       <td>

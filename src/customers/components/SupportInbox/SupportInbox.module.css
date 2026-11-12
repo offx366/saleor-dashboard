@@ -317,6 +317,10 @@
   font-size: 12px;
 }
 
+.why {
+  max-width: 360px;
+}
+
 .lastCustomer {
   color: var(--mu-colors-text-critical1);
   font-weight: 600;
