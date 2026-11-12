@@ -46,6 +46,14 @@ export const customerUrl = (id: string, params?: CustomerUrlQueryParams) =>
   customerPath(encodeURIComponent(id)) + "?" + stringifyQs(params);
 
 export const customerAddPath = urlJoin(customerSection, "add");
+
+/* Support inbox: emails and chats of both shops (price-stocker order-ops API, /api/support-*). */
+export const customerSupportPath = urlJoin(customerSection, "support");
+export const customerSupportUrl = (query?: string): string =>
+  query ? `${customerSupportPath}?q=${encodeURIComponent(query)}` : customerSupportPath;
+export const customerSupportTicketPath = (id: string) => urlJoin(customerSupportPath, id);
+export const customerSupportTicketUrl = (id: number | string): string =>
+  customerSupportTicketPath(encodeURIComponent(String(id)));
 export const customerAddUrl = customerAddPath;
 
 export const customerAddressesPath = (id: string) => urlJoin(customerPath(id), "addresses");

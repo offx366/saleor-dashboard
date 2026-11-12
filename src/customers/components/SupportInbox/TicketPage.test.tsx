@@ -1,0 +1,188 @@
+import Wrapper from "@test/wrapper";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { ReactNode } from "react";
+
+import * as api from "./api";
+import { TicketPage } from "./TicketPage";
+
+jest.mock("@dashboard/components/AppLayout/TopNav", () => ({
+  TopNav: ({ title, children }: { title: ReactNode; children?: ReactNode }) => (
+    <div>
+      <h1>{title}</h1>
+      {children}
+    </div>
+  ),
+}));
+
+jest.mock("./api", () => {
+  const actual = jest.requireActual("./api");
+
+  return {
+    ...actual,
+    fetchTicket: jest.fn(),
+    startDraft: jest.fn(),
+    getDraft: jest.fn(),
+    saveDraft: jest.fn(),
+    sendReply: jest.fn(),
+    setStatus: jest.fn(),
+    discardDraft: jest.fn(),
+    linkOrder: jest.fn(),
+  };
+});
+
+const mocked = api as jest.Mocked<typeof api>;
+
+const view = (): api.TicketView => ({
+  ticket: {
+    id: 7,
+    store: "ghw",
+    status: "waiting_us",
+    kind: "customer",
+    kindReason: "Saleor customer (1 order(s))",
+    kindBy: "rules",
+    email: "lien@icloud.com",
+    name: "Lienisdey Hernandez",
+    anonymous: false,
+    channels: ["email", "hermes"],
+    subject: "Hello",
+    snippet: "I need an update",
+    lastAt: 1_794_500_000,
+    lastBy: "customer",
+    waitingSince: 1_794_490_000,
+    waitingSeconds: 10_000,
+    thanksOnly: false,
+    junkRescued: true,
+    orderNumbers: [839],
+    openedAt: 1_794_495_000,
+    order: null,
+    manualStatus: null,
+    orderManual: null,
+    primaryOrder: 839,
+    mailStores: ["ghw"],
+  },
+  messages: [
+    {
+      key: "email:<a>",
+      channel: "email",
+      direction: "in",
+      at: 1_794_490_000,
+      sentBy: "customer",
+      mailbox: "Junk",
+      subject: "Hello",
+      fromName: "Lienisdey",
+      fromEmail: "lien@icloud.com",
+      conversationId: null,
+      text: "I need an update on order 839",
+      full: null,
+    },
+  ],
+  orders: [],
+  replyOptions: { email: { to: "lien@icloud.com", from: "info@globalhealingweb.com", subject: "Re: Hello" }, chats: [] },
+  drafts: [],
+  sends: [],
+  events: [],
+  hermesDrafts: [],
+});
+
+const readyDraft: api.Draft = {
+  id: 31,
+  ticketId: 7,
+  engine: "luna",
+  status: "ready",
+  channel: "email",
+  subject: "Re: Your order #839",
+  body: "Hello Lienisdey, your order #839 is waiting for the item from our supplier.",
+  ownerNote: "Проверь срок поставки",
+  suggestStatus: "waiting_customer",
+  error: null,
+  by: "owner@shop",
+  createdAt: 1,
+  updatedAt: 2,
+};
+
+beforeEach(() => {
+  mocked.fetchTicket.mockReset().mockResolvedValue(view());
+  mocked.startDraft.mockReset().mockResolvedValue({ ...readyDraft, status: "pending", body: "", subject: "" });
+  mocked.getDraft.mockReset().mockResolvedValue(readyDraft);
+  mocked.saveDraft.mockReset().mockResolvedValue({ ...readyDraft, status: "edited" });
+  mocked.sendReply.mockReset().mockResolvedValue({ ...view(), send: { status: "sent", sendId: 1 } });
+});
+
+jest.setTimeout(15_000);
+
+it("an AI draft lands in the box and nothing is sent until Send now is confirmed", async () => {
+  const user = userEvent.setup();
+
+  render(
+    <Wrapper>
+      <TicketPage id={7} />
+    </Wrapper>,
+  );
+
+  expect(await screen.findByText("I need an update on order 839")).toBeInTheDocument();
+  expect(screen.getByText("was in Junk")).toBeInTheDocument();
+  expect(mocked.fetchTicket).toHaveBeenCalledWith(7, false);
+
+  await user.click(screen.getByRole("button", { name: /Generate reply/ }));
+  expect(mocked.startDraft).toHaveBeenCalledWith(7, "luna", "email");
+
+  expect(await screen.findByRole("button", { name: /GPT Luna is writing/ })).toBeDisabled();
+
+  // The page polls the draft every 2 s.
+  await waitFor(() => expect(screen.getByLabelText("Reply")).toHaveValue(readyDraft.body), { timeout: 5000 });
+  expect(screen.getByLabelText("Subject")).toHaveValue("Re: Your order #839");
+  expect(screen.getByText("Проверь срок поставки")).toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: /Send…/ }));
+  expect(mocked.sendReply).not.toHaveBeenCalled();
+  expect(screen.getByText("lien@icloud.com", { selector: "b" })).toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: /Send now/ }));
+  await waitFor(() => expect(mocked.sendReply).toHaveBeenCalledTimes(1));
+
+  const args = mocked.sendReply.mock.calls[0][0];
+
+  expect(args).toMatchObject({ id: 7, channel: "email", subject: "Re: Your order #839", body: readyDraft.body, draftId: 31 });
+  expect(args.sendKey).toMatch(/^[A-Za-z0-9_-]{8,80}$/);
+  expect(await screen.findByText(/Sent to lien@icloud.com/)).toBeInTheDocument();
+  expect(screen.getByLabelText("Reply")).toHaveValue("");
+});
+
+it("cancel closes the confirmation without sending", async () => {
+  const user = userEvent.setup();
+
+  render(
+    <Wrapper>
+      <TicketPage id={7} />
+    </Wrapper>,
+  );
+
+  await screen.findByText("I need an update on order 839");
+  await user.type(screen.getByLabelText("Reply"), "Thank you, we are on it.");
+  await user.click(screen.getByRole("button", { name: /Send…/ }));
+  await user.click(screen.getByRole("button", { name: /Cancel/ }));
+
+  expect(mocked.sendReply).not.toHaveBeenCalled();
+  expect(screen.queryByRole("button", { name: /Send now/ })).not.toBeInTheDocument();
+});
+
+it("an unknown send outcome warns and keeps the text", async () => {
+  mocked.sendReply.mockResolvedValue({ ...view(), send: { status: "unknown", sendId: 2, error: "no answer" } });
+
+  const user = userEvent.setup();
+
+  render(
+    <Wrapper>
+      <TicketPage id={7} />
+    </Wrapper>,
+  );
+
+  await screen.findByText("I need an update on order 839");
+  await user.type(screen.getByLabelText("Reply"), "Hello");
+  await user.click(screen.getByRole("button", { name: /Send…/ }));
+  await user.click(screen.getByRole("button", { name: /Send now/ }));
+
+  expect(await screen.findByText(/Check the Sent folder before sending again/)).toBeInTheDocument();
+  expect(screen.getByLabelText("Reply")).toHaveValue("Hello");
+});

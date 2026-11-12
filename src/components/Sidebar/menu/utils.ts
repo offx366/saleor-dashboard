@@ -1,3 +1,4 @@
+import { customerListPath, customerSupportPath } from "@dashboard/customers/urls";
 import { isUrlAbsolute } from "@dashboard/extensions/isUrlAbsolute";
 import { type Extension } from "@dashboard/extensions/types";
 import { ExtensionsUrls } from "@dashboard/extensions/urls";
@@ -111,6 +112,14 @@ export function isMenuActive(location: string, menuItem: SidebarMenuItem) {
     (activeUrl === orderDraftListPath || isDraftOrderDetailPage)
   ) {
     return true;
+  }
+
+  // Customers → Customers must not light up on Customers → Support inbox (it lives under /customers/support).
+  if (
+    menuUrlsToCheck.some(url => url === customerListPath) &&
+    (activeUrl === customerSupportPath || activeUrl.startsWith(`${customerSupportPath}/`))
+  ) {
+    return false;
   }
 
   if (

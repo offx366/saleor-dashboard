@@ -1,10 +1,12 @@
 import { DashboardCard } from "@dashboard/components/Card";
 import { Placeholder } from "@dashboard/components/Placeholder";
+import { customerSupportUrl } from "@dashboard/customers/urls";
 import { createFetch } from "@dashboard/legacy-sdk";
 import { Button, Input, Skeleton, Text, Textarea } from "@saleor/macaw-ui-next";
-import { ExternalLink, RefreshCw, Send } from "lucide-react";
+import { ExternalLink, Inbox, RefreshCw, Send } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { FormattedMessage, useIntl } from "react-intl";
+import { Link } from "react-router-dom";
 
 import styles from "./OrderCustomerConversations.module.css";
 
@@ -246,6 +248,14 @@ export const OrderCustomerConversations = ({
         </DashboardCard.Title>
         {!!email && (
           <DashboardCard.Toolbar>
+            <Link
+              to={customerSupportUrl(email)}
+              className={styles.conversationLink}
+              data-test-id="open-support-inbox"
+            >
+              <Inbox size={14} />
+              Open in the inbox
+            </Link>
             <Button
               variant="secondary"
               onClick={() => void loadConversations()}

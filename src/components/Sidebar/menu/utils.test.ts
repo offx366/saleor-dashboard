@@ -1,3 +1,4 @@
+import { customerListUrl, customerSupportTicketUrl, customerSupportUrl } from "@dashboard/customers/urls";
 import { type AllAppExtensionMounts } from "@dashboard/extensions/domain/app-extension-manifest-available-mounts";
 import { type Extension } from "@dashboard/extensions/types";
 import { type PermissionEnum } from "@dashboard/graphql";
@@ -174,6 +175,17 @@ describe("isMenuActive", () => {
 
     expect(isMenuActive(orderProcurementUrl(), orderMenuItem)).toBe(false);
     expect(isMenuActive(orderProcurementUrl(), procurementMenuItem)).toBe(true);
+  });
+
+  it("should highlight only Support inbox on the support pages, Customers elsewhere", () => {
+    const customersItem: SidebarMenuItem = { ...mockMenuItem, url: customerListUrl() };
+    const supportItem: SidebarMenuItem = { ...mockMenuItem, url: customerSupportUrl() };
+
+    expect(isMenuActive(customerSupportUrl(), customersItem)).toBe(false);
+    expect(isMenuActive(customerSupportUrl(), supportItem)).toBe(true);
+    expect(isMenuActive(customerSupportTicketUrl(12), customersItem)).toBe(false);
+    expect(isMenuActive(customerSupportTicketUrl(12), supportItem)).toBe(true);
+    expect(isMenuActive("/customers/VXNlcjox", customersItem)).toBe(true);
   });
 
   it("should identify Order List item as inactive when viewing a draft order details page", () => {

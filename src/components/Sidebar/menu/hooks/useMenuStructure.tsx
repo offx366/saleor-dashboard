@@ -4,8 +4,9 @@ import { collectionListUrl } from "@dashboard/collections/urls";
 import { navigationLucideIconProps } from "@dashboard/components/icons";
 import { configurationMenuUrl } from "@dashboard/configuration/urls";
 import { getConfigMenuItemsPermissions } from "@dashboard/configuration/utils";
+import { SupportInboxBadge } from "@dashboard/customers/components/SupportInbox/SupportInboxBadge";
 import { rippleNewCustomersView } from "@dashboard/customers/ripples/newCustomersView";
-import { customerListUrl } from "@dashboard/customers/urls";
+import { customerListUrl, customerSupportUrl } from "@dashboard/customers/urls";
 import { saleListUrl, voucherListUrl } from "@dashboard/discounts/urls";
 import { SidebarAppAlert } from "@dashboard/extensions/components/AppAlerts/SidebarAppAlert";
 import { useAppsAlert } from "@dashboard/extensions/components/AppAlerts/useAppsAlert";
@@ -226,22 +227,28 @@ export function useMenuStructure() {
       type: "itemGroup",
     },
     {
-      children: !isEmpty(extensions.NAVIGATION_CUSTOMERS)
-        ? [
-            {
-              label: intl.formatMessage(sectionNames.customers),
-              permissions: [
-                PermissionEnum.MANAGE_USERS,
-                PermissionEnum.MANAGE_ORDERS,
-                PermissionEnum.MANAGE_STAFF,
-              ],
-              id: "customers",
-              url: customerListUrl(),
-              type: "item",
-            },
-            ...mapToExtensionsItems(extensions.NAVIGATION_CUSTOMERS, appExtensionsHeaderItem),
-          ]
-        : undefined,
+      children: [
+        {
+          label: intl.formatMessage(sectionNames.customers),
+          permissions: [
+            PermissionEnum.MANAGE_USERS,
+            PermissionEnum.MANAGE_ORDERS,
+            PermissionEnum.MANAGE_STAFF,
+          ],
+          id: "customers",
+          url: customerListUrl(),
+          type: "item",
+        },
+        {
+          label: "Support inbox",
+          permissions: [PermissionEnum.MANAGE_ORDERS],
+          id: "customer-support",
+          url: customerSupportUrl(),
+          endAdornment: <SupportInboxBadge />,
+          type: "item",
+        },
+        ...mapToExtensionsItems(extensions.NAVIGATION_CUSTOMERS, appExtensionsHeaderItem),
+      ],
       icon: renderIcon(<CustomersIcon />),
       label: intl.formatMessage(sectionNames.customers),
       // Sidebar gating uses any-of matching, so users with only MANAGE_ORDERS
@@ -255,7 +262,7 @@ export function useMenuStructure() {
       endAdornment: <Ripple model={rippleNewCustomersView} />,
       id: "customers",
       url: customerListUrl(),
-      type: !isEmpty(extensions.NAVIGATION_CUSTOMERS) ? "itemGroup" : "item",
+      type: "itemGroup",
     },
     {
       children: [

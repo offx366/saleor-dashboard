@@ -2,6 +2,7 @@ import Wrapper from "@test/wrapper";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
+import { MemoryRouter } from "react-router-dom";
 
 import {
   OrderCustomerConversations,
@@ -109,12 +110,14 @@ describe("OrderCustomerConversations", () => {
     // Act
     render(
       <Wrapper>
+        <MemoryRouter>
         <OrderCustomerConversations
           email="customer@example.com"
           orderId="T3JkZXI6NTAx"
           orderNumber="501"
           channelSlug="default-channel"
         />
+        </MemoryRouter>
       </Wrapper>,
     );
 
@@ -149,7 +152,9 @@ describe("OrderCustomerConversations", () => {
     // Arrange & Act
     render(
       <Wrapper>
+        <MemoryRouter>
         <OrderCustomerConversations email={null} orderId={null} orderNumber={null} />
+        </MemoryRouter>
       </Wrapper>,
     );
 
@@ -167,12 +172,14 @@ describe("OrderCustomerConversations", () => {
 
     render(
       <Wrapper>
+        <MemoryRouter>
         <OrderCustomerConversations
           email="customer@example.com"
           orderId="T3JkZXI6NTAx"
           orderNumber="501"
           channelSlug="default-channel"
         />
+        </MemoryRouter>
       </Wrapper>,
     );
 
@@ -208,11 +215,13 @@ describe("OrderCustomerConversations", () => {
 
     render(
       <Wrapper>
+        <MemoryRouter>
         <OrderCustomerConversations
           email="customer@example.com"
           orderId="T3JkZXI6NTAx"
           orderNumber="501"
         />
+        </MemoryRouter>
       </Wrapper>,
     );
 

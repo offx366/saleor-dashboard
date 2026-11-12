@@ -17,12 +17,16 @@ import {
   type CustomerListUrlQueryParams,
   CustomerListUrlSortField,
   customerPath,
+  customerSupportPath,
+  customerSupportTicketPath,
   type CustomerUrlQueryParams,
 } from "./urls";
 import CustomerAddressesViewComponent from "./views/CustomerAddresses";
 import CustomerCreateView from "./views/CustomerCreate";
 import CustomerDetailsViewComponent from "./views/CustomerDetails";
 import CustomerListViewComponent from "./views/CustomerList";
+import SupportInboxView from "./views/SupportInbox";
+import SupportTicketView from "./views/SupportTicket";
 
 const CustomerListView = () => {
   const qs = parseQs(location.search.substr(1)) as any;
@@ -78,6 +82,18 @@ export const CustomerSection = () => {
           permissions={[PermissionEnum.MANAGE_USERS]}
           path={customerAddPath}
           component={CustomerCreateView}
+        />
+        <SectionRoute
+          exact
+          permissions={[PermissionEnum.MANAGE_ORDERS]}
+          path={customerSupportPath}
+          component={SupportInboxView}
+        />
+        <SectionRoute
+          exact
+          permissions={[PermissionEnum.MANAGE_ORDERS]}
+          path={customerSupportTicketPath(":id")}
+          component={SupportTicketView}
         />
         <Route path={customerAddressesPath(":id")} component={CustomerAddressesView} />
         <Route path={customerPath(":id")} component={CustomerDetailsView} />
