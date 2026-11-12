@@ -480,6 +480,40 @@
   border-top: 1px solid var(--mu-colors-border-default1);
 }
 
+.instructionRow {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.instruction {
+  flex: 1;
+  height: 38px;
+  border-color: color-mix(in srgb, #7c5cd6 45%, var(--mu-colors-border-default1));
+  font-size: 14px;
+}
+
+.quick {
+  height: 28px;
+  padding: 0 11px;
+  border: 1px solid color-mix(in srgb, #7c5cd6 35%, var(--mu-colors-border-default1));
+  border-radius: 14px;
+  background: color-mix(in srgb, #7c5cd6 7%, var(--mu-colors-background-default1));
+  color: var(--mu-colors-text-default1);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.quick:hover:not(:disabled) {
+  background: color-mix(in srgb, #7c5cd6 15%, var(--mu-colors-background-default1));
+}
+
+.quick:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .subjectInput {
   width: 100%;
 }

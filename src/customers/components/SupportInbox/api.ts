@@ -136,6 +136,8 @@ export interface Draft {
   subject: string;
   body: string;
   ownerNote: string;
+  instruction: string;
+  baseBody: string;
   suggestStatus: string | null;
   error: string | null;
   by: string | null;
@@ -183,6 +185,7 @@ export interface TicketView {
   replyOptions: {
     email: { to: string; from: string; subject: string } | null;
     chats: Array<{ conversationId: number; url: string }>;
+    preferred?: ReplyChannel;
   };
   drafts: Draft[];
   sends: SendRow[];
@@ -258,8 +261,14 @@ export const setStatus = (id: number, status: ManualStatus): Promise<TicketView>
 export const linkOrder = (id: number, orderNumber: number | null): Promise<TicketView> =>
   call<TicketView>("support-link-order", { id, orderNumber });
 
-export const startDraft = async (id: number, engine: Engine, channel: ReplyChannel): Promise<Draft> =>
-  (await call<{ draft: Draft }>("support-draft", { id, engine, channel })).draft;
+export const startDraft = async (
+  id: number,
+  engine: Engine,
+  channel: ReplyChannel,
+  instruction = "",
+  baseBody = "",
+): Promise<Draft> =>
+  (await call<{ draft: Draft }>("support-draft", { id, engine, channel, instruction, baseBody })).draft;
 
 export const getDraft = async (draftId: number): Promise<Draft> =>
   (await call<{ draft: Draft }>("support-draft-get", { draftId })).draft;

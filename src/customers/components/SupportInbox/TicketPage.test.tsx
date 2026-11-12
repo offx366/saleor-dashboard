@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 
 import * as api from "./api";
-import { TicketPage } from "./TicketPage";
+import { QUICK_INSTRUCTIONS, TicketPage } from "./TicketPage";
 
 jest.mock("@dashboard/components/AppLayout/TopNav", () => ({
   TopNav: ({ title, children }: { title: ReactNode; children?: ReactNode }) => (
@@ -94,6 +94,8 @@ const readyDraft: api.Draft = {
   subject: "Re: Your order #839",
   body: "Hello Lienisdey, your order #839 is waiting for the item from our supplier.",
   ownerNote: "Проверь срок поставки",
+  instruction: "",
+  baseBody: "",
   suggestStatus: "waiting_customer",
   error: null,
   by: "owner@shop",
@@ -125,7 +127,7 @@ it("an AI draft lands in the box and nothing is sent until Send now is confirmed
   expect(mocked.fetchTicket).toHaveBeenCalledWith(7, false);
 
   await user.click(screen.getByRole("button", { name: /Generate reply/ }));
-  expect(mocked.startDraft).toHaveBeenCalledWith(7, "luna", "email");
+  expect(mocked.startDraft).toHaveBeenCalledWith(7, "luna", "email", "", "");
 
   expect(await screen.findByRole("button", { name: /GPT Luna is writing/ })).toBeDisabled();
 
@@ -185,4 +187,47 @@ it("an unknown send outcome warns and keeps the text", async () => {
 
   expect(await screen.findByText(/Check the Sent folder before sending again/)).toBeInTheDocument();
   expect(screen.getByLabelText("Reply")).toHaveValue("Hello");
+});
+
+it("the owner's own instruction, a quick prompt and the text in the box go to the AI", async () => {
+  const user = userEvent.setup();
+
+  render(
+    <Wrapper>
+      <TicketPage id={7} />
+    </Wrapper>,
+  );
+
+  await screen.findByText("I need an update on order 839");
+  await user.type(screen.getByLabelText("What should the reply say"), "скажи что заказ отправлен{Enter}");
+  expect(mocked.startDraft).toHaveBeenLastCalledWith(7, "luna", "email", "скажи что заказ отправлен", "");
+
+  await waitFor(() => expect(screen.getByLabelText("Reply")).toHaveValue(readyDraft.body), { timeout: 5000 });
+  await user.click(screen.getByRole("button", { name: "Shorter, warmer" }));
+
+  const shorter = QUICK_INSTRUCTIONS.find(item => item.label === "Shorter, warmer")!.text;
+
+  expect(mocked.startDraft).toHaveBeenLastCalledWith(7, "luna", "email", shorter, readyDraft.body);
+  expect(mocked.sendReply).not.toHaveBeenCalled();
+});
+
+it("a chat-only ticket answers in the chat by default", async () => {
+  mocked.fetchTicket.mockResolvedValue({
+    ...view(),
+    replyOptions: {
+      email: { to: "lien@icloud.com", from: "info@globalhealingweb.com", subject: "Your message to GlobalHealingWeb" },
+      chats: [{ conversationId: 320, url: "https://chat.example/320" }],
+      preferred: "chat",
+    },
+  });
+
+  render(
+    <Wrapper>
+      <TicketPage id={7} />
+    </Wrapper>,
+  );
+
+  await screen.findByText("I need an update on order 839");
+  expect(screen.getByLabelText("Reply through")).toHaveValue("chat:320");
+  expect(screen.queryByLabelText("Subject")).not.toBeInTheDocument();
 });

@@ -58,6 +58,16 @@ const EVENT_LABELS: Record<string, string> = {
 
 type Notice = { tone: "ok" | "error" | "warn"; text: string } | null;
 
+/** One click: the AI writes the reply this way (the owner can also type any instruction, in any language). */
+export const QUICK_INSTRUCTIONS: Array<{ label: string; text: string }> = [
+  { label: "Order shipped", text: "Tell the customer the order has been shipped; give the tracking number and link if the data has one." },
+  { label: "Sorry for the delay", text: "Apologise for the delay, explain the reason simply and say what happens next." },
+  { label: "Ask for a photo", text: "Ask for photos of what the customer received: the item, its label and the parcel." },
+  { label: "Confirm the address", text: "Ask the customer to confirm the full delivery address with apartment number and phone." },
+  { label: "Offer a refund", text: "Offer a full refund for the order as one of the options." },
+  { label: "Shorter, warmer", text: "Make the reply shorter and warmer." },
+];
+
 const savedEngine = (): Engine => {
   try {
     return window.localStorage.getItem(ENGINE_KEY) === "hermes" ? "hermes" : "luna";
@@ -215,6 +225,8 @@ export const TicketPage = ({ id }: { id: number }): JSX.Element => {
   const [undoBody, setUndoBody] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [engine, setEngine] = useState<Engine>(savedEngine);
+  const [instruction, setInstruction] = useState("");
+  const [rewrite, setRewrite] = useState(true);
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [sendKey, setSendKey] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
@@ -235,7 +247,7 @@ export const TicketPage = ({ id }: { id: number }): JSX.Element => {
 
     const chats = next.replyOptions.chats;
 
-    setChannel(next.replyOptions.email ? "email" : "chat");
+    setChannel(next.replyOptions.preferred ?? (next.replyOptions.email ? "email" : "chat"));
     setConversationId(chats.length ? chats[chats.length - 1].conversationId : null);
     setSubject(next.replyOptions.email?.subject ?? "");
 
@@ -372,7 +384,7 @@ export const TicketPage = ({ id }: { id: number }): JSX.Element => {
 
   const mark = (status: ManualStatus, done: string): Promise<void> => act(() => setStatus(id, status), done);
 
-  const generate = async (): Promise<void> => {
+  const generate = async (text: string = instruction): Promise<void> => {
     setNotice(null);
 
     try {
@@ -382,8 +394,10 @@ export const TicketPage = ({ id }: { id: number }): JSX.Element => {
     }
 
     try {
+      const base = rewrite && body.trim() ? body : "";
+
       editVersion.current = 0;
-      setDraft(await startDraft(id, engine, channel));
+      setDraft(await startDraft(id, engine, channel, text.trim(), base));
     } catch (reason) {
       setNotice({ tone: "error", text: reason instanceof Error ? reason.message : String(reason) });
     }
@@ -584,6 +598,43 @@ export const TicketPage = ({ id }: { id: number }): JSX.Element => {
             </div>
 
             <div className={styles.composer}>
+              <div className={styles.instructionRow}>
+                <input
+                  className={`${styles.input} ${styles.instruction}`}
+                  aria-label="What should the reply say"
+                  placeholder="What should the reply say? e.g. «заказ отправлен, трек будет завтра» — any language, then Enter"
+                  maxLength={2000}
+                  value={instruction}
+                  disabled={pending}
+                  onChange={event => setInstruction(event.target.value)}
+                  onKeyDown={event => {
+                    if (event.key === "Enter" && !pending && !sending) {
+                      event.preventDefault();
+                      void generate();
+                    }
+                  }}
+                />
+                {instruction && !pending && (
+                  <Button variant="tertiary" size="small" onClick={() => setInstruction("")} icon={<X size={14} />} aria-label="Clear the instruction" />
+                )}
+              </div>
+              <div className={styles.row}>
+                {QUICK_INSTRUCTIONS.map(item => (
+                  <button
+                    key={item.label}
+                    type="button"
+                    className={styles.quick}
+                    disabled={pending || sending}
+                    title={item.text}
+                    onClick={() => {
+                      setInstruction(item.text);
+                      void generate(item.text);
+                    }}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
               <div className={styles.row}>
                 <Button variant="secondary" disabled={pending || sending} onClick={() => void generate()} icon={<Sparkles size={16} />}>
                   {pending ? `${ENGINE_NAMES[draft?.engine ?? engine]} is writing…` : body.trim() ? "Generate again" : "Generate reply"}
@@ -598,6 +649,12 @@ export const TicketPage = ({ id }: { id: number }): JSX.Element => {
                   <option value="luna">GPT Luna · fast, sticks to the facts</option>
                   <option value="hermes">Hermes · knows the shop, slower</option>
                 </select>
+                {body.trim() && !pending && (
+                  <label className={styles.hint} style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
+                    <input type="checkbox" checked={rewrite} onChange={event => setRewrite(event.target.checked)} />
+                    rewrite the text in the box
+                  </label>
+                )}
                 {undoBody !== null && (
                   <Button variant="tertiary" size="small" onClick={() => { setBody(undoBody); setUndoBody(null); }} icon={<Undo2 size={14} />}>
                     Back to my text
@@ -631,6 +688,7 @@ export const TicketPage = ({ id }: { id: number }): JSX.Element => {
               {draft && draft.status !== "pending" && draft.ownerNote && draft.engine !== "manual" && (
                 <div className={styles.aiNote}>
                   <b>✦ {ENGINE_NAMES[draft.engine]} · for you</b>
+                  {draft.instruction && <span className={styles.hint}>By your instruction: «{draft.instruction}»</span>}
                   <span>{draft.ownerNote}</span>
                   {draft.suggestStatus === "resolved" && <span>Suggests closing the ticket after this reply.</span>}
                 </div>
