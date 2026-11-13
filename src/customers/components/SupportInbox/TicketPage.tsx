@@ -246,7 +246,14 @@ export const TicketPage = ({ id }: { id: number }): JSX.Element => {
   const [rewrite, setRewrite] = useState(true);
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [sendKey, setSendKey] = useState<string | null>(null);
-  const [images, setImages] = useState<ReplyImage[]>([]);
+  const [images, setImagesState] = useState<ReplyImage[]>([]);
+  const imagesRef = useRef<ReplyImage[]>([]);
+  const setImages = (next: ReplyImage[] | ((current: ReplyImage[]) => ReplyImage[])): void => {
+    const value = typeof next === "function" ? next(imagesRef.current) : next;
+
+    imagesRef.current = value;
+    setImagesState(value);
+  };
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement | null>(null);
   const [sending, setSending] = useState(false);
@@ -433,8 +440,10 @@ export const TicketPage = ({ id }: { id: number }): JSX.Element => {
       return;
     }
 
-    const result = await addImages(images, files);
+    // Read the latest list (two quick pastes must not overwrite each other).
+    const result = await addImages(imagesRef.current, files);
 
+    imagesRef.current = result.images;
     setImages(result.images);
 
     if (result.refused.length) {
