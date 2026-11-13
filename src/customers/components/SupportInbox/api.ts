@@ -94,6 +94,7 @@ export interface Message {
   conversationId: number | null;
   text: string;
   full: string | null;
+  attachments?: Array<{ name: string; type: string; size?: number; url?: string; thumb?: string }>;
 }
 
 export interface OrderLine {
@@ -293,6 +294,7 @@ export const sendReply = async (args: {
   conversationId: number | null;
   draftId: number | null;
   sendKey: string;
+  attachments?: Array<{ filename: string; contentBase64: string }>;
 }): Promise<SendResult> => {
   try {
     return await call<SendResult>("support-send", args);

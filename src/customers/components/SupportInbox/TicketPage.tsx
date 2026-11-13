@@ -1,7 +1,7 @@
 import { TopNav } from "@dashboard/components/AppLayout/TopNav";
 import { orderUrl } from "@dashboard/orders/urls";
 import { Button, Skeleton } from "@saleor/macaw-ui-next";
-import { Check, ExternalLink, Send, Sparkles, Undo2, X } from "lucide-react";
+import { Check, ExternalLink, ImagePlus, Paperclip, Send, Sparkles, Undo2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -24,6 +24,7 @@ import {
   startDraft,
   type TicketView,
 } from "./api";
+import { addImages, formatBytes, MAX_IMAGES, type ReplyImage, toAttachments } from "./images";
 import styles from "./SupportInbox.module.css";
 import {
   CHANNEL_LABELS,
@@ -94,6 +95,22 @@ const MessageBubble = ({ message, name, showSubject }: { message: Message; name:
           <span>{formatAt(message.at)}</span>
         </div>
         <div className={styles.msgText}>{full && message.full ? message.full : message.text}</div>
+        {!!message.attachments?.length && (
+          <div className={styles.attachRow}>
+            {message.attachments.map((file, index) =>
+              file.url ? (
+                <a key={index} href={file.url} target="_blank" rel="noreferrer" title={file.name}>
+                  <img className={styles.attachThumb} src={file.thumb || file.url} alt={file.name} />
+                </a>
+              ) : (
+                <span key={index} className={styles.tag}>
+                  <Paperclip size={11} /> {file.name}
+                  {file.size ? ` · ${formatBytes(file.size)}` : ""}
+                </span>
+              ),
+            )}
+          </div>
+        )}
         {message.full && (
           <button type="button" className={styles.linkButton} onClick={() => setFull(value => !value)}>
             {full ? "Hide the quoted history" : "Show the whole email"}
@@ -229,6 +246,9 @@ export const TicketPage = ({ id }: { id: number }): JSX.Element => {
   const [rewrite, setRewrite] = useState(true);
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [sendKey, setSendKey] = useState<string | null>(null);
+  const [images, setImages] = useState<ReplyImage[]>([]);
+  const [dragging, setDragging] = useState(false);
+  const fileInput = useRef<HTMLInputElement | null>(null);
   const [sending, setSending] = useState(false);
   const initialised = useRef(false);
   const editVersion = useRef(0);
@@ -408,6 +428,20 @@ export const TicketPage = ({ id }: { id: number }): JSX.Element => {
     setter(value);
   };
 
+  const attach = async (files: File[]): Promise<void> => {
+    if (!files.length) {
+      return;
+    }
+
+    const result = await addImages(images, files);
+
+    setImages(result.images);
+
+    if (result.refused.length) {
+      setNotice({ tone: "warn", text: `Not attached: ${result.refused.join("; ")}` });
+    }
+  };
+
   const send = async (): Promise<void> => {
     if (!sendKey || !view) {
       return;
@@ -425,6 +459,7 @@ export const TicketPage = ({ id }: { id: number }): JSX.Element => {
         conversationId: channel === "chat" ? conversationId : null,
         draftId: draft && draft.status !== "pending" ? draft.id : null,
         sendKey,
+        attachments: images.length ? toAttachments(images) : undefined,
       });
 
       if (result.ticket) {
@@ -434,8 +469,12 @@ export const TicketPage = ({ id }: { id: number }): JSX.Element => {
       const status = result.send.status;
 
       if (status === "sent") {
-        setNotice({ tone: "ok", text: `Sent to ${recipient}. The ticket now waits for the customer.` });
+        setNotice({
+          tone: "ok",
+          text: `Sent to ${recipient}${images.length ? ` with ${images.length} image(s)` : ""}. The ticket now waits for the customer.`,
+        });
         setBody("");
+        setImages([]);
         setUndoBody(null);
         setDraft(null);
         editVersion.current = 0;
@@ -597,7 +636,26 @@ export const TicketPage = ({ id }: { id: number }): JSX.Element => {
               )}
             </div>
 
-            <div className={styles.composer}>
+            <div
+              className={`${styles.composer} ${dragging ? styles.dropping : ""}`}
+              onDragOver={event => {
+                if (Array.from(event.dataTransfer?.types ?? []).includes("Files")) {
+                  event.preventDefault();
+                  setDragging(true);
+                }
+              }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={event => {
+                setDragging(false);
+
+                const files = Array.from(event.dataTransfer?.files ?? []);
+
+                if (files.length) {
+                  event.preventDefault();
+                  void attach(files);
+                }
+              }}
+            >
               <div className={styles.instructionRow}>
                 <input
                   className={`${styles.input} ${styles.instruction}`}
@@ -647,7 +705,7 @@ export const TicketPage = ({ id }: { id: number }): JSX.Element => {
                   onChange={event => setEngine(event.target.value as Engine)}
                 >
                   <option value="luna">GPT Luna · fast, sticks to the facts</option>
-                  <option value="hermes">Hermes · knows the shop, slower</option>
+                  <option value="hermes">Hermes · knows the shop, searches the web</option>
                 </select>
                 {body.trim() && !pending && (
                   <label className={styles.hint} style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
@@ -725,7 +783,53 @@ export const TicketPage = ({ id }: { id: number }): JSX.Element => {
                 value={body}
                 disabled={pending}
                 onChange={event => edit(setBody)(event.target.value)}
+                onPaste={event => {
+                  const files = Array.from(event.clipboardData?.files ?? []).filter(file => file.type.startsWith("image/"));
+
+                  if (files.length) {
+                    event.preventDefault();
+                    void attach(files);
+                  }
+                }}
               />
+              <div className={styles.row}>
+                <input
+                  ref={fileInput}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/heic,image/*"
+                  multiple
+                  hidden
+                  aria-label="Attach images"
+                  onChange={event => {
+                    void attach(Array.from(event.target.files ?? []));
+                    event.target.value = "";
+                  }}
+                />
+                <Button
+                  variant="tertiary"
+                  size="small"
+                  disabled={sending || images.length >= MAX_IMAGES}
+                  onClick={() => fileInput.current?.click()}
+                  icon={<ImagePlus size={15} />}
+                >
+                  Add images
+                </Button>
+                <span className={styles.hint}>
+                  {images.length ? `${images.length} of ${MAX_IMAGES}` : "or paste (Ctrl+V) / drop them here · up to 5"}
+                </span>
+                {images.map(image => (
+                  <span key={image.id} className={styles.imageChip} title={`${image.name} · ${formatBytes(image.size)}`}>
+                    <img src={image.dataUrl} alt={image.name} />
+                    <button
+                      type="button"
+                      aria-label={`Remove ${image.name}`}
+                      onClick={() => setImages(current => current.filter(item => item.id !== image.id))}
+                    >
+                      <X size={12} />
+                    </button>
+                  </span>
+                ))}
+              </div>
 
               {sendKey ? (
                 <div className={styles.confirm}>
@@ -734,6 +838,11 @@ export const TicketPage = ({ id }: { id: number }): JSX.Element => {
                     {channel === "email" ? (
                       <>
                         {" "}from <b>{sender}</b>
+                      </>
+                    ) : null}
+                    {images.length ? (
+                      <>
+                        {" "}with <b>{images.length} image(s)</b>
                       </>
                     ) : null}
                     ?

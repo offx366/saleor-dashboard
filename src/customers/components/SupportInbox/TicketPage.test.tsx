@@ -231,3 +231,30 @@ it("a chat-only ticket answers in the chat by default", async () => {
   expect(screen.getByLabelText("Reply through")).toHaveValue("chat:320");
   expect(screen.queryByLabelText("Subject")).not.toBeInTheDocument();
 });
+
+it("attached images go out with the reply, only after Send now", async () => {
+  const user = userEvent.setup();
+
+  render(
+    <Wrapper>
+      <TicketPage id={7} />
+    </Wrapper>,
+  );
+
+  await screen.findByText("I need an update on order 839");
+
+  const png = new File([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 0, 0])], "label.png", { type: "image/png" });
+
+  await user.upload(screen.getByLabelText("Attach images"), png);
+  expect(await screen.findByAltText("label.png")).toBeInTheDocument();
+  await user.type(screen.getByLabelText("Reply"), "Here is the label.");
+  await user.click(screen.getByRole("button", { name: /Send…/ }));
+  expect(screen.getByText("1 image(s)")).toBeInTheDocument();
+  expect(mocked.sendReply).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: /Send now/ }));
+  await waitFor(() => expect(mocked.sendReply).toHaveBeenCalledTimes(1));
+
+  const args = mocked.sendReply.mock.calls[0][0];
+
+  expect(args.attachments).toEqual([{ filename: "label.png", contentBase64: "iVBORw0KGgoAAA==" }]);
+});
