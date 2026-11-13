@@ -88,7 +88,7 @@ const view = (): api.TicketView => ({
 const readyDraft: api.Draft = {
   id: 31,
   ticketId: 7,
-  engine: "luna",
+  engine: "terra",
   status: "ready",
   channel: "email",
   subject: "Re: Your order #839",
@@ -127,9 +127,9 @@ it("an AI draft lands in the box and nothing is sent until Send now is confirmed
   expect(mocked.fetchTicket).toHaveBeenCalledWith(7, false);
 
   await user.click(screen.getByRole("button", { name: /Generate reply/ }));
-  expect(mocked.startDraft).toHaveBeenCalledWith(7, "luna", "email", "", "");
+  expect(mocked.startDraft).toHaveBeenCalledWith(7, "terra", "email", "", "");
 
-  expect(await screen.findByRole("button", { name: /GPT Luna is writing/ })).toBeDisabled();
+  expect(await screen.findByRole("button", { name: /GPT-6.1 Terra is writing/ })).toBeDisabled();
 
   // The page polls the draft every 2 s.
   await waitFor(() => expect(screen.getByLabelText("Reply")).toHaveValue(readyDraft.body), { timeout: 5000 });
@@ -200,14 +200,14 @@ it("the owner's own instruction, a quick prompt and the text in the box go to th
 
   await screen.findByText("I need an update on order 839");
   await user.type(screen.getByLabelText("What should the reply say"), "скажи что заказ отправлен{Enter}");
-  expect(mocked.startDraft).toHaveBeenLastCalledWith(7, "luna", "email", "скажи что заказ отправлен", "");
+  expect(mocked.startDraft).toHaveBeenLastCalledWith(7, "terra", "email", "скажи что заказ отправлен", "");
 
   await waitFor(() => expect(screen.getByLabelText("Reply")).toHaveValue(readyDraft.body), { timeout: 5000 });
   await user.click(screen.getByRole("button", { name: "Shorter, warmer" }));
 
   const shorter = QUICK_INSTRUCTIONS.find(item => item.label === "Shorter, warmer")!.text;
 
-  expect(mocked.startDraft).toHaveBeenLastCalledWith(7, "luna", "email", shorter, readyDraft.body);
+  expect(mocked.startDraft).toHaveBeenLastCalledWith(7, "terra", "email", shorter, readyDraft.body);
   expect(mocked.sendReply).not.toHaveBeenCalled();
 });
 

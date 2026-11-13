@@ -39,7 +39,12 @@ import {
 } from "./utils";
 
 const ENGINE_KEY = "support-inbox-engine";
-const ENGINE_NAMES: Record<Engine | "manual", string> = { luna: "GPT Luna", hermes: "Hermes", manual: "You" };
+const ENGINE_NAMES: Record<Engine | "luna" | "manual", string> = {
+  terra: "GPT-6.1 Terra",
+  luna: "GPT-6.1 Terra",
+  hermes: "Hermes",
+  manual: "You",
+};
 const SENT_BY: Record<string, string> = { you: "you", hermes: "Hermes", support: "support", bot: "bot" };
 const POLL_MS = 2000;
 const POLL_LIMIT = 150;
@@ -71,9 +76,9 @@ export const QUICK_INSTRUCTIONS: Array<{ label: string; text: string }> = [
 
 const savedEngine = (): Engine => {
   try {
-    return window.localStorage.getItem(ENGINE_KEY) === "hermes" ? "hermes" : "luna";
+    return window.localStorage.getItem(ENGINE_KEY) === "hermes" ? "hermes" : "terra";
   } catch {
-    return "luna";
+    return "terra";
   }
 };
 
@@ -315,7 +320,7 @@ export const TicketPage = ({ id }: { id: number }): JSX.Element => {
     };
   }, [id, apply]);
 
-  // Poll a draft that Luna/Hermes is still writing.
+  // Poll a draft that Terra/Hermes is still writing.
   useEffect(function pollTheDraftWhileItIsWritten() {
     if (!draft || draft.status !== "pending") {
       return;
@@ -722,7 +727,7 @@ export const TicketPage = ({ id }: { id: number }): JSX.Element => {
                   disabled={pending}
                   onChange={event => setEngine(event.target.value as Engine)}
                 >
-                  <option value="luna">GPT Luna · fast, sticks to the facts</option>
+                  <option value="terra">GPT-6.1 Terra · xhigh, the best answers</option>
                   <option value="hermes">Hermes · knows the shop, searches the web</option>
                 </select>
                 {body.trim() && !pending && (
