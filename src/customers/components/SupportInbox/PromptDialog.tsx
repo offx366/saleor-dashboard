@@ -6,7 +6,7 @@ import { fetchPrompt, type PromptInfo, restorePrompt, savePrompt, type Shop, SHO
 import styles from "./SupportInbox.module.css";
 import { formatAt } from "./utils";
 
-/** The owner's reply prompt per shop: Luna and Hermes get it with the conversation and the order facts. */
+/** The owner's reply prompt per shop: Terra and Hermes get it with the conversation and the order facts. */
 export const PromptDialog = ({ onClose }: { onClose: () => void }): JSX.Element => {
   const [shop, setShop] = useState<Shop>("ghw");
   const [info, setInfo] = useState<PromptInfo | null>(null);
@@ -91,7 +91,7 @@ export const PromptDialog = ({ onClose }: { onClose: () => void }): JSX.Element 
           <Button variant="tertiary" onClick={onClose} icon={<X size={16} />} aria-label="Close" />
         </div>
         <div className={styles.hint}>
-          GPT Luna and Hermes read this text together with the whole conversation and the real order data: items,
+          GPT-6.1 Terra and Hermes read this text together with the whole conversation and the real order data: items,
           payment, shipping, tracking and buying status. How a parcel travels (hub, box) is shown to them as internal
           and stays out of the reply. Every saved version is kept.
         </div>

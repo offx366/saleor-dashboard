@@ -672,3 +672,54 @@
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 13px;
 }
+
+/* ---------- images in replies */
+
+.dropping {
+  outline: 2px dashed var(--mu-colors-border-accent1);
+  outline-offset: -6px;
+}
+
+.imageChip {
+  position: relative;
+  display: inline-flex;
+  width: 52px;
+  height: 52px;
+  border: 1px solid var(--mu-colors-border-default1);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--mu-colors-background-default2);
+}
+
+.imageChip img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.imageChip button {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: inline-flex;
+  padding: 2px;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 55%);
+  color: #fff;
+  cursor: pointer;
+}
+
+.attachRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.attachThumb {
+  width: 96px;
+  height: 96px;
+  border-radius: 8px;
+  object-fit: cover;
+  border: 1px solid var(--mu-colors-border-default1);
+}

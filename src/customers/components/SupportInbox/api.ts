@@ -7,7 +7,9 @@ const authenticatedFetch = createFetch({ refreshOnUnauthorized: false });
 export type TicketStatus = "new" | "waiting_us" | "waiting_customer" | "resolved" | "spam";
 export type Shop = "ghw" | "rus";
 export type Kind = "customer" | "partner" | "spam" | "unknown";
-export type Engine = "luna" | "hermes";
+export type Engine = "terra" | "hermes";
+/** Drafts written before 13.11 may still say "luna". */
+export type DraftEngine = Engine | "luna" | "manual";
 export type ReplyChannel = "email" | "chat";
 
 export const SHOP_NAMES: Record<Shop, string> = { ghw: "GlobalHealingWeb", rus: "RusLibrary" };
@@ -94,6 +96,7 @@ export interface Message {
   conversationId: number | null;
   text: string;
   full: string | null;
+  attachments?: Array<{ name: string; type: string; size?: number; url?: string; thumb?: string }>;
 }
 
 export interface OrderLine {
@@ -130,7 +133,7 @@ export type DraftStatus = "pending" | "ready" | "failed" | "edited" | "sent" | "
 export interface Draft {
   id: number;
   ticketId: number;
-  engine: Engine | "manual";
+  engine: DraftEngine;
   status: DraftStatus;
   channel: ReplyChannel | null;
   subject: string;
@@ -293,6 +296,7 @@ export const sendReply = async (args: {
   conversationId: number | null;
   draftId: number | null;
   sendKey: string;
+  attachments?: Array<{ filename: string; contentBase64: string }>;
 }): Promise<SendResult> => {
   try {
     return await call<SendResult>("support-send", args);

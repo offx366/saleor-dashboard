@@ -1,5 +1,5 @@
 import Wrapper from "@test/wrapper";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 
@@ -88,7 +88,7 @@ const view = (): api.TicketView => ({
 const readyDraft: api.Draft = {
   id: 31,
   ticketId: 7,
-  engine: "luna",
+  engine: "terra",
   status: "ready",
   channel: "email",
   subject: "Re: Your order #839",
@@ -127,9 +127,9 @@ it("an AI draft lands in the box and nothing is sent until Send now is confirmed
   expect(mocked.fetchTicket).toHaveBeenCalledWith(7, false);
 
   await user.click(screen.getByRole("button", { name: /Generate reply/ }));
-  expect(mocked.startDraft).toHaveBeenCalledWith(7, "luna", "email", "", "");
+  expect(mocked.startDraft).toHaveBeenCalledWith(7, "terra", "email", "", "");
 
-  expect(await screen.findByRole("button", { name: /GPT Luna is writing/ })).toBeDisabled();
+  expect(await screen.findByRole("button", { name: /GPT-6.1 Terra is writing/ })).toBeDisabled();
 
   // The page polls the draft every 2 s.
   await waitFor(() => expect(screen.getByLabelText("Reply")).toHaveValue(readyDraft.body), { timeout: 5000 });
@@ -200,14 +200,14 @@ it("the owner's own instruction, a quick prompt and the text in the box go to th
 
   await screen.findByText("I need an update on order 839");
   await user.type(screen.getByLabelText("What should the reply say"), "скажи что заказ отправлен{Enter}");
-  expect(mocked.startDraft).toHaveBeenLastCalledWith(7, "luna", "email", "скажи что заказ отправлен", "");
+  expect(mocked.startDraft).toHaveBeenLastCalledWith(7, "terra", "email", "скажи что заказ отправлен", "");
 
   await waitFor(() => expect(screen.getByLabelText("Reply")).toHaveValue(readyDraft.body), { timeout: 5000 });
   await user.click(screen.getByRole("button", { name: "Shorter, warmer" }));
 
   const shorter = QUICK_INSTRUCTIONS.find(item => item.label === "Shorter, warmer")!.text;
 
-  expect(mocked.startDraft).toHaveBeenLastCalledWith(7, "luna", "email", shorter, readyDraft.body);
+  expect(mocked.startDraft).toHaveBeenLastCalledWith(7, "terra", "email", shorter, readyDraft.body);
   expect(mocked.sendReply).not.toHaveBeenCalled();
 });
 
@@ -230,4 +230,51 @@ it("a chat-only ticket answers in the chat by default", async () => {
   await screen.findByText("I need an update on order 839");
   expect(screen.getByLabelText("Reply through")).toHaveValue("chat:320");
   expect(screen.queryByLabelText("Subject")).not.toBeInTheDocument();
+});
+
+it("attached images go out with the reply, only after Send now", async () => {
+  const user = userEvent.setup();
+
+  render(
+    <Wrapper>
+      <TicketPage id={7} />
+    </Wrapper>,
+  );
+
+  await screen.findByText("I need an update on order 839");
+
+  const png = new File([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 0, 0])], "label.png", { type: "image/png" });
+
+  await user.upload(screen.getByLabelText("Attach images"), png);
+  expect(await screen.findByAltText("label.png")).toBeInTheDocument();
+  await user.type(screen.getByLabelText("Reply"), "Here is the label.");
+  await user.click(screen.getByRole("button", { name: /Send…/ }));
+  expect(screen.getByText("1 image(s)")).toBeInTheDocument();
+  expect(mocked.sendReply).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: /Send now/ }));
+  await waitFor(() => expect(mocked.sendReply).toHaveBeenCalledTimes(1));
+
+  const args = mocked.sendReply.mock.calls[0][0];
+
+  expect(args.attachments).toEqual([{ filename: "label.png", contentBase64: "iVBORw0KGgoAAA==" }]);
+});
+
+it("Ctrl+V of a screenshot attaches it, also when only clipboard items carry it", async () => {
+  render(
+    <Wrapper>
+      <TicketPage id={7} />
+    </Wrapper>,
+  );
+
+  await screen.findByText("I need an update on order 839");
+
+  const shot = new File([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])], "image.png", { type: "image/png" });
+  const clipboardData = {
+    files: [],
+    items: [{ kind: "file", type: "image/png", getAsFile: () => shot }],
+  };
+
+  fireEvent.paste(screen.getByLabelText("What should the reply say"), { clipboardData });
+  expect(await screen.findByAltText("image.png")).toBeInTheDocument();
+  expect(mocked.sendReply).not.toHaveBeenCalled();
 });
