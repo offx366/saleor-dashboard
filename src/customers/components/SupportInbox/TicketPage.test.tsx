@@ -21,6 +21,7 @@ jest.mock("./api", () => {
   return {
     ...actual,
     fetchTicket: jest.fn(),
+    fetchAttachment: jest.fn(),
     startDraft: jest.fn(),
     getDraft: jest.fn(),
     saveDraft: jest.fn(),
@@ -277,4 +278,31 @@ it("Ctrl+V of a screenshot attaches it, also when only clipboard items carry it"
   fireEvent.paste(screen.getByLabelText("What should the reply say"), { clipboardData });
   expect(await screen.findByAltText("image.png")).toBeInTheDocument();
   expect(mocked.sendReply).not.toHaveBeenCalled();
+});
+
+it("a customer's email screenshots show in the thread, a PDF as a link", async () => {
+  const withFiles = view();
+
+  withFiles.messages[0].attachments = [
+    { name: "cart.png", type: "image/png", size: 20480, file: `${"a".repeat(64)}.png` },
+    { name: "invoice.pdf", type: "application/pdf", size: 9000, file: `${"b".repeat(64)}.pdf` },
+  ];
+  mocked.fetchTicket.mockResolvedValue(withFiles);
+  mocked.fetchAttachment.mockResolvedValue(new Blob(["x"], { type: "image/png" }));
+
+  const createObjectURL = jest.fn(() => "blob:preview");
+
+  Object.assign(URL, { createObjectURL, revokeObjectURL: jest.fn() });
+
+  render(
+    <Wrapper>
+      <TicketPage id={7} />
+    </Wrapper>,
+  );
+
+  const image = await screen.findByAltText("cart.png");
+
+  expect(image).toHaveAttribute("src", "blob:preview");
+  expect(mocked.fetchAttachment).toHaveBeenCalledWith("email:<a>", `${"a".repeat(64)}.png`);
+  expect(await screen.findByText(/invoice\.pdf/)).toBeInTheDocument();
 });

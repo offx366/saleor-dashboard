@@ -96,7 +96,7 @@ export interface Message {
   conversationId: number | null;
   text: string;
   full: string | null;
-  attachments?: Array<{ name: string; type: string; size?: number; url?: string; thumb?: string }>;
+  attachments?: Array<{ name: string; type: string; size?: number; url?: string; thumb?: string; file?: string }>;
 }
 
 export interface OrderLine {
@@ -322,3 +322,18 @@ export const fetchJunkAccounts = async (): Promise<JunkAccount[]> =>
   (await call<{ accounts: JunkAccount[] }>("support-accounts")).accounts;
 
 export const syncNow = (): Promise<{ started: boolean }> => call("support-sync");
+
+/** One customer image or PDF of a received email (the bytes, as a blob for an object URL). */
+export const fetchAttachment = async (key: string, file: string): Promise<Blob> => {
+  const response = await authenticatedFetch(`${ORDER_OPS_API}/support-attachment`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ key, file }),
+  });
+
+  if (!response.ok) {
+    throw new ApiError(`Attachment request failed with ${response.status}`, response.status, {});
+  }
+
+  return response.blob();
+};

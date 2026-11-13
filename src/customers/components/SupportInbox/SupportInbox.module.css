@@ -717,9 +717,17 @@
 }
 
 .attachThumb {
-  width: 96px;
-  height: 96px;
+  width: 140px;
+  height: 140px;
   border-radius: 8px;
   object-fit: cover;
   border: 1px solid var(--mu-colors-border-default1);
+}
+
+.attachThumbLoading {
+  display: inline-block;
+  width: 96px;
+  height: 96px;
+  border-radius: 8px;
+  background: var(--mu-colors-background-default2);
 }

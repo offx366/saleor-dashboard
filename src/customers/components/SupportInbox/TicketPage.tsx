@@ -10,6 +10,7 @@ import {
   discardDraft,
   type Draft,
   type Engine,
+  fetchAttachment,
   fetchTicket,
   getDraft,
   linkOrder,
@@ -84,6 +85,64 @@ const savedEngine = (): Engine => {
 
 /* ---------- conversation */
 
+const VIEWABLE = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+
+/** A customer's image or PDF from an email: fetched with the staff token, shown from an object URL. */
+const EmailAttachment = ({ messageKey, file }: { messageKey: string; file: NonNullable<Message["attachments"]>[number] }) => {
+  const [url, setUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(
+    function loadTheAttachment() {
+      let alive = true;
+      let objectUrl: string | null = null;
+
+      fetchAttachment(messageKey, file.file ?? "")
+        .then(blob => {
+          objectUrl = URL.createObjectURL(blob);
+
+          if (alive) {
+            setUrl(objectUrl);
+          }
+        })
+        .catch(() => alive && setFailed(true));
+
+      return () => {
+        alive = false;
+
+        if (objectUrl) {
+          URL.revokeObjectURL(objectUrl);
+        }
+      };
+    },
+    [messageKey, file.file],
+  );
+
+  const label = `${file.name}${file.size ? ` · ${formatBytes(file.size)}` : ""}`;
+
+  if (failed) {
+    return <span className={styles.tag}>{label} (not available)</span>;
+  }
+
+  if (!url) {
+    return <span className={styles.attachThumbLoading} title={label} />;
+  }
+
+  if (VIEWABLE.includes(file.type)) {
+    return (
+      <a href={url} target="_blank" rel="noreferrer" title={`${label} · open full size`}>
+        <img className={styles.attachThumb} src={url} alt={file.name} />
+      </a>
+    );
+  }
+
+  return (
+    <a className={styles.tag} href={url} target="_blank" rel="noreferrer" download={file.name}>
+      <Paperclip size={11} /> {label}
+    </a>
+  );
+};
+
 const MessageBubble = ({ message, name, showSubject }: { message: Message; name: string; showSubject: boolean }) => {
   const [full, setFull] = useState(false);
   const out = message.direction === "out";
@@ -103,7 +162,9 @@ const MessageBubble = ({ message, name, showSubject }: { message: Message; name:
         {!!message.attachments?.length && (
           <div className={styles.attachRow}>
             {message.attachments.map((file, index) =>
-              file.url ? (
+              file.file ? (
+                <EmailAttachment key={file.file} messageKey={message.key} file={file} />
+              ) : file.url ? (
                 <a key={index} href={file.url} target="_blank" rel="noreferrer" title={file.name}>
                   <img className={styles.attachThumb} src={file.thumb || file.url} alt={file.name} />
                 </a>
