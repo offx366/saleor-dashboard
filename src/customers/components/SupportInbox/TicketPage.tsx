@@ -24,7 +24,7 @@ import {
   startDraft,
   type TicketView,
 } from "./api";
-import { addImages, formatBytes, MAX_IMAGES, type ReplyImage, toAttachments } from "./images";
+import { addImages, formatBytes, imagesFromTransfer, MAX_IMAGES, type ReplyImage, toAttachments } from "./images";
 import styles from "./SupportInbox.module.css";
 import {
   CHANNEL_LABELS,
@@ -655,6 +655,15 @@ export const TicketPage = ({ id }: { id: number }): JSX.Element => {
                   void attach(files);
                 }
               }}
+              onPaste={event => {
+                // Ctrl+V of a screenshot or a copied image anywhere in the reply area (text, subject, instruction).
+                const files = imagesFromTransfer(event.clipboardData);
+
+                if (files.length) {
+                  event.preventDefault();
+                  void attach(files);
+                }
+              }}
             >
               <div className={styles.instructionRow}>
                 <input
@@ -783,14 +792,6 @@ export const TicketPage = ({ id }: { id: number }): JSX.Element => {
                 value={body}
                 disabled={pending}
                 onChange={event => edit(setBody)(event.target.value)}
-                onPaste={event => {
-                  const files = Array.from(event.clipboardData?.files ?? []).filter(file => file.type.startsWith("image/"));
-
-                  if (files.length) {
-                    event.preventDefault();
-                    void attach(files);
-                  }
-                }}
               />
               <div className={styles.row}>
                 <input

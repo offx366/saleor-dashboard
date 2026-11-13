@@ -1,4 +1,4 @@
-import { addImages, formatBytes, MAX_IMAGES, toAttachments } from "./images";
+import { addImages, formatBytes, imagesFromTransfer, MAX_IMAGES, toAttachments } from "./images";
 
 const png = (name: string): File => new File([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])], name, { type: "image/png" });
 
@@ -16,5 +16,23 @@ describe("reply images", () => {
   it("formats sizes for people", () => {
     expect(formatBytes(800)).toBe("1 KB");
     expect(formatBytes(2.5 * 1024 * 1024)).toBe("2.5 MB");
+  });
+});
+
+describe("imagesFromTransfer", () => {
+  it("takes images from files and from items, once each, and skips text", () => {
+    const shot = png("shot.png");
+    const fromItems = png("copied.png");
+    const transfer = {
+      files: [shot],
+      items: [
+        { kind: "file", type: "image/png", getAsFile: () => shot },
+        { kind: "file", type: "image/png", getAsFile: () => fromItems },
+        { kind: "string", type: "text/plain", getAsFile: () => null },
+      ],
+    } as unknown as DataTransfer;
+
+    expect(imagesFromTransfer(transfer).map(file => file.name)).toEqual(["shot.png", "copied.png"]);
+    expect(imagesFromTransfer(null)).toEqual([]);
   });
 });

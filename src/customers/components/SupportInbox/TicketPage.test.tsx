@@ -1,5 +1,5 @@
 import Wrapper from "@test/wrapper";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 
@@ -257,4 +257,24 @@ it("attached images go out with the reply, only after Send now", async () => {
   const args = mocked.sendReply.mock.calls[0][0];
 
   expect(args.attachments).toEqual([{ filename: "label.png", contentBase64: "iVBORw0KGgoAAA==" }]);
+});
+
+it("Ctrl+V of a screenshot attaches it, also when only clipboard items carry it", async () => {
+  render(
+    <Wrapper>
+      <TicketPage id={7} />
+    </Wrapper>,
+  );
+
+  await screen.findByText("I need an update on order 839");
+
+  const shot = new File([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])], "image.png", { type: "image/png" });
+  const clipboardData = {
+    files: [],
+    items: [{ kind: "file", type: "image/png", getAsFile: () => shot }],
+  };
+
+  fireEvent.paste(screen.getByLabelText("What should the reply say"), { clipboardData });
+  expect(await screen.findByAltText("image.png")).toBeInTheDocument();
+  expect(mocked.sendReply).not.toHaveBeenCalled();
 });

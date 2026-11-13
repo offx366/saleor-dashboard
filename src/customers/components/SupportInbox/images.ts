@@ -123,3 +123,24 @@ export const formatBytes = (bytes: number): string =>
 
 export const toAttachments = (images: ReplyImage[]): Array<{ filename: string; contentBase64: string }> =>
   images.map(image => ({ filename: image.name, contentBase64: image.dataUrl.split(",")[1] ?? "" }));
+
+/** Images on the clipboard or in a drop: from ``files`` and, for apps that only fill ``items``, from the items. */
+export const imagesFromTransfer = (data: DataTransfer | null | undefined): File[] => {
+  if (!data) {
+    return [];
+  }
+
+  const files: File[] = Array.from(data.files ?? []).filter(file => file.type.startsWith("image/"));
+
+  Array.from(data.items ?? []).forEach(item => {
+    if (item.kind === "file" && item.type.startsWith("image/")) {
+      const file = item.getAsFile();
+
+      if (file && !files.some(known => known.name === file.name && known.size === file.size && known.type === file.type)) {
+        files.push(file);
+      }
+    }
+  });
+
+  return files;
+};
