@@ -202,6 +202,9 @@ export const orderUsShipmentsPath = urlJoin(orderSectionUrl, "us-shipments");
 export const orderUsShipmentsUrl = (): string => orderUsShipmentsPath;
 export const orderProcurementPath = urlJoin(orderSectionUrl, "procurement");
 export const orderProcurementUrl = (): string => orderProcurementPath;
+export const orderOffersPath = urlJoin(orderSectionUrl, "offers");
+export const orderOffersUrl = (query?: string): string =>
+  query ? `${orderOffersPath}?${new URLSearchParams({ q: query }).toString()}` : orderOffersPath;
 export enum OrderDraftListUrlFiltersEnum {
   createdFrom = "createdFrom",
   createdTo = "createdTo",
