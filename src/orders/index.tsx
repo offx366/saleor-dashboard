@@ -23,6 +23,7 @@ import {
   type OrderListUrlQueryParams,
   OrderListUrlSortField,
   orderManualTransactionRefundPath,
+  orderOffersPath,
   orderPath,
   orderPaymentRefundPath,
   orderProcurementPath,
@@ -35,6 +36,7 @@ import {
   type OrderUrlQueryParams,
   orderUsShipmentsPath,
 } from "./urls";
+import OffersComponent from "./views/Offers";
 import OrderDetailsComponent from "./views/OrderDetails";
 import OrderDraftListComponent from "./views/OrderDraftList";
 import OrderGrantRefundEditComponent from "./views/OrderEditGrantRefund";
@@ -153,6 +155,7 @@ const Component = () => {
       <Switch>
         <Route exact path={orderDraftListPath} component={OrderDraftList} />
         <Route exact path={orderProcurementPath} component={ProcurementComponent} />
+        <Route exact path={orderOffersPath} component={OffersComponent} />
         <Route exact path={orderUsShipmentsPath} component={UsShipmentsComponent} />
         <Route exact path={orderListPath} component={OrderList} />
         <Route path={orderFulfillPath(":id")} component={OrderFulfill} />

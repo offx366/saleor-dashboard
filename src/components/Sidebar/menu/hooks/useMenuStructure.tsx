@@ -33,9 +33,11 @@ import { TranslationsIcon } from "@dashboard/icons/Translations";
 import { commonMessages, sectionNames } from "@dashboard/intl";
 import { pageListPath } from "@dashboard/modeling/urls";
 import { pageTypeListUrl } from "@dashboard/modelTypes/urls";
+import { OffersBadge } from "@dashboard/orders/components/Offers/OffersBadge";
 import {
   orderDraftListUrl,
   orderListUrl,
+  orderOffersUrl,
   orderProcurementUrl,
   orderUsShipmentsUrl,
 } from "@dashboard/orders/urls";
@@ -215,6 +217,14 @@ export function useMenuStructure() {
           permissions: [PermissionEnum.MANAGE_ORDERS],
           id: "order-us-shipments",
           url: orderUsShipmentsUrl(),
+          type: "item",
+        },
+        {
+          label: "Offers",
+          permissions: [PermissionEnum.MANAGE_ORDERS],
+          id: "order-offers",
+          url: orderOffersUrl(),
+          endAdornment: <OffersBadge />,
           type: "item",
         },
         ...mapToExtensionsItems(extensions.NAVIGATION_ORDERS, appExtensionsHeaderItem),

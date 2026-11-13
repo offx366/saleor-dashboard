@@ -6,6 +6,7 @@ import {
   orderDraftListUrl,
   orderDraftPath,
   orderListUrl,
+  orderOffersPath,
   orderPath,
   orderProcurementPath,
   orderUsShipmentsPath,
@@ -14,7 +15,13 @@ import { matchPath } from "react-router";
 
 import { type SidebarMenuItem } from "./types";
 
-const ORDER_RESERVED_PATH_SEGMENTS = ["drafts", "settings", "us-shipments", "procurement"];
+const ORDER_RESERVED_PATH_SEGMENTS = [
+  "drafts",
+  "settings",
+  "us-shipments",
+  "procurement",
+  "offers",
+];
 
 const getOrderDetailId = (activeUrl: string): string | null => {
   const match = matchPath<{ orderId: string }>(activeUrl, {
@@ -102,7 +109,8 @@ export function isMenuActive(location: string, menuItem: SidebarMenuItem) {
     (activeUrl === orderDraftListPath ||
       isDraftOrderDetailPage ||
       activeUrl === orderUsShipmentsPath ||
-      activeUrl === orderProcurementPath)
+      activeUrl === orderProcurementPath ||
+      activeUrl === orderOffersPath)
   ) {
     return false;
   }

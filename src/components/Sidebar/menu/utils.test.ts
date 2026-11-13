@@ -1,10 +1,15 @@
-import { customerListUrl, customerSupportTicketUrl, customerSupportUrl } from "@dashboard/customers/urls";
+import {
+  customerListUrl,
+  customerSupportTicketUrl,
+  customerSupportUrl,
+} from "@dashboard/customers/urls";
 import { type AllAppExtensionMounts } from "@dashboard/extensions/domain/app-extension-manifest-available-mounts";
 import { type Extension } from "@dashboard/extensions/types";
 import { type PermissionEnum } from "@dashboard/graphql";
 import {
   orderDraftListUrl,
   orderListUrl,
+  orderOffersUrl,
   orderProcurementUrl,
   orderUsShipmentsUrl,
 } from "@dashboard/orders/urls";
@@ -175,6 +180,15 @@ describe("isMenuActive", () => {
 
     expect(isMenuActive(orderProcurementUrl(), orderMenuItem)).toBe(false);
     expect(isMenuActive(orderProcurementUrl(), procurementMenuItem)).toBe(true);
+  });
+
+  it("should highlight only Offers on the offers page", () => {
+    const orderMenuItem: SidebarMenuItem = { ...mockMenuItem, url: orderListUrl() };
+    const offersMenuItem: SidebarMenuItem = { ...mockMenuItem, url: orderOffersUrl() };
+
+    expect(isMenuActive(orderOffersUrl(), orderMenuItem)).toBe(false);
+    expect(isMenuActive(orderOffersUrl("buyer@example.test"), offersMenuItem)).toBe(true);
+    expect(isMenuActive(orderOffersUrl(), offersMenuItem)).toBe(true);
   });
 
   it("should highlight only Support inbox on the support pages, Customers elsewhere", () => {
