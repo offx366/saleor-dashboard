@@ -200,6 +200,8 @@ export const orderListUrlWithChannel = (
 export const orderDraftListPath = urlJoin(orderSectionUrl, "drafts");
 export const orderUsShipmentsPath = urlJoin(orderSectionUrl, "us-shipments");
 export const orderUsShipmentsUrl = (): string => orderUsShipmentsPath;
+export const orderZonosDraftPath = (orderNumber: string | number): string =>
+  urlJoin(orderUsShipmentsPath, String(orderNumber), "zonos");
 export const orderProcurementPath = urlJoin(orderSectionUrl, "procurement");
 export const orderProcurementUrl = (): string => orderProcurementPath;
 export const orderOffersPath = urlJoin(orderSectionUrl, "offers");

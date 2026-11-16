@@ -10,6 +10,7 @@ import { useIntl } from "react-intl";
 import { type RouteComponentProps, Switch } from "react-router-dom";
 
 import { WindowTitle } from "../components/WindowTitle";
+import { ZonosDraftPage } from "./components/ZonosDraft/ZonosDraftPage";
 import {
   orderDraftListPath,
   type OrderDraftListUrlQueryParams,
@@ -35,6 +36,7 @@ import {
   type OrderTransactionRefundUrlQueryParams,
   type OrderUrlQueryParams,
   orderUsShipmentsPath,
+  orderZonosDraftPath,
 } from "./urls";
 import OffersComponent from "./views/Offers";
 import OrderDetailsComponent from "./views/OrderDetails";
@@ -146,6 +148,10 @@ const OrderManualTransactionRefund = ({ match }: RouteComponentProps<MatchParams
     <OrderManualTransactionRefundComponent orderId={decodeURIComponent(match.params.id ?? "")} />
   );
 };
+const ZonosDraftView = ({ match }: RouteComponentProps<{ orderNumber: string }>): JSX.Element => (
+  <ZonosDraftPage orderNumber={match.params.orderNumber} />
+);
+
 const Component = () => {
   const intl = useIntl();
 
@@ -157,6 +163,7 @@ const Component = () => {
         <Route exact path={orderProcurementPath} component={ProcurementComponent} />
         <Route exact path={orderOffersPath} component={OffersComponent} />
         <Route exact path={orderUsShipmentsPath} component={UsShipmentsComponent} />
+        <Route exact path={orderZonosDraftPath(":orderNumber")} component={ZonosDraftView} />
         <Route exact path={orderListPath} component={OrderList} />
         <Route path={orderFulfillPath(":id")} component={OrderFulfill} />
         <Route path={orderReturnPath(":id")} component={OrderReturn} />

@@ -42,6 +42,9 @@
     "context": "variant sku",
     "string": "SKU {sku}"
   },
+  "+ISY2u": {
+    "string": "Получатель"
+  },
   "+IayD+": {
     "context": "order transaction refund summary title",
     "string": "Refund amount"
@@ -624,6 +627,9 @@
   "0xMUfd": {
     "string": "No results found for \"{query}\""
   },
+  "0xRrgp": {
+    "string": "Скопируйте адрес из строки браузера."
+  },
   "1+ROfp": {
     "string": "Transaction"
   },
@@ -1192,6 +1198,9 @@
   "3rIMq/": {
     "context": "product shipping",
     "string": "Shipping"
+  },
+  "3sCzPz": {
+    "string": "В заказе: {price} {currency}"
   },
   "3tbL7x": {
     "context": "description",
@@ -3244,6 +3253,9 @@
     "context": "add postal code range, button",
     "string": "Add"
   },
+  "DM4KBS": {
+    "string": "Сохранено: {time}"
+  },
   "DMqnF4": {
     "string": "Delivered"
   },
@@ -3351,6 +3363,9 @@
   "E1C9pp": {
     "context": "transaction event type, authorization amount was changed",
     "string": "Authorization amount adjusted"
+  },
+  "E1j2xY": {
+    "string": "Сохранение…"
   },
   "E2D0ub": {
     "context": "attribute create form footer hint",
@@ -3535,6 +3550,9 @@
     "context": "bulk remove button label",
     "string": "Delete shipping zones"
   },
+  "ExUX6v": {
+    "string": "Есть несохранённые изменения"
+  },
   "F/JMp6": {
     "context": "authorize status full",
     "string": "Full"
@@ -3550,6 +3568,9 @@
   "F0BhK/": {
     "context": "Status when product is visible and purchasable",
     "string": "Live"
+  },
+  "F1Zven": {
+    "string": "Скопировать ссылку"
   },
   "F2Ng8N": {
     "context": "note about standalone tabs in model type tab grouping help",
@@ -3644,6 +3665,9 @@
   },
   "FTYkgw": {
     "string": "Delete collections"
+  },
+  "FWNJBs": {
+    "string": "Заполнить цены из заказа"
   },
   "FWaL+x": {
     "context": "gift card history message",
@@ -4463,6 +4487,9 @@
   "IhK1F3": {
     "string": "No shipping zones found"
   },
+  "IhTSXt": {
+    "string": "Отправитель"
+  },
   "Ihhutz": {
     "context": "Health check label for isAvailable field",
     "string": "In stock"
@@ -4496,6 +4523,9 @@
   "Irflxf": {
     "context": "window title",
     "string": "Create category"
+  },
+  "Is/u+A": {
+    "string": "Заметки к подготовке"
   },
   "IzECoP": {
     "string": "Search draft orders..."
@@ -4842,6 +4872,9 @@
   },
   "KTjTMW": {
     "string": "Installation is pending..."
+  },
+  "KV5GG9": {
+    "string": "Страна производства (RU, KZ…)"
   },
   "KWXwFo": {
     "context": "grant refund table, column header",
@@ -5371,6 +5404,9 @@
     "context": "Title when product is not visible in listings",
     "string": "Hidden from browsing."
   },
+  "N1aP3U": {
+    "string": "Исходный заказ изменился после сохранения формы. Перед продолжением нужна сверка данных."
+  },
   "N2IrpM": {
     "string": "Confirm"
   },
@@ -5433,6 +5469,9 @@
   "NEmY1y": {
     "context": "title for model type tab settings",
     "string": "Tab grouping"
+  },
+  "NFLbuG": {
+    "string": "Загрузка заказа…"
   },
   "NGWTE4": {
     "string": "Create webhook/extension manually"
@@ -6525,6 +6564,9 @@
     "context": "input label",
     "string": "SKU (Stock Keeping Unit)"
   },
+  "SMzCPW": {
+    "string": "Сохранить"
+  },
   "SNSHFa": {
     "context": "settings search alias",
     "string": "approve fulfillments"
@@ -7608,6 +7650,9 @@
   "XRf1Bi": {
     "context": "order refunded success message",
     "string": "Refunded Items"
+  },
+  "XSIPSD": {
+    "string": "Ещё не сохранено"
   },
   "XT/ZvF": {
     "context": "voucher requirement",
@@ -9272,6 +9317,9 @@
     "context": "order history message",
     "string": "Transaction cancel requested"
   },
+  "f0SWKw": {
+    "string": "Товары"
+  },
   "f0hXz4": {
     "context": "dialog header",
     "string": "Search Collection"
@@ -9376,6 +9424,9 @@
     "context": "Amount error message",
     "string": "Amount cannot be bigger than max refund"
   },
+  "fbacmj": {
+    "string": "Подготовка Zonos · #{number}"
+  },
   "fdJjic": {
     "context": "dialog title for removing product from draft order",
     "string": "Remove product"
@@ -9465,6 +9516,9 @@
   },
   "fzpXvv": {
     "string": "Are you sure you want to remove {email} avatar?"
+  },
+  "g+zA7R": {
+    "string": "Трек-номер (если уже есть)"
   },
   "g/BrOt": {
     "string": "Url has invalid format"
@@ -9762,6 +9816,9 @@
   "hVwc73": {
     "context": "extensions page subheader",
     "string": "extensions"
+  },
+  "hW8TSW": {
+    "string": "Названия и количество взяты из заказа. Цены можно оставить пустыми; заполненная цена должна соответствовать заказу."
   },
   "hWO1SD": {
     "context": "order history message",
@@ -10164,6 +10221,9 @@
   "jHoIFG": {
     "context": "how many sibling variants are loaded vs total",
     "string": "{loaded} of {total}"
+  },
+  "jJ7voZ": {
+    "string": "Ссылка скопирована"
   },
   "jKm3k/": {
     "context": "issue gift card success dialog intro",
@@ -11359,6 +11419,9 @@
   "oQY0a2": {
     "string": "Address line 2"
   },
+  "oRujcI": {
+    "string": "Изменения ещё не сохранены. Покинуть страницу?"
+  },
   "oUM6fi": {
     "string": "To fulfill"
   },
@@ -12457,6 +12520,9 @@
     "context": "Reassurance under verification badge when product is not visible to public API",
     "string": "The public API cannot find this product. Confirm it is published and listed in this channel."
   },
+  "tHuMkL": {
+    "string": "Форма сохраняется в вашей админке. Сохранение не отправляет декларацию в Zonos и не запускает оплату."
+  },
   "tI7/Ib": {
     "string": "Extension requested permissions that are not available in Saleor."
   },
@@ -12841,6 +12907,9 @@
   "uqxjSR": {
     "context": "column picker section header",
     "string": "Columns"
+  },
+  "urcmb6": {
+    "string": "Стоимость упаковки, {currency}"
   },
   "usPgB+": {
     "context": "configuration menu item description",

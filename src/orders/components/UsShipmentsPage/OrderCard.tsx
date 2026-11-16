@@ -1,4 +1,4 @@
-import { orderUrl } from "@dashboard/orders/urls";
+import { orderUrl, orderZonosDraftPath } from "@dashboard/orders/urls";
 import { Button } from "@saleor/macaw-ui-next";
 import { Check, ChevronDown, ChevronRight, ExternalLink, Package } from "lucide-react";
 import { type ReactNode, useState } from "react";
@@ -58,7 +58,9 @@ interface ItemRowProps {
 
 export const ItemRow = ({ order, line, busy, run }: ItemRowProps): JSX.Element => {
   const change = (patch: Partial<Omit<LineChange, "sku">>): void => {
-    void run(() => updateOrder({ orderNumber: order.number, lines: lineChanges(order, line.sku, patch) }));
+    void run(() =>
+      updateOrder({ orderNumber: order.number, lines: lineChanges(order, line.sku, patch) }),
+    );
   };
   const sent = line.shipment !== null;
 
@@ -82,7 +84,9 @@ export const ItemRow = ({ order, line, busy, run }: ItemRowProps): JSX.Element =
         {!sent && line.status === "waiting" && line.arrival && (
           <span
             className={
-              line.arrival.state === "delayed" || line.arrival.missed ? styles.kzArrivalLate : styles.kzArrival
+              line.arrival.state === "delayed" || line.arrival.missed
+                ? styles.kzArrivalLate
+                : styles.kzArrival
             }
             title={`On the ${MARKETPLACE_SHORT[line.arrival.source] ?? line.arrival.source} delivery list as «${
               line.arrival.title
@@ -106,7 +110,9 @@ export const ItemRow = ({ order, line, busy, run }: ItemRowProps): JSX.Element =
               }
               disabled={busy}
               label={`Buying status of ${line.name}`}
-              onChange={status => change({ procurement: status, eta: status === "in_hand" ? null : line.eta })}
+              onChange={status =>
+                change({ procurement: status, eta: status === "in_hand" ? null : line.eta })
+              }
             />
             {line.status === "waiting" && (
               <input
@@ -124,7 +130,9 @@ export const ItemRow = ({ order, line, busy, run }: ItemRowProps): JSX.Element =
               value={line.route ?? AUTO}
               disabled={busy}
               onChange={event =>
-                change({ route: event.target.value === AUTO ? null : (event.target.value as RouteId) })
+                change({
+                  route: event.target.value === AUTO ? null : (event.target.value as RouteId),
+                })
               }
             >
               <option value={AUTO}>Goes with the order</option>
@@ -171,15 +179,20 @@ export const OrderCard = ({
   footer,
 }: OrderCardProps): JSX.Element => {
   const selected = Boolean(box);
-  const routeBoxes = boxes.filter(item => lane !== null && sameRouteGroup(item.route, lane as RouteId));
+  const routeBoxes = boxes.filter(
+    item => lane !== null && sameRouteGroup(item.route, lane as RouteId),
+  );
   const [open, setOpen] = useState(order.status === "hand");
   const unit = order.unit;
   const lines = unit ? order.lines.filter(line => unit.skus.includes(line.sku)) : order.lines;
   const waiting = lines.filter(line => line.status === "waiting" && line.shipment === null);
   const autoName =
-    order.auto && order.route && order.route in ROUTE_NAMES ? ` · ${ROUTE_NAMES[order.route as RouteId]}` : "";
+    order.auto && order.route && order.route in ROUTE_NAMES
+      ? ` · ${ROUTE_NAMES[order.route as RouteId]}`
+      : "";
   // A Kazakhstan packet always goes straight to its buyer; held and undecided orders go nowhere yet.
-  const choosesDest = order.route !== null && order.route !== "KZ_single" && order.status !== "held";
+  const choosesDest =
+    order.route !== null && order.route !== "KZ_single" && order.status !== "held";
 
   return (
     <div
@@ -218,7 +231,17 @@ export const OrderCard = ({
           <ExternalLink size={14} />
         </Link>
         <span className={styles.spacer} />
-        <span className={`${styles.pill} ${TONE_CLASS[marginTone(order.margin)]}`}>{marginLabel(order)}</span>
+        <Link
+          to={orderZonosDraftPath(order.number)}
+          target="_blank"
+          rel="noreferrer"
+          className={styles.open}
+        >
+          Zonos
+        </Link>
+        <span className={`${styles.pill} ${TONE_CLASS[marginTone(order.margin)]}`}>
+          {marginLabel(order)}
+        </span>
       </div>
       <div className={styles.customer}>
         {order.customer || "—"}
@@ -228,7 +251,11 @@ export const OrderCard = ({
             title="Merged: travels in one parcel with these orders (one packing, one prep fee, one label)"
           >
             {" "}
-            🔗 {order.together.filter(number => number !== order.number).map(number => `#${number}`).join(", ")}
+            🔗{" "}
+            {order.together
+              .filter(number => number !== order.number)
+              .map(number => `#${number}`)
+              .join(", ")}
           </span>
         )}
       </div>
@@ -274,12 +301,14 @@ export const OrderCard = ({
           {note}
         </div>
       ))}
-      {!order.auto && order.warning && <div className={styles.warn}>Against the rule: {order.warning}</div>}
+      {!order.auto && order.warning && (
+        <div className={styles.warn}>Against the rule: {order.warning}</div>
+      )}
       {order.marketplace && (
         <div className={styles.suggest}>
           <div className={styles.meta}>
-            💡 Not bought yet: buying it on Ozon/WB for Alexander saves {usd(order.marketplace.saving)} on the
-            Kazakhstan boxes
+            💡 Not bought yet: buying it on Ozon/WB for Alexander saves{" "}
+            {usd(order.marketplace.saving)} on the Kazakhstan boxes
           </div>
           <Button
             variant="secondary"
@@ -372,8 +401,8 @@ export const OrderCard = ({
             <option value="new">+ New box</option>
             {sentBoxes.map(item => (
               <option key={`sent-${item.id}`} value={`sent:${item.id}`}>
-                Box #{item.id} · {item.status === "planned" ? "planned" : "already sent"} ({item.orders.length}) — add
-                to it
+                Box #{item.id} · {item.status === "planned" ? "planned" : "already sent"} (
+                {item.orders.length}) — add to it
               </option>
             ))}
           </select>
