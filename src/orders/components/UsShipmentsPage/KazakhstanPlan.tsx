@@ -1,4 +1,4 @@
-import { orderUrl } from "@dashboard/orders/urls";
+import { orderUrl, orderZonosDraftPath } from "@dashboard/orders/urls";
 import { Button } from "@saleor/macaw-ui-next";
 import {
   AlertTriangle,
@@ -462,6 +462,14 @@ const PlanCard = ({ row, order, drafts, quotes, onPick, busy, run }: CardProps):
       <ParcelPick row={row} drafts={drafts} onPick={onPick} busy={busy} />
 
       <div className={styles.kzCardFoot}>
+        <Link
+          to={orderZonosDraftPath(row.number)}
+          target="_blank"
+          rel="noreferrer"
+          className={styles.open}
+        >
+          Zonos
+        </Link>
         {row.fixed ? (
           <span className={styles.badge}>Kazakhstan packet: always straight</span>
         ) : (

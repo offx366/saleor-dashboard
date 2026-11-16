@@ -774,6 +774,9 @@
     "context": "Warning when no warehouses configured",
     "string": "No warehouses"
   },
+  "1oY5Rw": {
+    "string": "Открыть Zonos"
+  },
   "1oYjZc": {
     "context": "sum of all granted refunds for an order",
     "string": "Granted refund"

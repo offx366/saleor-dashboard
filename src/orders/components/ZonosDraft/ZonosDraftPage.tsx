@@ -211,6 +211,9 @@ export const ZonosDraftPage = ({ orderNumber }: { orderNumber: string }): JSX.El
           />
         </h1>
         <div className={styles.actions}>
+          <a href="https://dashboard.zonosprepay.com/en/orders" target="_blank" rel="noreferrer">
+            <FormattedMessage defaultMessage="Открыть Zonos" id="1oY5Rw" />
+          </a>
           <Button
             variant="secondary"
             onClick={() => {
