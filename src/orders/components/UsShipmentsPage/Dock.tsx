@@ -12,9 +12,24 @@ import {
   Unlink,
   X,
 } from "lucide-react";
-import { type DragEvent, type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  type DragEvent,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
-import { type BoardOrder, type BoxQuote, createShipment, ROUTE_NAMES, type RouteId, unmergeOrder } from "./api";
+import {
+  type BoardOrder,
+  type BoxQuote,
+  createShipment,
+  ROUTE_NAMES,
+  type RouteId,
+  unmergeOrder,
+} from "./api";
 import { type DraftBox } from "./boxes";
 import { BreakdownInfo } from "./Breakdown";
 import { HintsChip } from "./Hints";
@@ -81,10 +96,12 @@ const parseKg = (text: string): number | null | undefined => {
     return null;
   }
 
-  return Number.isFinite(value) && value >= 0.1 && value <= 60 ? Math.round(value * 1000) : undefined;
+  return Number.isFinite(value) && value >= 0.1 && value <= 60
+    ? Math.round(value * 1000)
+    : undefined;
 };
 
-const BoxPanel = ({
+export const BoxPanel = ({
   box,
   orders,
   quote,
@@ -103,6 +120,8 @@ const BoxPanel = ({
   onDrop,
 }: BoxPanelProps): JSX.Element => {
   const [sending, setSending] = useState(false);
+  // Send the orders still waiting too (Alexander collects them today).
+  const [withWaiting, setWithWaiting] = useState(false);
   const [weight, setWeight] = useState(box.grams ? String(box.grams / 1000) : "");
 
   useEffect(
@@ -146,29 +165,36 @@ const BoxPanel = ({
   const waitingSet = new Set(waiting.map(order => order.number));
   const inHand = box.orders.filter(number => !waitingSet.has(number));
   const allInHand = waiting.length === 0;
+  const all = withWaiting && !allInHand;
+  const leaving = all ? box.orders : inHand;
   const startsAtAlexander =
     KZ_GROUP.includes(box.route) &&
-    orders.filter(order => inHand.includes(order.number)).every(order => (order.unit?.route ?? order.route) === "KZ_mp");
+    orders
+      .filter(order => leaving.includes(order.number))
+      .every(order => (order.unit?.route ?? order.route) === "KZ_mp");
 
   const send = async (): Promise<void> => {
     const ok = await run(
       () =>
         createShipment({
           route: box.route,
-          orderNumbers: inHand,
+          orderNumbers: leaving,
           tracking,
           note,
           boxGrams: box.grams,
           // A Kazakhstan parcel of Ozon/WB goods only starts at Alexander's: no CDEK box leaves Minsk.
           status: startsAtAlexander ? "at_hub" : "sent",
+          includeWaiting: all,
         }),
-      allInHand
-        ? `${box.name} sent: ${inHand.length} order(s)`
-        : `${box.name}: ${inHand.length} order(s) in hand sent; ${waiting.length} still waiting stay in the box`,
+      all
+        ? `${box.name} sent: all ${leaving.length} order(s); ${waiting.length} waiting set In hand`
+        : allInHand
+          ? `${box.name} sent: ${inHand.length} order(s)`
+          : `${box.name}: ${inHand.length} order(s) in hand sent; ${waiting.length} still waiting stay in the box`,
     );
 
     if (ok) {
-      if (allInHand) {
+      if (allInHand || all) {
         onSent();
       } else {
         inHand.forEach(onRemoveOrder);
@@ -188,12 +214,22 @@ const BoxPanel = ({
         <span className={styles.count}>{box.orders.length}</span>
         <span className={styles.spacer} />
         {!active && (
-          <button type="button" className={styles.linkButton} onClick={onActivate} title="Clicked cards go here">
+          <button
+            type="button"
+            className={styles.linkButton}
+            onClick={onActivate}
+            title="Clicked cards go here"
+          >
             Use for clicks
           </button>
         )}
         {active && <span className={styles.activeTag}>clicks go here</span>}
-        <button type="button" className={styles.iconButton} onClick={onDelete} aria-label={`Delete ${box.name}`}>
+        <button
+          type="button"
+          className={styles.iconButton}
+          onClick={onDelete}
+          aria-label={`Delete ${box.name}`}
+        >
           <Trash2 size={16} />
         </button>
       </div>
@@ -205,7 +241,11 @@ const BoxPanel = ({
           <div className={styles.stats}>
             <span>Weight · goods</span>
             <b>
-              {kg(fresh ? quote.boxGrams : orders.reduce((sum, order) => sum + (order.unit?.parcel_grams ?? 0), 0))}
+              {kg(
+                fresh
+                  ? quote.boxGrams
+                  : orders.reduce((sum, order) => sum + (order.unit?.parcel_grams ?? 0), 0),
+              )}
               {fresh && quote.weighed ? " weighed" : " est."} · {usd0(goods)}
             </b>
             <span>On the scales</span>
@@ -230,7 +270,9 @@ const BoxPanel = ({
             <span>Postage</span>
             <b className={styles.withInfo}>
               {fresh ? usd(quote.totalUsd) : "…"}
-              {fresh && box.orders.length > 1 ? ` · ${usd(quote.totalUsd / box.orders.length)} each` : ""}
+              {fresh && box.orders.length > 1
+                ? ` · ${usd(quote.totalUsd / box.orders.length)} each`
+                : ""}
               {fresh && quote.cdekBoxes > 0 ? ` · ${quote.cdekBoxes} CDEK` : ""}
               {fresh && <BreakdownInfo breakdown={quote.breakdown} />}
             </b>
@@ -255,19 +297,29 @@ const BoxPanel = ({
                 {savingText(against)}
               </b>
               <span>
-                this box {usd(quote.totalUsd)} · each order sent straight to its buyer {usd(against.straight)}
-                {against.saving < -0.005 ? " · send them straight instead (Cheaper way on their cards)" : ""}
+                this box {usd(quote.totalUsd)} · each order sent straight to its buyer{" "}
+                {usd(against.straight)}
+                {against.saving < -0.005
+                  ? " · send them straight instead (Cheaper way on their cards)"
+                  : ""}
               </span>
             </div>
           )}
-          {fresh && packet && packet.mode === "small packet" && packet.heaviestKg > packet.limitKg * 0.9 && (
-            <div className={styles.hint}>
-              ⚖️ Kazpost small packet {packet.heaviestKg.toFixed(2)} kg of {packet.limitKg} kg: weigh it, over{" "}
-              {packet.limitKg} kg it goes as a dearer parcel.
-            </div>
-          )}
+          {fresh &&
+            packet &&
+            packet.mode === "small packet" &&
+            packet.heaviestKg > packet.limitKg * 0.9 && (
+              <div className={styles.hint}>
+                ⚖️ Kazpost small packet {packet.heaviestKg.toFixed(2)} kg of {packet.limitKg} kg:
+                weigh it, over {packet.limitKg} kg it goes as a dearer parcel.
+              </div>
+            )}
           {fresh && (quote.howToSend ?? []).length > 0 && (
-            <button type="button" className={styles.linkButton} onClick={() => setHowOpen(value => !value)}>
+            <button
+              type="button"
+              className={styles.linkButton}
+              onClick={() => setHowOpen(value => !value)}
+            >
               {howOpen ? "Hide how it is priced" : "How it is priced"}
             </button>
           )}
@@ -289,10 +341,17 @@ const BoxPanel = ({
           {showHints && <MergeHints hints={quote.mergeHints} busy={busy} run={run} />}
           {showHints &&
             (quote.advice ?? []).map(advice => (
-              <div key={advice.text} className={advice.kind === "split" ? styles.adviceSplit : styles.adviceNote}>
+              <div
+                key={advice.text}
+                className={advice.kind === "split" ? styles.adviceSplit : styles.adviceNote}
+              >
                 <span>💡 {advice.text}</span>
                 {advice.kind === "split" && advice.parts && (
-                  <Button size="small" disabled={busy} onClick={() => onSplit(advice.parts?.map(p => p.orders) ?? [])}>
+                  <Button
+                    size="small"
+                    disabled={busy}
+                    onClick={() => onSplit(advice.parts?.map(p => p.orders) ?? [])}
+                  >
                     Split into {advice.parts.length} boxes
                   </Button>
                 )}
@@ -302,11 +361,18 @@ const BoxPanel = ({
             (quote.moves ?? []).map(move => (
               <div key={`move-${move.order}`} className={styles.adviceSplit}>
                 <span>
-                  💡 −{usd(move.saving)}: send #{move.order} ({kg(move.grams)}) in {move.toName} instead of this box.
-                  Both boxes priced again with every fee
-                  {move.route !== box.route ? `; the order moves to ${ROUTE_NAMES[move.route]}` : ""}.
+                  💡 −{usd(move.saving)}: send #{move.order} ({kg(move.grams)}) in {move.toName}{" "}
+                  instead of this box. Both boxes priced again with every fee
+                  {move.route !== box.route
+                    ? `; the order moves to ${ROUTE_NAMES[move.route]}`
+                    : ""}
+                  .
                 </span>
-                <Button size="small" disabled={busy} onClick={() => onMove(move.order, move.route, move.toBox)}>
+                <Button
+                  size="small"
+                  disabled={busy}
+                  onClick={() => onMove(move.order, move.route, move.toBox)}
+                >
                   Move #{move.order}
                 </Button>
               </div>
@@ -315,12 +381,20 @@ const BoxPanel = ({
             (quote.adds ?? []).map(add => (
               <div key={`add-${add.order}`} className={styles.adviceSplit}>
                 <span>
-                  💡 #{add.order} {add.customer ? `(${add.customer}, ${kg(add.grams)})` : `(${kg(add.grams)})`}{" "}
-                  {add.waiting ? "is not in a box yet (still waiting for goods)" : "is ready and not packed"}: in this
-                  box it adds only {usd(add.extraUsd)}, and postage per order drops from {usd(add.perOrderNow)} to{" "}
-                  {usd(add.perOrderAfter)}.
+                  💡 #{add.order}{" "}
+                  {add.customer ? `(${add.customer}, ${kg(add.grams)})` : `(${kg(add.grams)})`}{" "}
+                  {add.waiting
+                    ? "is not in a box yet (still waiting for goods)"
+                    : "is ready and not packed"}
+                  : in this box it adds only {usd(add.extraUsd)}, and postage per order drops from{" "}
+                  {usd(add.perOrderNow)} to {usd(add.perOrderAfter)}.
                 </span>
-                <Button size="small" disabled={busy} onClick={() => onAdd(add.order)} icon={<Plus size={14} />}>
+                <Button
+                  size="small"
+                  disabled={busy}
+                  onClick={() => onAdd(add.order)}
+                  icon={<Plus size={14} />}
+                >
                   Add #{add.order}
                 </Button>
               </div>
@@ -351,7 +425,9 @@ const BoxPanel = ({
                     : `${waiting.length} of ${box.orders.length} still wait for goods`}
                 </b>
                 :{" "}
-                {waiting.map(order => `#${order.number} ${buyingName(buyingOf(order))}`).join(" · ")}
+                {waiting
+                  .map(order => `#${order.number} ${buyingName(buyingOf(order))}`)
+                  .join(" · ")}
               </span>
             </div>
           )}
@@ -359,14 +435,18 @@ const BoxPanel = ({
             {parcels(
               box.orders.map(number => ({
                 number,
-                together: fresh ? (quote.together ?? []).find(group => group.includes(number)) : undefined,
+                together: fresh
+                  ? (quote.together ?? []).find(group => group.includes(number))
+                  : undefined,
               })),
             ).map(group => {
               const numbers = group.map(order => order.number);
               const merged = numbers.length > 1;
               const details = fresh ? numbers.map(number => quote.details[String(number)]) : [];
               // A merged parcel has one margin: its orders' net over their revenue.
-              const known = details.every(detail => detail && detail.netInBox !== null && detail.revenue);
+              const known = details.every(
+                detail => detail && detail.netInBox !== null && detail.revenue,
+              );
               const revenue = details.reduce((sum, detail) => sum + (detail?.revenue ?? 0), 0);
               const margin = !fresh
                 ? undefined
@@ -414,7 +494,10 @@ const BoxPanel = ({
                       title="Separate parcels again"
                       disabled={busy}
                       onClick={() =>
-                        void run(() => unmergeOrder(numbers[numbers.length - 1]), `${orderList(numbers)} separated`)
+                        void run(
+                          () => unmergeOrder(numbers[numbers.length - 1]),
+                          `${orderList(numbers)} separated`,
+                        )
                       }
                     >
                       <Unlink size={14} />
@@ -435,11 +518,26 @@ const BoxPanel = ({
           <div className={styles.boxActions}>
             {inHand.length === 0 && (
               <span className={styles.hint}>
-                Saved, nothing to press. When {startsAtAlexander ? "Alexander collects the goods" : "the goods arrive"},
-                set them <b>In hand</b> (Buying status on each card, or Procurement): then Send appears here.
+                Saved, nothing to press. When{" "}
+                {startsAtAlexander ? "Alexander collects the goods" : "the goods arrive"}, set them{" "}
+                <b>In hand</b> (Buying status on each card, or Procurement): then Send appears here.
               </span>
             )}
             <span className={styles.spacer} />
+            {!allInHand && (
+              <Button
+                size="small"
+                variant="secondary"
+                disabled={busy}
+                title="Every order leaves now, the ones still waiting too (their goods are collected today): their items are set In hand"
+                onClick={() => {
+                  setSending(value => !(value && withWaiting));
+                  setWithWaiting(true);
+                }}
+              >
+                Send all {box.orders.length}…
+              </Button>
+            )}
             <Button
               size="small"
               className={inHand.length === 0 ? styles.hidden : undefined}
@@ -449,7 +547,10 @@ const BoxPanel = ({
                   ? undefined
                   : "Only the orders in hand leave now; the ones still waiting stay in this box for the next one"
               }
-              onClick={() => setSending(value => !value)}
+              onClick={() => {
+                setSending(value => !(value && !withWaiting));
+                setWithWaiting(false);
+              }}
             >
               {allInHand ? "Send this box…" : `Send the ${inHand.length} in hand…`}
             </Button>
@@ -470,9 +571,15 @@ const BoxPanel = ({
                 maxLength={500}
                 onChange={event => setNote(event.target.value)}
               />
-              <Button disabled={busy || inHand.length === 0} onClick={() => void send()}>
-                Mark {inHand.length} order(s) as sent in {box.name}
-                {allInHand ? "" : ` (${waiting.length} waiting stay)`}
+              {all && (
+                <span className={styles.hint}>
+                  {waiting.map(order => `#${order.number}`).join(", ")} still wait for goods: they
+                  leave with the box and their items are set <b>In hand</b>.
+                </span>
+              )}
+              <Button disabled={busy || leaving.length === 0} onClick={() => void send()}>
+                Mark {leaving.length} order(s) as sent in {box.name}
+                {all || allInHand ? "" : ` (${waiting.length} waiting stay)`}
               </Button>
             </div>
           )}
@@ -610,7 +717,12 @@ export const Dock = ({
         <Button disabled={busy} onClick={onAuto} icon={<Sparkles size={14} />}>
           Auto-distribute
         </Button>
-        <Button variant="secondary" disabled={busy} onClick={onReset} icon={<RotateCcw size={14} />}>
+        <Button
+          variant="secondary"
+          disabled={busy}
+          onClick={onReset}
+          icon={<RotateCcw size={14} />}
+        >
           Reset…
         </Button>
         {ROUTES_WITH_BOXES.map(route => (
@@ -639,7 +751,8 @@ export const Dock = ({
         <div className={styles.dockRow}>
           {boxes.length === 0 && (
             <div className={styles.hint}>
-              No boxes yet. Add one with the buttons above, or click a card: it starts a box for its route.
+              No boxes yet. Add one with the buttons above, or click a card: it starts a box for its
+              route.
             </div>
           )}
           {boxes.map(box => (

@@ -519,6 +519,8 @@ export const createShipment = (body: {
   boxGrams?: number | null;
   /** "at_hub": a parcel that starts at the intermediary (Alexander's, goods bought on Ozon/WB). */
   status?: ShipmentStatus;
+  /** Orders still waiting for goods leave too (collected today): their items become In hand. */
+  includeWaiting?: boolean;
 }): Promise<Board> => post("us-shipment-create", body);
 
 export const updateShipment = (body: {
