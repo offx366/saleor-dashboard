@@ -97,7 +97,13 @@ export interface DeliveryFeed {
   stale: boolean;
   positions: number;
   lines: number;
-  unmatched: Array<{ title: string; qty: number; state: ArrivalState; from: string | null; to: string | null }>;
+  unmatched: Array<{
+    title: string;
+    qty: number;
+    state: ArrivalState;
+    from: string | null;
+    to: string | null;
+  }>;
   error: string | null;
   errorAt: string | null;
 }
@@ -119,6 +125,8 @@ export interface BoardLine {
   flammable: boolean;
   grams: number;
   image: string | null;
+  /** The owner does not send it: out of the weight, postage, purchase cost and buying lists; the money stays. */
+  skipped?: boolean;
 }
 
 export interface BoardUnit {
@@ -152,6 +160,8 @@ export interface BoardOrder {
   parcelGrams: number;
   units: BoardUnit[];
   lines: BoardLine[];
+  /** Items the owner does not send (shown crossed out; the order total still counts in full). */
+  skipped?: BoardLine[];
   unit?: BoardUnit;
   /** The orders of the parcel it is merged into (itself included). */
   together?: number[] | null;
@@ -493,6 +503,10 @@ export const updateOrder = (body: {
   lines?: LineChange[];
 }): Promise<Board> => post("us-order-update", body);
 
+/** Do not send this item (or send it again): the rest of the order goes as usual, the money stays whole. */
+export const skipLine = (orderNumber: number, sku: string, skip: boolean): Promise<Board> =>
+  post("us-order-update", { orderNumber, lines: [{ sku, skip }] });
+
 /** Where Alexander (any intermediary) sends these orders; null = the cheaper way. */
 export const setDest = (orderNumbers: number[], dest: Dest | null): Promise<Board> =>
   post("us-dest", { orderNumbers, dest });
@@ -520,10 +534,13 @@ export const sendBox = (id: number, status: ShipmentStatus, tracking: string): P
   post("us-shipment-send", { id, status, tracking });
 
 /** Put more orders into a box already sent, or take some out; the box is priced again. */
-export const changeShipment = (id: number, change: { add?: number[]; remove?: number[] }): Promise<Board> =>
-  post("us-shipment-change", { id, ...change });
+export const changeShipment = (
+  id: number,
+  change: { add?: number[]; remove?: number[] },
+): Promise<Board> => post("us-shipment-change", { id, ...change });
 
-export const addComment = (id: number, body: string): Promise<Board> => post("us-shipment-comment", { id, body });
+export const addComment = (id: number, body: string): Promise<Board> =>
+  post("us-shipment-comment", { id, body });
 
 export const deleteComment = (commentId: number): Promise<Board> =>
   post("us-shipment-comment", { deleteId: commentId });
@@ -535,8 +552,12 @@ export const mergeOrders = (orders: number[]): Promise<Board> => post("us-merge"
 export const unmergeOrder = (number: number): Promise<Board> => post("us-merge", { split: number });
 
 /** Move an order from a box still in Minsk to another one (or a new box on `route`). */
-export const moveShipmentOrder = (body: { order: number; from: number; to: number | null; route: RouteId }) =>
-  post("us-shipment-move", body);
+export const moveShipmentOrder = (body: {
+  order: number;
+  from: number;
+  to: number | null;
+  route: RouteId;
+}) => post("us-shipment-move", body);
 
 /** Keep the first group in the box, a new box still in Minsk for each other group. */
 export const splitShipment = (id: number, groups: number[][]): Promise<Board> =>
@@ -606,7 +627,10 @@ export const saveDrafts = async (boxes: ServerDraft[]): Promise<ServerDraft[]> =
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ boxes }),
   });
-  const payload = (await response.json().catch(() => ({}))) as { drafts?: ServerDraft[]; error?: string };
+  const payload = (await response.json().catch(() => ({}))) as {
+    drafts?: ServerDraft[];
+    error?: string;
+  };
 
   if (!response.ok || !payload.drafts) {
     throw new Error(payload.error || `Could not save the boxes (${response.status})`);
@@ -665,13 +689,19 @@ export interface AutoProposal {
   waitingOrders?: number;
 }
 
-export const autoDistribute = async (keepHandRoutes: boolean, includeWaiting = true): Promise<AutoProposal> => {
+export const autoDistribute = async (
+  keepHandRoutes: boolean,
+  includeWaiting = true,
+): Promise<AutoProposal> => {
   const response = await authenticatedFetch(`${ORDER_OPS_API}/us-auto-distribute`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ keepHandRoutes, includeWaiting }),
   });
-  const payload = (await response.json().catch(() => ({}))) as { proposal?: AutoProposal; error?: string };
+  const payload = (await response.json().catch(() => ({}))) as {
+    proposal?: AutoProposal;
+    error?: string;
+  };
 
   if (!response.ok || !payload.proposal) {
     throw new Error(payload.error || `Request failed with ${response.status}`);
@@ -725,7 +755,11 @@ export interface Tariffs {
 }
 
 const readTariffs = async (response: Response): Promise<{ tariffs: Tariffs; changed?: number }> => {
-  const payload = (await response.json().catch(() => ({}))) as { tariffs?: Tariffs; changed?: number; error?: string };
+  const payload = (await response.json().catch(() => ({}))) as {
+    tariffs?: Tariffs;
+    changed?: number;
+    error?: string;
+  };
 
   if (!response.ok || !payload.tariffs) {
     throw new Error(payload.error || `Request failed with ${response.status}`);
@@ -735,7 +769,8 @@ const readTariffs = async (response: Response): Promise<{ tariffs: Tariffs; chan
 };
 
 export const fetchTariffs = async (): Promise<Tariffs> =>
-  (await readTariffs(await authenticatedFetch(`${ORDER_OPS_API}/us-tariffs`, { method: "GET" }))).tariffs;
+  (await readTariffs(await authenticatedFetch(`${ORDER_OPS_API}/us-tariffs`, { method: "GET" })))
+    .tariffs;
 
 /** null puts a tariff back to its default. */
 export const saveTariffs = async (

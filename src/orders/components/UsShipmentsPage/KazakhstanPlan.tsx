@@ -34,7 +34,7 @@ import { readDrop, startOrderDrag } from "./dnd";
 import { KzParcel } from "./KzParcel";
 import { DropZone } from "./Lane";
 import { ItemRow } from "./OrderCard";
-import { PreviewImage } from "./preview";
+import { SkippedRow, SkipThumb } from "./SkipThumb";
 import { type Run } from "./types";
 import styles from "./UsShipmentsPage.module.css";
 import {
@@ -310,6 +310,8 @@ const PlanCard = ({ row, order, drafts, quotes, onPick, busy, run }: CardProps):
       : order.lines
     : [];
   const pieces = lines.reduce((sum, line) => sum + line.qty, 0);
+  const skipped = order && !(unit && order.units.length > 1) ? (order.skipped ?? []) : [];
+  const last = (order?.lines.filter(line => line.shipment === null).length ?? 0) <= 1;
   const stage = kzStage(row);
   const partners = row.together?.filter(number => number !== row.number) ?? [];
   const names = lines
@@ -353,15 +355,22 @@ const PlanCard = ({ row, order, drafts, quotes, onPick, busy, run }: CardProps):
         )}
       </div>
 
-      {lines.length > 0 && (
+      {order && lines.length + skipped.length > 0 && (
         <div className={styles.kzThumbs}>
-          {lines.slice(0, THUMBS).map(line => (
-            <span key={line.sku} className={styles.kzThumb} title={`${line.name} × ${line.qty}`}>
-              <PreviewImage src={line.image} alt={line.name} />
-              {line.qty > 1 && <span className={styles.qty}>×{line.qty}</span>}
-            </span>
+          {[...lines, ...skipped].slice(0, THUMBS).map(line => (
+            <SkipThumb
+              key={line.sku}
+              className={styles.kzThumb}
+              order={order}
+              line={line}
+              busy={busy}
+              run={run}
+              last={last}
+            />
           ))}
-          {lines.length > THUMBS && <span className={styles.more}>+{lines.length - THUMBS}</span>}
+          {lines.length + skipped.length > THUMBS && (
+            <span className={styles.more}>+{lines.length + skipped.length - THUMBS}</span>
+          )}
         </div>
       )}
 
@@ -436,7 +445,10 @@ const PlanCard = ({ row, order, drafts, quotes, onPick, busy, run }: CardProps):
       {open && order && (
         <div className={styles.items}>
           {lines.map(line => (
-            <ItemRow key={line.sku} order={order} line={line} busy={busy} run={run} />
+            <ItemRow key={line.sku} order={order} line={line} busy={busy} run={run} last={last} />
+          ))}
+          {skipped.map(line => (
+            <SkippedRow key={line.sku} order={order} line={line} busy={busy} run={run} />
           ))}
         </div>
       )}

@@ -2290,3 +2290,61 @@
 .kzArrivalLate {
   color: var(--mu-colors-text-warning1);
 }
+
+/* Items the owner does not send (core/line_skip.py) */
+.thumbSkip {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--mu-colors-border-default1);
+  border-radius: 50%;
+  background: var(--mu-colors-background-default1);
+  color: var(--mu-colors-text-default2);
+  cursor: pointer;
+  opacity: 0.55;
+}
+
+.thumb:hover .thumbSkip,
+.kzThumb:hover .thumbSkip,
+.thumbSkip:focus-visible,
+.thumbSkipOn {
+  opacity: 1;
+}
+
+.thumbSkip:hover {
+  color: var(--mu-colors-text-critical1);
+  border-color: var(--mu-colors-border-critical1);
+}
+
+.thumbSkipOn:hover {
+  color: var(--mu-colors-text-default1);
+  border-color: var(--mu-colors-border-default1);
+}
+
+.thumbSkipped img {
+  opacity: 0.35;
+  filter: grayscale(1);
+}
+
+.thumbCross {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(to top right, transparent calc(50% - 1.5px), #d93025 calc(50% - 1.5px),
+      #d93025 calc(50% + 1.5px), transparent calc(50% + 1.5px)),
+    linear-gradient(to top left, transparent calc(50% - 1.5px), #d93025 calc(50% - 1.5px),
+      #d93025 calc(50% + 1.5px), transparent calc(50% + 1.5px));
+}
+
+.itemSkipped {
+  opacity: 0.65;
+  cursor: default;
+}

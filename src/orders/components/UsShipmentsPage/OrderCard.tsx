@@ -1,6 +1,6 @@
 import { orderUrl, orderZonosDraftPath } from "@dashboard/orders/urls";
 import { Button } from "@saleor/macaw-ui-next";
-import { Check, ChevronDown, ChevronRight, ExternalLink, Package } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, ExternalLink, Package, X } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -22,6 +22,7 @@ import {
 import { type DraftBox } from "./boxes";
 import { isControlClick, startLineDrag, startOrderDrag } from "./dnd";
 import { PreviewImage } from "./preview";
+import { SkippedRow, SkipThumb, toggleSkip } from "./SkipThumb";
 import { type Run } from "./types";
 import styles from "./UsShipmentsPage.module.css";
 import {
@@ -54,9 +55,11 @@ interface ItemRowProps {
   line: BoardLine;
   busy: boolean;
   run: Run;
+  /** The only item still to send: it cannot be left out (hold the order instead). */
+  last?: boolean;
 }
 
-export const ItemRow = ({ order, line, busy, run }: ItemRowProps): JSX.Element => {
+export const ItemRow = ({ order, line, busy, run, last = false }: ItemRowProps): JSX.Element => {
   const change = (patch: Partial<Omit<LineChange, "sku">>): void => {
     void run(() =>
       updateOrder({ orderNumber: order.number, lines: lineChanges(order, line.sku, patch) }),
@@ -142,6 +145,17 @@ export const ItemRow = ({ order, line, busy, run }: ItemRowProps): JSX.Element =
                 </option>
               ))}
             </select>
+            {!last && (
+              <button
+                type="button"
+                className={styles.linkButton}
+                disabled={busy}
+                title="Weight and postage without it, no purchase cost; the order total stays"
+                onClick={() => void toggleSkip(run, order, line)}
+              >
+                <X size={14} /> Do not send
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -185,6 +199,9 @@ export const OrderCard = ({
   const [open, setOpen] = useState(order.status === "hand");
   const unit = order.unit;
   const lines = unit ? order.lines.filter(line => unit.skus.includes(line.sku)) : order.lines;
+  // Left-out items show on the order's card (on a split order's parts they would repeat).
+  const skipped = order.units.length > 1 && unit ? [] : (order.skipped ?? []);
+  const toSend = order.lines.filter(line => line.shipment === null);
   const waiting = lines.filter(line => line.status === "waiting" && line.shipment === null);
   const autoName =
     order.auto && order.route && order.route in ROUTE_NAMES
@@ -264,15 +281,22 @@ export const OrderCard = ({
         {unit ? ` · post ${usd(unit.cost)}` : ""}
         {order.postage !== null && !unit ? ` · post ${usd(order.postage)}` : ""}
       </div>
-      {lines.length > 0 && (
+      {lines.length + skipped.length > 0 && (
         <div className={styles.thumbs}>
-          {lines.slice(0, THUMBS).map(line => (
-            <span key={line.sku} className={styles.thumb} title={`${line.name} × ${line.qty}`}>
-              <PreviewImage src={line.image} alt={line.name} />
-              {line.qty > 1 && <span className={styles.qty}>×{line.qty}</span>}
-            </span>
+          {[...lines, ...skipped].slice(0, THUMBS).map(line => (
+            <SkipThumb
+              key={line.sku}
+              className={styles.thumb}
+              order={order}
+              line={line}
+              busy={busy}
+              run={run}
+              last={toSend.length <= 1}
+            />
           ))}
-          {lines.length > THUMBS && <span className={styles.more}>+{lines.length - THUMBS}</span>}
+          {lines.length + skipped.length > THUMBS && (
+            <span className={styles.more}>+{lines.length + skipped.length - THUMBS}</span>
+          )}
         </div>
       )}
       {waiting.length > 0 && (
@@ -412,7 +436,17 @@ export const OrderCard = ({
       {open && (
         <div className={styles.items}>
           {order.lines.map(line => (
-            <ItemRow key={line.sku} order={order} line={line} busy={busy} run={run} />
+            <ItemRow
+              key={line.sku}
+              order={order}
+              line={line}
+              busy={busy}
+              run={run}
+              last={toSend.length <= 1}
+            />
+          ))}
+          {skipped.map(line => (
+            <SkippedRow key={line.sku} order={order} line={line} busy={busy} run={run} />
           ))}
         </div>
       )}
