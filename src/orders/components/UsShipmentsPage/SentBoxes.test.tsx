@@ -55,6 +55,24 @@ describe("SentBoxes", () => {
     expect((screen.getByLabelText("Status of Box #2") as HTMLSelectElement).value).toBe("at_prep");
   });
 
+  it("keeps a purchased label at prep until a carrier scan and excludes absent orders from profit", () => {
+    const known = shipment.details![0];
+    const box: Shipment = {
+      ...shipment,
+      status: "at_hub",
+      progress: { phase: "prep", parcels: 1, labels: 1, handedOff: 0, delivered: 0, issues: 0 },
+      details: [known, { ...known, number: 822, net: 900, omitted: true }],
+    };
+
+    render(<MemoryRouter><SentBoxes shipments={[box]} busy={false} run={jest.fn()} /></MemoryRouter>);
+    fireEvent.click(screen.getByText("At US prep · 1"));
+    expect(screen.getByText("1/1 labeled")).toBeTruthy();
+    expect(screen.getByText("0/1 delivered")).toBeTruthy();
+    expect(screen.getByText(/Est. profit \$50.00 · 44%/)).toBeTruthy();
+    fireEvent.click(screen.getByText("Final delivery · 0"));
+    expect(screen.queryByText("Box #2")).toBeNull();
+  });
+
   it("filters delivered boxes", () => {
     render(
       <MemoryRouter>

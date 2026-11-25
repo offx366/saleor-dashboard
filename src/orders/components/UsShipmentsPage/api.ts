@@ -286,6 +286,9 @@ export interface ShipmentLine {
 }
 
 export interface ShipmentOrder {
+  lastMile?: { tracking: string; stage: string; postage: number | null };
+  omitted?: boolean;
+
   number: number;
   orderId: string | null;
   store: "pharmacy" | "books";
@@ -315,6 +318,17 @@ export interface ShipmentComment {
 }
 
 export interface Shipment {
+  progress?: {
+    phase: "planned" | "moving" | "prep" | "lastMile" | "delivered";
+    parcels: number;
+    labels: number;
+    handedOff: number;
+    delivered: number;
+    issues: number;
+    latestScan?: string;
+  };
+  ledger?: { transport: number; prep: number; labels: number; note: string };
+
   id: number;
   route: RouteId;
   label: string;

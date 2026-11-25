@@ -48,6 +48,14 @@ import styles from "./UsShipmentsPage.module.css";
 import { boxCandidates, buyingName, hintSummary, kg, marginTone, orderList, parcels, usd } from "./utils";
 
 const THUMBS = 10;
+const stageNames: Record<string, string> = {
+  label: "Awaiting pickup", transit: "In transit", out: "Out for delivery", pickup: "Ready for collection",
+  delivered: "Delivered", issue: "Delivery exception", return: "Returning",
+};
+const phaseNames = { planned: "Planned", moving: "Before US prep", prep: "At US prep",
+  lastMile: "Final delivery", delivered: "Delivered" };
+const boxPhase = (box: Shipment): keyof typeof phaseNames =>
+  box.progress?.phase ?? ({ planned: "planned", sent: "moving", at_hub: "moving", at_prep: "prep", delivered: "delivered" } as const)[box.status ?? "sent"];
 
 const TONE_CLASS = {
   success1: styles.pillGood,
@@ -70,12 +78,12 @@ const when = (iso: string): string =>
 const day = (iso: string): string =>
   new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
-/** Net and margin of the box's orders together (orders without a known net are left out). */
+/** Report a box profit only when every included order has a known contribution. */
 const boxMargin = (orders: ShipmentOrder[]): { net: number; margin: number } | null => {
-  const known = orders.filter(order => order.net !== null && order.net !== undefined && order.revenue);
+  const known = orders.filter(order => !order.omitted && order.margin != null && order.net != null && order.revenue);
   const revenue = known.reduce((sum, order) => sum + (order.revenue ?? 0), 0);
 
-  if (!revenue) {
+  if (!revenue || known.length !== orders.filter(order => !order.omitted).length) {
     return null;
   }
 
@@ -121,19 +129,32 @@ const OrderBlock = ({
       )}
       {order.store === "books" && <span className={styles.badge}>books</span>}
       <span className={styles.sentCustomer}>{order.customer || "—"}</span>
+      {order.omitted && <span className={styles.sentWaiting}>Outside this box</span>}
+      {order.lastMile && (
+        <a className={styles.meta} target="_blank" rel="noreferrer"
+          href={`https://tools.usps.com/go/TrackConfirmAction?tLabels=${encodeURIComponent(order.lastMile.tracking)}`}
+          title={order.lastMile.tracking}>
+          USPS · {stageNames[order.lastMile.stage] ?? "Tracking"} ↗
+        </a>
+      )}
       {order.waiting && (
         <span className={styles.sentWaiting} title="Its goods are still on the way: it leaves once they are in hand">
           <Hourglass size={12} /> {buyingName(order.buying ?? null)}
         </span>
       )}
       <span className={styles.spacer} />
-      {!inParcel && (
+      {!inParcel && !order.omitted && (
         <span className={styles.meta}>
           {kg(order.parcelGrams)} · post {usd(order.costUsd)}
           {order.costUsd !== order.estCostUsd ? ` (est. ${usd(order.estCostUsd)})` : ""}
         </span>
       )}
-      {!inParcel && order.margin !== undefined && (
+      {!order.omitted && (
+        <span className={styles.meta}>
+          {order.margin != null && order.net != null ? `Est. profit ${usd(order.net)}` : "Profit pending"}
+        </span>
+      )}
+      {!order.omitted && !inParcel && order.margin !== undefined && (
         <span className={`${styles.pill} ${TONE_CLASS[marginTone(order.margin)]}`}>
           {order.margin === null ? "margin —" : `${Math.round(order.margin * 100)}%`}
         </span>
@@ -225,9 +246,11 @@ const ShipmentCard = ({ shipment, candidates, hints, busy, run }: ShipmentCardPr
   const status = shipment.status ?? "sent";
   const details = shipment.details ?? [];
   const comments = shipment.comments ?? [];
-  const lines = details.flatMap(order => order.lines);
+  const lines = details.filter(order => !order.omitted).flatMap(order => order.lines);
   const result = boxMargin(details);
-  const cost = shipment.actualCostUsd ?? shipment.estCostUsd;
+  const ledger = shipment.ledger;
+  const progress = shipment.progress;
+  const cost = ledger ? ledger.transport + ledger.prep + ledger.labels : shipment.actualCostUsd ?? shipment.estCostUsd;
   const name = `Box #${shipment.id}`;
   const open_ = status !== "delivered";
   const planned = status === "planned";
@@ -302,17 +325,18 @@ const ShipmentCard = ({ shipment, candidates, hints, busy, run }: ShipmentCardPr
         <span className={styles.chip}>{ROUTE_NAMES[shipment.route] ?? shipment.label}</span>
         <span className={styles.meta}>{day(shipment.shippedAt)}</span>
         <span className={styles.meta}>
-          {shipment.orders.length} order(s){shipment.boxGrams ? ` · ${kg(shipment.boxGrams)}` : ""}
+          {details.length ? details.filter(order => !order.omitted).length : shipment.orders.length} order(s){shipment.boxGrams ? ` · ${kg(shipment.boxGrams)}` : ""}
         </span>
         <span className={styles.meta}>
           {usd(cost)}
-          {shipment.actualCostUsd !== null ? " real" : " est."}
+          {ledger ? " shipping est." : shipment.actualCostUsd !== null ? " recorded" : " est."}
         </span>
         {result && (
           <span className={`${styles.pill} ${TONE_CLASS[marginTone(result.margin)]}`}>
-            net {usd(result.net)} · {Math.round(result.margin * 100)}%
+            Est. profit {usd(result.net)} · {Math.round(result.margin * 100)}%
           </span>
         )}
+        {!result && <span className={styles.meta}>Profit pending</span>}
         {planned && waiting.length > 0 && (
           <span className={styles.sentWaiting} title={`Still waiting for goods: ${orderList(waiting)}`}>
             <Hourglass size={12} /> {waiting.length} waiting for goods
@@ -332,6 +356,7 @@ const ShipmentCard = ({ shipment, candidates, hints, busy, run }: ShipmentCardPr
           />
         )}
         <span className={styles.spacer} />
+        <small className={styles.meta}>Manual status</small>
         <select
           className={`${styles.select} ${styles.statusSelect} ${STATUS_CLASS[status]}`}
           aria-label={`Status of ${name}`}
@@ -354,6 +379,16 @@ const ShipmentCard = ({ shipment, candidates, hints, busy, run }: ShipmentCardPr
         </select>
       </div>
 
+      {progress && !planned && (
+        <div className={styles.deliveryProgress}>
+          <strong>{phaseNames[progress.phase]}</strong>
+          <span>{progress.labels}/{progress.parcels} labeled</span>
+          <span>{progress.handedOff}/{progress.parcels} with carrier or delivered</span>
+          <span>{progress.delivered}/{progress.parcels} delivered</span>
+          {progress.issues > 0 && <b>{progress.issues} need attention</b>}
+          {progress.latestScan && <small>{progress.latestScan}</small>}
+        </div>
+      )}
       {planned && (
         <div className={styles.plannedBar}>
           <span>
@@ -527,7 +562,14 @@ const ShipmentCard = ({ shipment, candidates, hints, busy, run }: ShipmentCardPr
 
           <div className={styles.sentSide}>
             <section className={styles.sentSection}>
-              <div className={styles.sentSectionTitle}>What the postage is made of</div>
+              {ledger && <div className={styles.ledger}>
+                <b>Shipping used for profit</b>
+                <span>To US prep <strong>{usd(ledger.transport)}</strong></span>
+                <span>US prep estimate <strong>{usd(ledger.prep)}</strong></span>
+                <span>Purchased labels <strong>{usd(ledger.labels)}</strong></span>
+                <small>{ledger.note}</small>
+              </div>}
+              <div className={styles.sentSectionTitle}>{ledger ? "Original shipping budget" : "What the postage is made of"}</div>
               {shipment.breakdown ? (
                 <>
                   <BreakdownTable breakdown={shipment.breakdown} />
@@ -569,7 +611,7 @@ const ShipmentCard = ({ shipment, candidates, hints, busy, run }: ShipmentCardPr
               </div>
               {shipment.actualCostUsd !== null && shipment.estCostUsd !== null && (
                 <div className={styles.hint}>
-                  Real {usd(shipment.actualCostUsd)} vs estimate {usd(shipment.estCostUsd)} (
+                  Recorded {usd(shipment.actualCostUsd)} vs original estimate {usd(shipment.estCostUsd)} (
                   {shipment.actualCostUsd >= shipment.estCostUsd ? "+" : ""}
                   {usd(shipment.actualCostUsd - shipment.estCostUsd)}), spread over the orders by weight.
                 </div>
@@ -658,7 +700,7 @@ const ShipmentCard = ({ shipment, candidates, hints, busy, run }: ShipmentCardPr
   );
 };
 
-type Filter = "all" | "planned" | "moving" | "delivered";
+type Filter = "all" | keyof typeof phaseNames;
 
 interface SentBoxesProps {
   shipments: Shipment[];
@@ -682,16 +724,20 @@ export const SentBoxes = ({ shipments, routes = [], hints = true, busy, run }: S
   }
 
   const groups: Record<Exclude<Filter, "all">, Shipment[]> = {
-    planned: shipments.filter(shipment => shipment.status === "planned"),
-    moving: shipments.filter(shipment => shipment.status !== "planned" && shipment.status !== "delivered"),
-    delivered: shipments.filter(shipment => shipment.status === "delivered"),
+    planned: shipments.filter(shipment => boxPhase(shipment) === "planned"),
+    moving: shipments.filter(shipment => boxPhase(shipment) === "moving"),
+    prep: shipments.filter(shipment => boxPhase(shipment) === "prep"),
+    lastMile: shipments.filter(shipment => boxPhase(shipment) === "lastMile"),
+    delivered: shipments.filter(shipment => boxPhase(shipment) === "delivered"),
   };
   const shown = filter === "all" ? shipments : groups[filter];
   const filters: Array<[Filter, string, number]> = [
     ["all", "All", shipments.length],
     // Boxes being packed live at the bottom of the page; old planned boxes, if any, still show here.
     ...(groups.planned.length > 0 ? [["planned", "Planned", groups.planned.length] as [Filter, string, number]] : []),
-    ["moving", "On the way", groups.moving.length],
+    ["moving", "Before US prep", groups.moving.length],
+    ["prep", "At US prep", groups.prep.length],
+    ["lastMile", "Final delivery", groups.lastMile.length],
     ["delivered", "Delivered", groups.delivered.length],
   ];
 

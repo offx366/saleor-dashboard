@@ -2348,3 +2348,12 @@
   opacity: 0.65;
   cursor: default;
 }
+
+.deliveryProgress {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px;
+  padding: 10px 14px; border-top: 1px solid #dedfe3; font-size: 13px;
+}
+.deliveryProgress strong { color: #23547d; }
+.deliveryProgress small { flex-basis: 100%; }
+.ledger { display: grid; gap: 5px; margin-bottom: 16px; }
+.ledger span { display: flex; justify-content: space-between; gap: 12px; }

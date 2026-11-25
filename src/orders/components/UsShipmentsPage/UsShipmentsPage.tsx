@@ -188,6 +188,40 @@ export const UsShipmentsPage = (): JSX.Element => {
     [load],
   );
 
+  // Carrier updates only replace the sent boxes. Keep the locally edited packing plan intact.
+  useEffect(() => {
+    if (busy || loading || !board) {
+      return;
+    }
+
+    let active = true;
+    let checking = false;
+    const refresh = async () => {
+      if (document.visibilityState !== "visible" || checking) {
+        return;
+      }
+
+      checking = true;
+      try {
+        const fresh = await fetchBoard();
+
+        if (active) {
+          setBoard(current => current && { ...current, shipments: fresh.shipments });
+        }
+      } catch {
+        // Keep the last good snapshot and retry on the next tick.
+      } finally {
+        checking = false;
+      }
+    };
+    const timer = window.setInterval(refresh, 120_000);
+
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [board, busy, loading]);
+
   const saveTimer = useRef<number | undefined>(undefined);
   const [saved, setSaved] = useState<SaveState>({ state: "saved", at: null });
   const savePending = useRef(false);
