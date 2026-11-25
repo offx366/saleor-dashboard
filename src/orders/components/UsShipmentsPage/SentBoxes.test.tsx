@@ -256,7 +256,7 @@ describe("SentBoxes: a planned box", () => {
       </MemoryRouter>,
     );
     expect(screen.getByText("Planned · 1")).toBeTruthy();
-    expect(screen.getByText("On the way · 1")).toBeTruthy();
+    expect(screen.getByText("At US prep · 1")).toBeTruthy();
     expect(screen.getByText(/1 waiting for goods/)).toBeTruthy();
     expect(screen.getByText(/1 of 2 in hand; #774 still on the way/)).toBeTruthy();
     fireEvent.click(screen.getByText("Send the 1 in hand…"));

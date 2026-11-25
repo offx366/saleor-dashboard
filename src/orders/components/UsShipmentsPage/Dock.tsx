@@ -280,7 +280,7 @@ export const BoxPanel = ({
             <b>
               {fresh ? (
                 <>
-                  {usd(quote.netUsd)}{" "}
+                  {Object.values(quote.details).some(order => order.netInBox == null) ? "Partial profit " : ""}{usd(quote.netUsd)}{" "}
                   <span className={`${styles.pill} ${TONE_CLASS[marginTone(quote.margin)]}`}>
                     {quote.margin === null ? "margin —" : `${Math.round(quote.margin * 100)}%`}
                   </span>
@@ -481,6 +481,7 @@ export const BoxPanel = ({
                   {late.length > 0 && <Hourglass size={12} />}
                   {merged && <Link2 size={13} />}
                   {orderList(numbers)}
+                  {fresh && known && <span>{usd(details.reduce((sum, detail) => sum + (detail?.netInBox ?? 0), 0))}</span>}
                   {margin !== undefined && (
                     <span className={`${styles.pillSmall} ${TONE_CLASS[marginTone(margin)]}`}>
                       {margin === null ? "?" : `${Math.round(margin * 100)}%`}

@@ -508,7 +508,7 @@ const post = async (path: string, body: unknown): Promise<Board> => {
   return payload.board;
 };
 
-export const fetchBoard = (): Promise<Board> => post("us-board", {});
+export const fetchBoard = (readOnly = false): Promise<Board> => post("us-board", { readOnly });
 
 export const updateOrder = (body: {
   orderNumber: number;

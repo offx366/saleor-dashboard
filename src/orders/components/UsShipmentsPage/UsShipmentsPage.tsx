@@ -203,7 +203,7 @@ export const UsShipmentsPage = (): JSX.Element => {
 
       checking = true;
       try {
-        const fresh = await fetchBoard();
+        const fresh = await fetchBoard(true);
 
         if (active) {
           setBoard(current => current && { ...current, shipments: fresh.shipments });
