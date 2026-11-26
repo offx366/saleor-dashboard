@@ -37,6 +37,7 @@ import {
   updateShipment,
 } from "./api";
 import { BreakdownTable } from "./Breakdown";
+import { DestinationComparison } from "./DestinationComparison";
 import { readDrop } from "./dnd";
 import { HintsChip } from "./Hints";
 import { DropZone } from "./Lane";
@@ -201,6 +202,12 @@ const OrderBlock = ({
         </button>
       )}
     </div>
+    {order.destinationQuote && !order.omitted && (
+      <details className={styles.destinationPanel}>
+        <summary>Compare routes at current rates</summary>
+        <DestinationComparison quote={order.destinationQuote} />
+      </details>
+    )}
     <div className={styles.sentItems}>
       {order.lines.map(line => (
         <div key={line.sku || line.name} className={styles.sentItem}>

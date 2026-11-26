@@ -30,6 +30,7 @@ import {
   setDest,
 } from "./api";
 import { type DraftBox } from "./boxes";
+import { DestinationComparison } from "./DestinationComparison";
 import { readDrop, startOrderDrag } from "./dnd";
 import { KzParcel } from "./KzParcel";
 import { DropZone } from "./Lane";
@@ -301,6 +302,7 @@ const ParcelPick = ({
 const PlanCard = ({ row, order, drafts, quotes, onPick, busy, run }: CardProps): JSX.Element => {
   const box = drafts.find(item => item.orders.includes(row.number));
   const inBox = box ? quotes[box.id]?.details?.[row.number] : undefined;
+  const comparison = box ? inBox?.destinationQuote : order?.unit?.projectedQuote;
   const [open, setOpen] = useState(false);
   const other: Dest = row.dest === "prep" ? "direct" : "prep";
   const unit = order?.unit;
@@ -451,6 +453,13 @@ const PlanCard = ({ row, order, drafts, quotes, onPick, busy, run }: CardProps):
             <SkippedRow key={line.sku} order={order} line={line} busy={busy} run={run} />
           ))}
         </div>
+      )}
+
+      {comparison && (
+        <details className={styles.destinationPanel}>
+          <summary>Compare estimated routes</summary>
+          <DestinationComparison quote={comparison} />
+        </details>
       )}
 
       {box && inBox && (

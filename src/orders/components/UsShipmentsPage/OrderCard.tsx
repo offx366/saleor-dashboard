@@ -10,16 +10,19 @@ import {
   type BoardOrder,
   type Dest,
   DEST_NAMES,
+  type DestinationQuote,
   HOLD,
   type LineChange,
   ROUTE_IDS,
   ROUTE_NAMES,
   type RouteChoice,
   type RouteId,
+  setDest,
   type Shipment,
   updateOrder,
 } from "./api";
 import { type DraftBox } from "./boxes";
+import { DestinationComparison } from "./DestinationComparison";
 import { isControlClick, startLineDrag, startOrderDrag } from "./dnd";
 import { PreviewImage } from "./preview";
 import { SkippedRow, SkipThumb, toggleSkip } from "./SkipThumb";
@@ -170,6 +173,7 @@ interface OrderCardProps {
   run: Run;
   selectable?: boolean;
   box?: DraftBox;
+  packedQuote?: DestinationQuote | null;
   boxes?: DraftBox[];
   /** Boxes on this route already sent and not delivered: the order can still go in. */
   sentBoxes?: Shipment[];
@@ -186,6 +190,7 @@ export const OrderCard = ({
   run,
   selectable = false,
   box,
+  packedQuote,
   boxes = [],
   sentBoxes = [],
   onToggle,
@@ -198,6 +203,9 @@ export const OrderCard = ({
   );
   const [open, setOpen] = useState(order.status === "hand");
   const unit = order.unit;
+  const [basis, setBasis] = useState("projected");
+  const quote = box ? packedQuote : basis === "ready" ? unit?.readyQuote : unit?.projectedQuote;
+  const price = quote?.[quote.selected];
   const lines = unit ? order.lines.filter(line => unit.skus.includes(line.sku)) : order.lines;
   // Left-out items show on the order's card (on a split order's parts they would repeat).
   const skipped = order.units.length > 1 && unit ? [] : (order.skipped ?? []);
@@ -256,8 +264,8 @@ export const OrderCard = ({
         >
           Zonos
         </Link>
-        <span className={`${styles.pill} ${TONE_CLASS[marginTone(order.margin)]}`}>
-          {marginLabel(order)}
+        <span className={`${styles.pill} ${TONE_CLASS[marginTone(price ? price.margin : order.margin)]}`}>
+          {price ? price.margin == null ? "Profit pending" : `≈ ${(price.margin * 100).toFixed(1)}%` : marginLabel(order)}
         </span>
       </div>
       <div className={styles.customer}>
@@ -278,9 +286,23 @@ export const OrderCard = ({
       </div>
       <div className={styles.meta}>
         {kg(unit?.parcel_grams ?? order.parcelGrams)}
-        {unit ? ` · post ${usd(unit.cost)}` : ""}
+        {unit && !unit.projectedQuote ? ` · post ${usd(unit.cost)}` : ""}
         {order.postage !== null && !unit ? ` · post ${usd(order.postage)}` : ""}
       </div>
+      {unit?.projectedQuote && (
+        <div className={styles.destinationPanel}>
+          {box ? <strong>Estimate · {box.name}</strong> : (
+            <label>
+              Estimate{" "}
+              <select className={styles.select} value={basis} onChange={event => setBasis(event.target.value)}>
+                <option value="projected">With all planned orders</option>
+                <option value="ready">With ready orders only</option>
+              </select>
+            </label>
+          )}
+          {quote ? <DestinationComparison quote={quote} /> : <small>Box estimate pending</small>}
+        </div>
+      )}
       {lines.length + skipped.length > 0 && (
         <div className={styles.thumbs}>
           {[...lines, ...skipped].slice(0, THUMBS).map(line => (
@@ -388,14 +410,11 @@ export const OrderCard = ({
             title="Where the intermediary sends it: with the box to the US prep, or straight to the buyer"
             value={order.dest ?? AUTO}
             disabled={busy}
-            onChange={event =>
-              void run(() =>
-                updateOrder({
-                  orderNumber: order.number,
-                  dest: event.target.value === AUTO ? null : (event.target.value as Dest),
-                }),
-              )
-            }
+            onChange={event => {
+              const dest = event.target.value === AUTO ? null : event.target.value as Dest;
+
+              void run(() => setDest(order.together?.length ? order.together : [order.number], dest));
+            }}
           >
             <option value={AUTO}>Cheaper way</option>
             {(Object.keys(DEST_NAMES) as Dest[]).map(dest => (

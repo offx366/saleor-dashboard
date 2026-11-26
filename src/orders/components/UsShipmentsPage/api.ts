@@ -129,7 +129,17 @@ export interface BoardLine {
   skipped?: boolean;
 }
 
+export interface DestinationPrice {
+  postage: number;
+  net: number | null;
+  margin: number | null;
+}
+
+export type DestinationQuote = Record<Dest, DestinationPrice> & { selected: Dest };
+
 export interface BoardUnit {
+  projectedQuote?: DestinationQuote | null;
+  readyQuote?: DestinationQuote | null;
   route: RouteId;
   skus: string[];
   parcel_grams: number;
@@ -286,6 +296,7 @@ export interface ShipmentLine {
 }
 
 export interface ShipmentOrder {
+  destinationQuote?: DestinationQuote | null;
   lastMile?: { tracking: string; stage: string; postage: number | null };
   omitted?: boolean;
 
@@ -582,6 +593,7 @@ export const splitShipment = (id: number, groups: number[][]): Promise<Board> =>
 export const deleteShipment = (id: number): Promise<Board> => post("us-shipment-delete", { id });
 
 export interface BoxQuoteLine {
+  destinationQuote?: DestinationQuote | null;
   postNow: number | null;
   postInBox: number;
   revenue: number | null;

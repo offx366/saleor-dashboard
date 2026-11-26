@@ -2393,3 +2393,21 @@
 .parcelCounts progress::-webkit-progress-bar { background: var(--mu-colors-background-default2); }
 .parcelCounts progress::-webkit-progress-value { background: var(--mu-colors-text-accent1); }
 .parcelCounts progress::-moz-progress-bar { background: var(--mu-colors-text-accent1); }
+
+.destinationPanel {
+  padding: 6px 0;
+  font-size: 12px;
+}
+.destinationPanel summary { cursor: pointer; }
+.destinationPanel label { display: flex; align-items: center; gap: 6px; }
+.destinationTable {
+  margin-top: 6px;
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.destinationTable th, .destinationTable td { text-align: right; padding: 4px; }
+.destinationTable th:first-child { text-align: left; }
+.destinationTable thead th { color: var(--mu-colors-text-default2); font-weight: 500; }
+.destinationTable tr[data-selected="true"] { background: var(--mu-colors-background-default2); }

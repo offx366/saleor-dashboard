@@ -1,7 +1,7 @@
 import { Button } from "@saleor/macaw-ui-next";
 import { type DragEvent, type ReactNode, useEffect, useState } from "react";
 
-import { applyRoutes, KZ_PICKUP, ROUTE_NAMES, type RouteBox, type Shipment } from "./api";
+import { applyRoutes, type BoxQuote, KZ_PICKUP, ROUTE_NAMES, type RouteBox, type Shipment } from "./api";
 import { type DraftBox } from "./boxes";
 import { BreakdownInfo } from "./Breakdown";
 import { isOurDrag } from "./dnd";
@@ -61,6 +61,7 @@ export const DropZone = ({ onDrop, className = "", children }: DropZoneProps): J
 
 interface LaneProps {
   box: RouteBox;
+  quotes?: Record<string, BoxQuote | null>;
   busy: boolean;
   run: Run;
   boxes: DraftBox[];
@@ -76,6 +77,7 @@ export const Lane = ({
   busy,
   run,
   boxes,
+  quotes = {},
   sentBoxes = [],
   boxOf,
   onToggle,
@@ -140,6 +142,7 @@ export const Lane = ({
             run={run}
             selectable
             box={boxOf(order.number)}
+            packedQuote={quotes[boxOf(order.number)?.id ?? ""]?.details?.[order.number]?.destinationQuote}
             boxes={boxes}
             sentBoxes={sentBoxes}
             onToggle={() => onToggle(order.number)}
@@ -166,6 +169,7 @@ export const Lane = ({
                 run={run}
                 selectable
                 box={boxOf(order.number)}
+            packedQuote={quotes[boxOf(order.number)?.id ?? ""]?.details?.[order.number]?.destinationQuote}
                 boxes={boxes}
                 sentBoxes={sentBoxes.filter(item => item.status === "planned")}
                 onToggle={() => onToggle(order.number)}

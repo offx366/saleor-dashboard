@@ -311,6 +311,9 @@ export const UsShipmentsPage = (): JSX.Element => {
         return;
       }
 
+      let active = true;
+
+      setQuotes({});
       quoteTimer.current = window.setTimeout(() => {
         boxes.forEach(box => {
           if (box.orders.length === 0) {
@@ -323,12 +326,17 @@ export const UsShipmentsPage = (): JSX.Element => {
               .map(other => ({ id: other.id, name: other.name, route: other.route, orders: other.orders })),
             packed: boxes.flatMap(other => other.orders),
           })
-            .then(quote => setQuotes(current => ({ ...current, [box.id]: quote })))
-            .catch(() => setQuotes(current => ({ ...current, [box.id]: null })));
+            .then(quote => {
+              if (active) setQuotes(current => ({ ...current, [box.id]: quote }));
+            })
+            .catch(() => {
+              if (active) setQuotes(current => ({ ...current, [box.id]: null }));
+            });
         });
       }, 250);
 
       return function cancelQuote(): void {
+        active = false;
         window.clearTimeout(quoteTimer.current);
       };
     },
@@ -703,6 +711,7 @@ export const UsShipmentsPage = (): JSX.Element => {
                 <div className={styles.workspace}>
                   {lanes.map(box => (
                     <Lane
+                      quotes={quotes}
                       key={box.route}
                       box={box}
                       busy={busy}
