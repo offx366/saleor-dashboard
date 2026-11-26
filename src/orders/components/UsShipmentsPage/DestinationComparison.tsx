@@ -2,14 +2,16 @@ import { type Dest, type DestinationQuote } from "./api";
 import styles from "./UsShipmentsPage.module.css";
 import { usd } from "./utils";
 
-const names: Record<Dest, string> = { prep: "Via US prep", direct: "Direct to buyer" };
+export const destinationLabels: Record<Dest, string> = { prep: "Via US prep", direct: "Direct to buyer" };
 
 export const DestinationComparison = ({
   quote,
   recorded = false,
+  showDecision = true,
 }: {
   quote: DestinationQuote;
   recorded?: boolean;
+  showDecision?: boolean;
 }) => {
   const selected = quote[quote.selected];
   const other = quote[quote.selected === "prep" ? "direct" : "prep"];
@@ -27,9 +29,9 @@ export const DestinationComparison = ({
 
   return (
     <div className={styles.routeEstimate}>
-      <strong className={styles.routeDecision}>
-        {mode} · {names[quote.selected]}
-      </strong>
+      {showDecision && <strong className={styles.routeDecision}>
+        {mode} · {destinationLabels[quote.selected]}
+      </strong>}
       {difference !== null && (
         <small>
           {difference === 0
@@ -60,7 +62,7 @@ export const DestinationComparison = ({
               <tr key={dest} data-selected={quote.selected === dest}>
                 <th scope="row">
                   {quote.selected === dest && <span aria-label="Selected route">✓ </span>}
-                  {names[dest]}
+                  {destinationLabels[dest]}
                 </th>
                 <td>{usd(price.postage)}</td>
                 <td>{price.net == null ? "Pending" : usd(price.net)}</td>

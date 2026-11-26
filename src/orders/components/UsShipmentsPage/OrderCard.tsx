@@ -22,7 +22,7 @@ import {
   updateOrder,
 } from "./api";
 import { type DraftBox } from "./boxes";
-import { DestinationComparison } from "./DestinationComparison";
+import { DestinationComparison, destinationLabels } from "./DestinationComparison";
 import { isControlClick, startLineDrag, startOrderDrag } from "./dnd";
 import { PreviewImage } from "./preview";
 import { SkippedRow, SkipThumb, toggleSkip } from "./SkipThumb";
@@ -215,9 +215,12 @@ export const OrderCard = ({
     order.auto && order.route && order.route in ROUTE_NAMES
       ? ` · ${ROUTE_NAMES[order.route as RouteId]}`
       : "";
-  // A Kazakhstan packet always goes straight to its buyer; held and undecided orders go nowhere yet.
-  const choosesDest =
-    order.route !== null && order.route !== "KZ_single" && order.status !== "held";
+  const route = box?.route ?? unit?.route ?? lane ?? order.route;
+  const activeRoute = Boolean(route && ROUTE_IDS.includes(route as RouteId) && order.status !== "held");
+  const fixed = route === "KZ_single";
+  const choosesDest = activeRoute && !fixed;
+  const destination = fixed ? "direct" : quote?.selected ?? order.dest;
+  const mode = fixed ? "Fixed" : (quote?.automatic ?? !order.dest) ? "Auto" : "Manual";
 
   return (
     <div
@@ -255,15 +258,21 @@ export const OrderCard = ({
         >
           <ExternalLink size={14} />
         </Link>
+        {activeRoute && (
+          <span className={styles.dispatchBadge} aria-label="Selected delivery mode">
+            {destination ? (
+              <>Selected · {destinationLabels[destination]} <small>{mode}</small></>
+            ) : (
+              <>Auto · awaiting estimate</>
+            )}
+          </span>
+        )}
         <span className={styles.spacer} />
-        <Link
-          to={orderZonosDraftPath(order.number)}
-          target="_blank"
-          rel="noreferrer"
-          className={styles.open}
-        >
-          Zonos
-        </Link>
+        {activeRoute && route !== "UK_box" && (
+          <Link to={orderZonosDraftPath(order.number)} target="_blank" rel="noreferrer" className={styles.open}>
+            Zonos
+          </Link>
+        )}
         <span className={`${styles.pill} ${TONE_CLASS[marginTone(price ? price.margin : order.margin)]}`}>
           {price ? price.margin == null ? "Profit pending" : `≈ ${(price.margin * 100).toFixed(1)}%` : marginLabel(order)}
         </span>
@@ -300,7 +309,7 @@ export const OrderCard = ({
               </select>
             </label>
           )}
-          {quote ? <DestinationComparison quote={quote} /> : <small>Box estimate pending</small>}
+          {quote ? <DestinationComparison quote={quote} showDecision={false} /> : <small>Box estimate pending</small>}
         </div>
       )}
       {lines.length + skipped.length > 0 && (

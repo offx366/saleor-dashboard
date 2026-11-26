@@ -241,12 +241,12 @@
 }
 
 .cardWaiting {
-  opacity: 0.75;
   border-style: dashed;
 }
 
 .cardTop {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   min-width: 0;
@@ -2417,4 +2417,22 @@
 .destinationTable tr[data-selected="true"] th {
   box-shadow: inset 3px 0 var(--mu-colors-text-default1);
   padding-inline-start: 8px;
+}
+
+.dispatchBadge {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--mu-colors-text-accent1) 12%, var(--mu-colors-background-default1));
+  color: var(--mu-colors-text-default1);
+  font-size: 13px;
+  font-weight: 650;
+}
+.dispatchBadge small {
+  font-size: 11px;
+  color: var(--mu-colors-text-default2);
+  font-weight: 500;
 }
