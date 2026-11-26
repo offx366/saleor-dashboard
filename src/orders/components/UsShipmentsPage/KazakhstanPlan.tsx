@@ -438,7 +438,7 @@ const PlanCard = ({ row, order, drafts, quotes, onPick, busy, run }: CardProps):
           post <b>{usd(row.costUsd)}</b>
         </span>
         <span>
-          net <b>{usd(order?.net)}</b>
+          {order?.margin != null && order.net != null ? <>est. profit <b>{usd(order.net)}</b></> : "Profit pending"}
         </span>
       </div>
 
@@ -459,7 +459,7 @@ const PlanCard = ({ row, order, drafts, quotes, onPick, busy, run }: CardProps):
           title="Its postage and margin in the box it is packed in"
         >
           in {box.name}: post <b>{usd(inBox.postInBox)}</b>
-          {inBox.netInBox !== null && (
+          {inBox.marginInBox != null && inBox.netInBox != null && (
             <>
               {" "}
               · net <b>{usd(inBox.netInBox)}</b> ·{" "}

@@ -64,8 +64,14 @@ describe("SentBoxes", () => {
       details: [known, { ...known, number: 822, net: 900, omitted: true }],
     };
 
-    render(<MemoryRouter><SentBoxes shipments={[box]} busy={false} run={jest.fn()} /></MemoryRouter>);
-    fireEvent.click(screen.getByText("At US prep · 1"));
+    render(
+      <MemoryRouter initialEntries={["/orders/us-shipments?tab=progress&phase=prep"]}>
+        <SentBoxes shipments={[box]} busy={false} run={jest.fn()} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText("At US prep · 1").getAttribute("aria-pressed")).toBe("true");
+    expect(screen.queryByLabelText("Status of Box #2")).toBeNull();
+    expect(screen.getByText("Awaiting carrier pickup")).toBeTruthy();
     expect(screen.getByText("1/1 labeled")).toBeTruthy();
     expect(screen.getByText("0/1 delivered")).toBeTruthy();
     expect(screen.getByText(/Est. profit \$50.00 · 44%/)).toBeTruthy();

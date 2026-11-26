@@ -2357,3 +2357,39 @@
 .deliveryProgress small { flex-basis: 100%; }
 .ledger { display: grid; gap: 5px; margin-bottom: 16px; }
 .ledger span { display: flex; justify-content: space-between; gap: 12px; }
+
+.carrierPhase {
+  border-radius: 999px;
+  padding: 4px 10px;
+  background: var(--mu-colors-background-default2);
+  font-size: 13px;
+  font-weight: 600;
+}
+.carrierPhase[data-phase="prep"], .carrierPhase[data-phase="lastMile"] {
+  background: color-mix(in srgb, var(--mu-colors-text-accent1) 10%, transparent);
+  color: var(--mu-colors-text-accent1);
+}
+.carrierPhase[data-phase="delivered"] {
+  color: var(--mu-colors-text-success1);
+}
+
+.parcelCounts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  flex-basis: 100%;
+  max-width: 560px;
+}
+.parcelCounts span { display: grid; align-content: end; gap: 5px; }
+.parcelCounts progress {
+  width: 100%;
+  height: 5px;
+  border: 0;
+  border-radius: 4px;
+  overflow: hidden;
+  appearance: none;
+  background: var(--mu-colors-background-default2);
+}
+.parcelCounts progress::-webkit-progress-bar { background: var(--mu-colors-background-default2); }
+.parcelCounts progress::-webkit-progress-value { background: var(--mu-colors-text-accent1); }
+.parcelCounts progress::-moz-progress-bar { background: var(--mu-colors-text-accent1); }

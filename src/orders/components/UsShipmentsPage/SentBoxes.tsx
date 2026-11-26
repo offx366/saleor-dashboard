@@ -14,7 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useHistory, useLocation } from "react-router-dom";
 
 import {
   addComment,
@@ -356,35 +356,54 @@ const ShipmentCard = ({ shipment, candidates, hints, busy, run }: ShipmentCardPr
           />
         )}
         <span className={styles.spacer} />
-        <small className={styles.meta}>Manual status</small>
-        <select
-          className={`${styles.select} ${styles.statusSelect} ${STATUS_CLASS[status]}`}
-          aria-label={`Status of ${name}`}
-          value={status}
-          disabled={busy}
-          onClick={event => event.stopPropagation()}
-          onKeyDown={event => event.stopPropagation()}
-          onChange={event =>
-            void run(
-              () => updateShipment({ id: shipment.id, status: event.target.value as ShipmentStatus }),
-              `${name}: ${SHIPMENT_STATUS_NAMES[event.target.value as ShipmentStatus]}`,
-            )
-          }
-        >
-          {SHIPMENT_STATUSES.map(value => (
-            <option key={value} value={value}>
-              {SHIPMENT_STATUS_NAMES[value]}
-            </option>
-          ))}
-        </select>
+        {progress && (
+          <span className={styles.carrierPhase} data-phase={progress.phase}>{phaseNames[progress.phase]}</span>
+        )}
+        {(open || !progress) && (
+          <>
+            <small className={styles.meta}>Manual status</small>
+            <select
+              className={`${styles.select} ${styles.statusSelect} ${STATUS_CLASS[status]}`}
+              aria-label={`Status of ${name}`}
+              value={status}
+              disabled={busy}
+              onClick={event => event.stopPropagation()}
+              onKeyDown={event => event.stopPropagation()}
+              onChange={event =>
+                void run(
+                  () => updateShipment({ id: shipment.id, status: event.target.value as ShipmentStatus }),
+                  `${name}: ${SHIPMENT_STATUS_NAMES[event.target.value as ShipmentStatus]}`,
+                )
+              }
+            >
+              {SHIPMENT_STATUSES.map(value => (
+                <option key={value} value={value}>
+                  {SHIPMENT_STATUS_NAMES[value]}
+                </option>
+              ))}
+            </select>
+          </>
+        )}
       </div>
 
       {progress && !planned && (
         <div className={styles.deliveryProgress}>
-          <strong>{phaseNames[progress.phase]}</strong>
-          <span>{progress.labels}/{progress.parcels} labeled</span>
-          <span>{progress.handedOff}/{progress.parcels} with carrier or delivered</span>
-          <span>{progress.delivered}/{progress.parcels} delivered</span>
+          {progress.phase === "prep" && progress.labels > 0 && progress.labels === progress.parcels &&
+            progress.handedOff === 0 && progress.issues === 0 && <strong>Awaiting carrier pickup</strong>}
+          {progress.parcels > 0 && (
+            <div className={styles.parcelCounts}>
+              {([
+                ["labeled", progress.labels],
+                ["with carrier or delivered", progress.handedOff],
+                ["delivered", progress.delivered],
+              ] as const).map(([label, count]) => (
+                <span key={label}>
+                  {count}/{progress.parcels} {label}
+                  <progress aria-label={label} value={count} max={progress.parcels} />
+                </span>
+              ))}
+            </div>
+          )}
           {progress.issues > 0 && <b>{progress.issues} need attention</b>}
           {progress.latestScan && <small>{progress.latestScan}</small>}
         </div>
@@ -713,7 +732,21 @@ interface SentBoxesProps {
 }
 
 export const SentBoxes = ({ shipments, routes = [], hints = true, busy, run }: SentBoxesProps): JSX.Element => {
-  const [filter, setFilter] = useState<Filter>("all");
+  const history = useHistory();
+  const location = useLocation();
+  const params = new URLSearchParams(location.search);
+  const phase = params.get("phase");
+  const filter: Filter = phase && Object.prototype.hasOwnProperty.call(phaseNames, phase) ? phase as Filter : "all";
+  const setFilter = (value: Filter): void => {
+    if (value !== filter) {
+      if (value === "all") {
+        params.delete("phase");
+      } else {
+        params.set("phase", value);
+      }
+      history.push({ pathname: location.pathname, search: params.toString() });
+    }
+  };
 
   if (shipments.length === 0) {
     return (
@@ -749,12 +782,14 @@ export const SentBoxes = ({ shipments, routes = [], hints = true, busy, run }: S
             key={value}
             type="button"
             className={`${styles.filterChip} ${filter === value ? styles.filterChipOn : ""}`}
+            aria-pressed={filter === value}
             onClick={() => setFilter(value)}
           >
             {label} · {count}
           </button>
         ))}
       </div>
+      {shown.length === 0 && <Text size={2} color="default2">No boxes at this stage.</Text>}
       {shown.map(shipment => (
         <ShipmentCard
           key={shipment.id}

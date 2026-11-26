@@ -130,9 +130,14 @@ export const UsShipmentsPage = (): JSX.Element => {
   const [busy, setBusy] = useState(false);
   const location = useLocation();
   const history = useHistory();
-  const tab = new URLSearchParams(location.search).get("tab") === "tariffs" ? "tariffs" : "boxes";
-  const openTab = (next: "boxes" | "tariffs"): void =>
-    history.replace({ search: next === "tariffs" ? "?tab=tariffs" : "" });
+  const requestedTab = new URLSearchParams(location.search).get("tab");
+  const tab = requestedTab === "tariffs" || requestedTab === "boxes" ? requestedTab : "progress";
+  const trackingOnly = tab === "progress";
+  const openTab = (next: "progress" | "boxes" | "tariffs"): void => {
+    if (next !== tab) {
+      history.push({ pathname: location.pathname, search: `?tab=${next}` });
+    }
+  };
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [rawBoxes, setRawBoxes] = useState<DraftBox[]>(() => loadBoxes());
   const [activeBoxes, setActiveBoxes] = useState<Partial<Record<RouteId, string>>>({});
@@ -168,22 +173,36 @@ export const UsShipmentsPage = (): JSX.Element => {
       return !current;
     });
 
+  const loadSequence = useRef(0);
   const load = useCallback(async (): Promise<void> => {
-    setLoading(true);
+    const sequence = ++loadSequence.current;
 
+    setLoading(true);
     try {
-      setBoard(await fetchBoard());
+      const fresh = await fetchBoard(trackingOnly);
+
+      if (sequence !== loadSequence.current) {
+        return;
+      }
+
+      setBoard(fresh);
       setMessage(null);
     } catch (error) {
-      setMessage({ ok: false, text: error instanceof Error ? error.message : String(error) });
+      if (sequence === loadSequence.current) {
+        setMessage({ ok: false, text: error instanceof Error ? error.message : String(error) });
+      }
     } finally {
-      setLoading(false);
+      if (sequence === loadSequence.current) {
+        setLoading(false);
+      }
     }
-  }, []);
+  }, [trackingOnly]);
 
   useEffect(
     function loadBoard() {
       void load();
+
+      return () => { loadSequence.current++; };
     },
     [load],
   );
@@ -258,7 +277,7 @@ export const UsShipmentsPage = (): JSX.Element => {
 
   useEffect(
     function adoptSavedBoxes() {
-      if (!board?.drafts || !adoptSaved.current || savePending.current) {
+      if (trackingOnly || !board?.drafts || !adoptSaved.current || savePending.current) {
         return;
       }
 
@@ -275,7 +294,7 @@ export const UsShipmentsPage = (): JSX.Element => {
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [board],
+    [board, trackingOnly],
   );
 
   // Boxes only keep orders still ready on their route.
@@ -285,6 +304,10 @@ export const UsShipmentsPage = (): JSX.Element => {
   useEffect(
     function quoteBoxesBeingPacked() {
       window.clearTimeout(quoteTimer.current);
+      if (trackingOnly) {
+        return;
+      }
+
       quoteTimer.current = window.setTimeout(() => {
         boxes.forEach(box => {
           if (box.orders.length === 0) {
@@ -307,7 +330,7 @@ export const UsShipmentsPage = (): JSX.Element => {
       };
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [boxesKey, board],
+    [boxesKey, board, trackingOnly],
   );
 
   // Dragging near the top or bottom edge scrolls the page, so a card can travel to any lane or box.
@@ -557,12 +580,26 @@ export const UsShipmentsPage = (): JSX.Element => {
     }),
   );
 
+  const sentBoxes = board && (
+    <DashboardCard>
+      <DashboardCard.Header>
+        <DashboardCard.Title>{trackingOnly ? "Shipment progress" : "Sent boxes"}</DashboardCard.Title>
+      </DashboardCard.Header>
+      <DashboardCard.Content>
+        <SentBoxes shipments={board.shipments} routes={board.routes} hints={hints} busy={busy} run={run} />
+      </DashboardCard.Content>
+    </DashboardCard>
+  );
+
   return (
     <PreviewProvider>
       <TopNav title="US shipments">
         <div className={styles.tabs}>
+          <Button variant={trackingOnly ? "primary" : "secondary"} onClick={() => openTab("progress")}>
+            Shipment progress
+          </Button>
           <Button variant={tab === "boxes" ? "primary" : "secondary"} onClick={() => openTab("boxes")}>
-            Boxes
+            Pack orders
           </Button>
           <Button
             variant={tab === "tariffs" ? "primary" : "secondary"}
@@ -597,7 +634,13 @@ export const UsShipmentsPage = (): JSX.Element => {
         </Button>
       </TopNav>
       <div className={styles.page} ref={pageRef} style={{ paddingBottom: tab === "boxes" ? dockHeight + 32 : 32 }}>
-        {tab === "tariffs" ? (
+        {trackingOnly ? (
+          <>
+            {message && <div className={message.ok ? styles.ok : styles.error}>{message.text}</div>}
+            {loading && !board && <Skeleton />}
+            {sentBoxes}
+          </>
+        ) : tab === "tariffs" ? (
           <TariffsPage onSaved={() => void load()} />
         ) : (
           <>
@@ -813,20 +856,7 @@ export const UsShipmentsPage = (): JSX.Element => {
                   onDrop={(box, event) => void dropOnBox(box, event)}
                 />
 
-                <DashboardCard>
-                  <DashboardCard.Header>
-                    <DashboardCard.Title>Sent boxes</DashboardCard.Title>
-                  </DashboardCard.Header>
-                  <DashboardCard.Content>
-                    <SentBoxes
-                      shipments={board.shipments}
-                      routes={board.routes}
-                      hints={hints}
-                      busy={busy}
-                      run={run}
-                    />
-                  </DashboardCard.Content>
-                </DashboardCard>
+                {sentBoxes}
               </>
             )}
           </>
