@@ -744,6 +744,7 @@ export const SentBoxes = ({ shipments, routes = [], hints = true, busy, run }: S
       } else {
         params.set("phase", value);
       }
+
       history.push({ pathname: location.pathname, search: params.toString() });
     }
   };

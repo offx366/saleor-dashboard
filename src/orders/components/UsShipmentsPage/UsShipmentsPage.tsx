@@ -178,6 +178,7 @@ export const UsShipmentsPage = (): JSX.Element => {
     const sequence = ++loadSequence.current;
 
     setLoading(true);
+
     try {
       const fresh = await fetchBoard(trackingOnly);
 
@@ -221,6 +222,7 @@ export const UsShipmentsPage = (): JSX.Element => {
       }
 
       checking = true;
+
       try {
         const fresh = await fetchBoard(true);
 
@@ -304,6 +306,7 @@ export const UsShipmentsPage = (): JSX.Element => {
   useEffect(
     function quoteBoxesBeingPacked() {
       window.clearTimeout(quoteTimer.current);
+
       if (trackingOnly) {
         return;
       }
