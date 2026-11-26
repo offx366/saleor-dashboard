@@ -136,7 +136,7 @@ export interface DestinationPrice {
   margin: number | null;
 }
 
-export type DestinationQuote = Record<Dest, DestinationPrice> & { selected: Dest; automatic?: boolean; directEnabled?: boolean };
+export type DestinationQuote = Record<Dest, DestinationPrice> & { selected: Dest; automatic?: boolean; directEnabled?: boolean; directTolerance?: number };
 
 export interface BoardUnit {
   projectedQuote?: DestinationQuote | null;

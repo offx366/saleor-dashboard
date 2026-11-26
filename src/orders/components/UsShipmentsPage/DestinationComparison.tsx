@@ -32,6 +32,12 @@ export const DestinationComparison = ({
       {showDecision && <strong className={styles.routeDecision}>
         {mode} · {destinationLabels[quote.selected]}
       </strong>}
+      {!recorded && quote.directTolerance !== undefined && (
+        <small>
+          UK Auto prefers direct when the order’s margin drops by at most{" "}
+          {Math.round(quote.directTolerance * 100)} percentage points and the box stays within the same budget.
+        </small>
+      )}
       {difference !== null && (
         <small>
           {difference === 0
