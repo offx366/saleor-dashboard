@@ -12,7 +12,7 @@ import {
   setDest,
   updateOrder,
 } from "./api";
-import { type DraftBox } from "./boxes";
+import { type DraftBox, matchesDraftQuote } from "./boxes";
 import { type Run } from "./types";
 import styles from "./UsShipmentsPage.module.css";
 import {
@@ -429,7 +429,7 @@ const DraftParcel = ({
   onAddTo,
   onRemove,
 }: DraftParcelProps): JSX.Element => {
-  const fresh = quote ? Object.keys(quote.orders).length === box.orders.length : false;
+  const fresh = matchesDraftQuote(box, quote);
   const waiting = new Set(fresh ? (quote?.waiting ?? []) : []);
   const direct = new Set(fresh ? (quote?.breakdown?.direct ?? []) : []);
   const against = fresh ? straightSaving(quote) : null;
@@ -458,8 +458,9 @@ const DraftParcel = ({
           </span>
           {quote.margin !== null && (
             <span>
-              net <b>{usd0(quote.netUsd)}</b> ·{" "}
-              <b className={TONE_CLASS[marginTone(quote.margin)]}>{percent(quote.margin)}</b>
+              {Object.values(quote.details ?? {}).some(order => order.netInBox == null) ? "partial profit" : "est. profit"}{" "}
+              <b>{usd(quote.netUsd)}</b> ·{" "}
+              <b className={TONE_CLASS[marginTone(quote.margin)]}>{(quote.margin * 100).toFixed(1)}%</b>
             </span>
           )}
         </div>

@@ -157,7 +157,7 @@ const OrderBlock = ({
       )}
       {!order.omitted && !inParcel && order.margin !== undefined && (
         <span className={`${styles.pill} ${TONE_CLASS[marginTone(order.margin)]}`}>
-          {order.margin === null ? "margin —" : `${Math.round(order.margin * 100)}%`}
+          {order.margin === null ? "margin —" : `${(order.margin * 100).toFixed(1)}%`}
         </span>
       )}
       {onUnmerge && (
@@ -245,7 +245,7 @@ const ShipmentCard = ({ shipment, candidates, hints, busy, run }: ShipmentCardPr
     ...(shipment.better ? [shipment.better.saving] : []),
     ...(shipment.mergeHints ?? []).map(hint => hint.saving),
     ...(packing?.moves ?? []).map(move => move.saving),
-    ...(packing?.adds ?? []).map(item => item.saving),
+    ...(packing?.adds ?? []).map(item => -item.extraUsd),
     ...(packing?.split ? [packing.split.saving] : []),
     ...(packing?.tier ? [packing.tier.savingUsd] : []),
   ]);
@@ -336,11 +336,11 @@ const ShipmentCard = ({ shipment, candidates, hints, busy, run }: ShipmentCardPr
         </span>
         <span className={styles.meta}>
           {usd(cost)}
-          {ledger ? " shipping est." : shipment.actualCostUsd !== null ? " recorded" : " est."}
+          {ledger ? " · labels paid, prep estimated" : shipment.actualCostUsd != null ? " · recorded delivery" : " · delivery estimate"}
         </span>
         {result && (
           <span className={`${styles.pill} ${TONE_CLASS[marginTone(result.margin)]}`}>
-            Est. profit {usd(result.net)} · {Math.round(result.margin * 100)}%
+            Est. profit {usd(result.net)} · {(result.margin * 100).toFixed(1)}%
           </span>
         )}
         {!result && <span className={styles.meta}>Profit pending</span>}
@@ -547,7 +547,7 @@ const ShipmentCard = ({ shipment, candidates, hints, busy, run }: ShipmentCardPr
                           className={`${styles.pill} ${TONE_CLASS[marginTone(together.margin)]}`}
                           title="Margin of the parcel: its orders' net over their revenue"
                         >
-                          {Math.round(together.margin * 100)}%
+                          {(together.margin * 100).toFixed(1)}%
                         </span>
                       )}
                     </div>

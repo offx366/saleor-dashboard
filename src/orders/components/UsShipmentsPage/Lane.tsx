@@ -109,7 +109,7 @@ export const Lane = ({
             post ≈ {usd0(box.estCostUsd)}
             <BreakdownInfo breakdown={box.breakdown} />
           </span>
-          {box.cdekBoxes > 0 && <span className={styles.chip}>{box.cdekBoxes} CDEK</span>}
+          {box.cdekBoxes > 0 && <span className={styles.chip}>{box.cdekBoxes} {box.route === "AM_box" ? "CDEK" : "outbound"}</span>}
         </div>
       </div>
 

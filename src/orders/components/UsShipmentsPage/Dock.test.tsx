@@ -37,7 +37,7 @@ const box = {
   route: "KZ_box",
   name: "Kazakhstan box 1",
   orders: [875, 879, 841],
-  grams: null,
+  grams: 1400,
 } as DraftBox;
 
 const panel = (onSent = jest.fn(), quote: BoxQuote | null = null) => {
@@ -84,6 +84,7 @@ describe("BoxPanel: orders still waiting", () => {
       expect.objectContaining({
         orderNumbers: [875, 879, 841],
         includeWaiting: true,
+        boxGrams: 1400,
         status: "at_hub",
       }),
     );
@@ -97,7 +98,7 @@ describe("BoxPanel: orders still waiting", () => {
       screen.getByText("Mark 2 order(s) as sent in Kazakhstan box 1 (1 waiting stay)"),
     );
     expect(createShipment).toHaveBeenCalledWith(
-      expect.objectContaining({ orderNumbers: [875, 879], includeWaiting: false }),
+      expect.objectContaining({ orderNumbers: [875, 879], includeWaiting: false, boxGrams: null }),
     );
   });
 });
@@ -117,7 +118,8 @@ it("separates delivery, profit, and the effect of packing an additional order", 
     details: { 875: row, 879: { ...row, netInBox: 40.45 }, 841: { ...row, netInBox: 29.26 } },
     totalUsd: 177.13,
     straightUsd: 204.69,
-    boxGrams: 1582,
+    boxGrams: 1400,
+    weighed: true,
     goodsUsd: 318,
     revenueUsd: 393,
     netUsd: 38.32,

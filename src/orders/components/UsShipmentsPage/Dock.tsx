@@ -171,6 +171,7 @@ export const BoxPanel = ({
   const allInHand = waiting.length === 0;
   const all = withWaiting && !allInHand;
   const leaving = all ? box.orders : inHand;
+  const sendingPart = leaving.length < box.orders.length;
   const startsAtAlexander =
     KZ_GROUP.includes(box.route) &&
     orders
@@ -185,7 +186,7 @@ export const BoxPanel = ({
           orderNumbers: leaving,
           tracking,
           note,
-          boxGrams: box.grams,
+          boxGrams: sendingPart ? null : box.grams,
           // A Kazakhstan parcel of Ozon/WB goods only starts at Alexander's: no CDEK box leaves Minsk.
           status: startsAtAlexander ? "at_hub" : "sent",
           includeWaiting: all,
@@ -286,7 +287,7 @@ export const BoxPanel = ({
           </div>
           {missingPickup && (
             <div className={styles.boxCostNotice}>
-              Local Ozon/WB delivery and pickup costs are pending.
+              Estimate excludes local Ozon/WB delivery and pickup costs.
             </div>
           )}
           {fresh &&
@@ -601,6 +602,11 @@ export const BoxPanel = ({
                 maxLength={500}
                 onChange={event => setNote(event.target.value)}
               />
+              {sendingPart && box.grams && (
+                <span className={styles.hint}>
+                  Only the orders leaving now are priced. Their weight is estimated from those orders.
+                </span>
+              )}
               {all && (
                 <span className={styles.hint}>
                   {waiting.map(order => `#${order.number}`).join(", ")} still wait for goods: they

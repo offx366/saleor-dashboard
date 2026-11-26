@@ -74,7 +74,7 @@ describe("SentBoxes", () => {
     expect(screen.getByText("Awaiting carrier pickup")).toBeTruthy();
     expect(screen.getByText("1/1 labeled")).toBeTruthy();
     expect(screen.getByText("0/1 delivered")).toBeTruthy();
-    expect(screen.getByText(/Est. profit \$50.00 · 44%/)).toBeTruthy();
+    expect(screen.getByText(/Est. profit \$50.00 · 44.2%/)).toBeTruthy();
     fireEvent.click(screen.getByText("Final delivery · 0"));
     expect(screen.queryByText("Box #2")).toBeNull();
   });
@@ -164,7 +164,7 @@ describe("SentBoxes: one parcel for one buyer", () => {
     fireEvent.click(screen.getByRole("button", { name: /Box #2/ }));
     expect(screen.getByText(/One parcel to Mark Michnik/)).toBeTruthy();
     // one margin for the parcel (both orders: net 50 on revenue 113), not one per order
-    expect(screen.getAllByText("44%")).toHaveLength(1);
+    expect(screen.getAllByText("44.2%")).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Send #814 as its own parcel" }));
     expect(run).toHaveBeenCalledWith(
       expect.any(Function),
@@ -233,7 +233,7 @@ describe("SentBoxes: hints switched off", () => {
       </MemoryRouter>,
     );
     expect(screen.queryByRole("button", { name: "Move #773" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /^1 way to save · up to −\$16\.58$/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Packing options \(1\) · up to \$16\.58 less total$/ }));
     expect(screen.getByRole("button", { name: "Move #773" })).toBeTruthy();
   });
 });
