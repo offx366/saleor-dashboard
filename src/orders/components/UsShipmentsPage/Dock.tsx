@@ -300,7 +300,7 @@ export const BoxPanel = ({
                 this box {usd(quote.totalUsd)} · each order sent straight to its buyer{" "}
                 {usd(against.straight)}
                 {against.saving < -0.005
-                  ? " · send them straight instead (Cheaper way on their cards)"
+                  ? " · send them straight instead (Auto on their cards)"
                   : ""}
               </span>
             </div>

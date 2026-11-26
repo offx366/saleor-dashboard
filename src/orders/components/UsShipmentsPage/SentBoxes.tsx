@@ -205,7 +205,7 @@ const OrderBlock = ({
     {order.destinationQuote && !order.omitted && (
       <details className={styles.destinationPanel}>
         <summary>Compare routes at current rates</summary>
-        <DestinationComparison quote={order.destinationQuote} />
+        <DestinationComparison quote={order.destinationQuote} recorded />
       </details>
     )}
     <div className={styles.sentItems}>

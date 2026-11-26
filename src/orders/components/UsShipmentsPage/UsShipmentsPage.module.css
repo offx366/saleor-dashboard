@@ -2411,3 +2411,10 @@
 .destinationTable th:first-child { text-align: left; }
 .destinationTable thead th { color: var(--mu-colors-text-default2); font-weight: 500; }
 .destinationTable tr[data-selected="true"] { background: var(--mu-colors-background-default2); }
+
+.routeEstimate { display: grid; gap: 4px; }
+.routeDecision { color: var(--mu-colors-text-default1); }
+.destinationTable tr[data-selected="true"] th {
+  box-shadow: inset 3px 0 var(--mu-colors-text-default1);
+  padding-inline-start: 8px;
+}

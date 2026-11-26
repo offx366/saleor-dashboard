@@ -457,7 +457,7 @@ const PlanCard = ({ row, order, drafts, quotes, onPick, busy, run }: CardProps):
 
       {comparison && (
         <details className={styles.destinationPanel}>
-          <summary>Compare estimated routes</summary>
+          <summary>{row.chosen ? "Manual" : row.fixed ? "Fixed route" : "Auto"} · {comparison.selected === "prep" ? "Via US prep" : "Direct to buyer"} · Compare</summary>
           <DestinationComparison quote={comparison} />
         </details>
       )}

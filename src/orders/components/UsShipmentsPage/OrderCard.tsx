@@ -416,7 +416,7 @@ export const OrderCard = ({
               void run(() => setDest(order.together?.length ? order.together : [order.number], dest));
             }}
           >
-            <option value={AUTO}>Cheaper way</option>
+            <option value={AUTO}>{quote && !order.dest ? `Auto · ${DEST_NAMES[quote.selected]}` : "Auto · optimize box cost"}</option>
             {(Object.keys(DEST_NAMES) as Dest[]).map(dest => (
               <option key={dest} value={dest}>
                 {DEST_NAMES[dest]}

@@ -130,12 +130,13 @@ export interface BoardLine {
 }
 
 export interface DestinationPrice {
+  boxTotal?: number;
   postage: number;
   net: number | null;
   margin: number | null;
 }
 
-export type DestinationQuote = Record<Dest, DestinationPrice> & { selected: Dest };
+export type DestinationQuote = Record<Dest, DestinationPrice> & { selected: Dest; automatic?: boolean; directEnabled?: boolean };
 
 export interface BoardUnit {
   projectedQuote?: DestinationQuote | null;
