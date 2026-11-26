@@ -1,4 +1,4 @@
-import { type Board, type ProposalBox, ROUTE_NAMES, type RouteId } from "./api";
+import { type Board, type BoxQuote, type ProposalBox, ROUTE_NAMES, type RouteId } from "./api";
 import { sameRouteGroup } from "./utils";
 
 /** A box the owner is packing: saved on the server (and cached in this browser) until it is sent. */
@@ -10,6 +10,17 @@ export interface DraftBox {
   /** Weight of the packed box on the scales, grams; null while only estimated. */
   grams?: number | null;
 }
+
+/** Ignore estimates left over while the membership or measured weight changes. */
+export const matchesDraftQuote = (
+  box: DraftBox,
+  quote: BoxQuote | null | undefined,
+): quote is BoxQuote =>
+  quote != null &&
+  quote.route === box.route &&
+  (box.grams ? quote.weighed === true && quote.boxGrams === box.grams : !quote.weighed) &&
+  Object.keys(quote.orders).length === box.orders.length &&
+  box.orders.every(number => quote.orders[number] != null);
 
 const STORAGE_KEY = "ghw-us-shipments-boxes-v1";
 const HINTS_KEY = "ghw-us-shipments-hints-v1";

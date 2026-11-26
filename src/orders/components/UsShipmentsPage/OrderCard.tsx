@@ -10,7 +10,7 @@ import {
   type BoardOrder,
   type Dest,
   DEST_NAMES,
-  type DestinationQuote,
+  type BoxQuoteLine,
   HOLD,
   type LineChange,
   ROUTE_IDS,
@@ -173,7 +173,7 @@ interface OrderCardProps {
   run: Run;
   selectable?: boolean;
   box?: DraftBox;
-  packedQuote?: DestinationQuote | null;
+  packedLine?: BoxQuoteLine;
   boxes?: DraftBox[];
   /** Boxes on this route already sent and not delivered: the order can still go in. */
   sentBoxes?: Shipment[];
@@ -190,7 +190,7 @@ export const OrderCard = ({
   run,
   selectable = false,
   box,
-  packedQuote,
+  packedLine,
   boxes = [],
   sentBoxes = [],
   onToggle,
@@ -204,8 +204,12 @@ export const OrderCard = ({
   const [open, setOpen] = useState(order.status === "hand");
   const unit = order.unit;
   const [basis, setBasis] = useState("projected");
-  const quote = box ? packedQuote : basis === "ready" ? unit?.readyQuote : unit?.projectedQuote;
+  const quote = box ? packedLine?.destinationQuote : basis === "ready" ? unit?.readyQuote : unit?.projectedQuote;
   const price = quote?.[quote.selected];
+  const margin = box ? packedLine?.marginInBox : price ? price.margin : order.margin;
+  const marginText = box || price
+    ? margin == null ? "Margin pending" : `${(margin * 100).toFixed(1)}%`
+    : marginLabel(order);
   const lines = unit ? order.lines.filter(line => unit.skus.includes(line.sku)) : order.lines;
   // Left-out items show on the order's card (on a split order's parts they would repeat).
   const skipped = order.units.length > 1 && unit ? [] : (order.skipped ?? []);
@@ -273,8 +277,9 @@ export const OrderCard = ({
             Zonos
           </Link>
         )}
-        <span className={`${styles.pill} ${TONE_CLASS[marginTone(price ? price.margin : order.margin)]}`}>
-          {price ? price.margin == null ? "Profit pending" : `≈ ${(price.margin * 100).toFixed(1)}%` : marginLabel(order)}
+        <span className={`${styles.pill} ${TONE_CLASS[marginTone(margin)]}`}
+          title={box ? `Margin in ${box.name}` : undefined}>
+          {marginText}
         </span>
       </div>
       <div className={styles.customer}>
@@ -295,10 +300,13 @@ export const OrderCard = ({
       </div>
       <div className={styles.meta}>
         {kg(unit?.parcel_grams ?? order.parcelGrams)}
-        {unit && !unit.projectedQuote ? ` · post ${usd(unit.cost)}` : ""}
-        {order.postage !== null && !unit ? ` · post ${usd(order.postage)}` : ""}
+        {box && packedLine && (
+          <> · delivery {usd(packedLine.postInBox)} · {packedLine.netInBox != null ? `est. profit ${usd(packedLine.netInBox)}` : "Profit pending"}</>
+        )}
+        {!box && unit && !unit.projectedQuote && ` · post ${usd(unit.cost)}`}
+        {!box && !unit && order.postage !== null && ` · post ${usd(order.postage)}`}
       </div>
-      {unit?.projectedQuote && (
+      {(box || unit?.projectedQuote) && (
         <div className={styles.destinationPanel}>
           {box ? <strong>Estimate · {box.name}</strong> : (
             <label>
@@ -309,7 +317,9 @@ export const OrderCard = ({
               </select>
             </label>
           )}
-          {quote ? <DestinationComparison quote={quote} showDecision={false} /> : <small>Box estimate pending</small>}
+          {quote
+            ? <DestinationComparison quote={quote} showDecision={false} />
+            : box && !packedLine && <small>Box estimate pending</small>}
         </div>
       )}
       {lines.length + skipped.length > 0 && (

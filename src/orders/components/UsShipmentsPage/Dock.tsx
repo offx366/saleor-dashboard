@@ -30,7 +30,7 @@ import {
   type RouteId,
   unmergeOrder,
 } from "./api";
-import { type DraftBox } from "./boxes";
+import { type DraftBox, matchesDraftQuote } from "./boxes";
 import { BreakdownTable } from "./Breakdown";
 import { DropZone } from "./Lane";
 import { MergeHints } from "./Merge";
@@ -138,10 +138,7 @@ export const BoxPanel = ({
   const [tracking, setTracking] = useState("");
   const [note, setNote] = useState("");
   const [howOpen, setHowOpen] = useState(false);
-  const fresh =
-    quote !== null &&
-    Object.keys(quote.orders).length === box.orders.length &&
-    box.orders.every(number => quote.orders[number] != null);
+  const fresh = matchesDraftQuote(box, quote);
   const [hintsHere, setHintsHere] = useState(false);
   const optionCount = fresh
     ? (quote.mergeHints?.length ?? 0) +
@@ -433,8 +430,10 @@ export const BoxPanel = ({
                 const margin = !fresh
                   ? undefined
                   : known && revenue
+                    ? merged
                     ? details.reduce((sum, detail) => sum + (detail?.netInBox ?? 0), 0) / revenue
-                    : null;
+                    : details[0].marginInBox
+                  : null;
 
                 const late = numbers.filter(number => waitingSet.has(number));
 

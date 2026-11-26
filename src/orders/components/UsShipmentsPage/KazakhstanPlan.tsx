@@ -29,7 +29,7 @@ import {
   type KzPlanSide,
   setDest,
 } from "./api";
-import { type DraftBox } from "./boxes";
+import { type DraftBox, matchesDraftQuote } from "./boxes";
 import { DestinationComparison } from "./DestinationComparison";
 import { readDrop, startOrderDrag } from "./dnd";
 import { KzParcel } from "./KzParcel";
@@ -301,10 +301,15 @@ const ParcelPick = ({
 
 const PlanCard = ({ row, order, drafts, quotes, onPick, busy, run }: CardProps): JSX.Element => {
   const box = drafts.find(item => item.orders.includes(row.number));
-  const inBox = box ? quotes[box.id]?.details?.[row.number] : undefined;
+  const estimate = box ? quotes[box.id] : null;
+  const inBox = box && matchesDraftQuote(box, estimate) ? estimate.details[row.number] : undefined;
   const comparison = box ? inBox?.destinationQuote : order?.unit?.projectedQuote;
+  const destination = comparison?.selected ?? row.dest;
   const [open, setOpen] = useState(false);
-  const other: Dest = row.dest === "prep" ? "direct" : "prep";
+  const other: Dest = destination === "prep" ? "direct" : "prep";
+  const margin = box ? inBox?.marginInBox : order?.margin;
+  const postage = box ? inBox?.postInBox : row.costUsd;
+  const profit = box ? inBox?.netInBox : order?.net;
   const unit = order?.unit;
   const lines = order
     ? unit
@@ -347,12 +352,14 @@ const PlanCard = ({ row, order, drafts, quotes, onPick, busy, run }: CardProps):
         )}
         <span className={styles.kzCustomer}>{order?.customer || "—"}</span>
         <span className={styles.spacer} />
-        {order && (
+        {(order || box) && (
           <span
-            className={`${styles.pill} ${TONE_CLASS[marginTone(order.margin)]}`}
-            title="The order's margin with this way's postage"
+            className={`${styles.pill} ${TONE_CLASS[marginTone(margin)]}`}
+            title={box ? `Margin in ${box.name}` : "Margin in the overall Kazakhstan plan"}
           >
-            {marginLabel(order)}
+            {box
+              ? margin != null ? `${(margin * 100).toFixed(1)}%` : "Margin pending"
+              : order && marginLabel(order)}
           </span>
         )}
       </div>
@@ -433,16 +440,15 @@ const PlanCard = ({ row, order, drafts, quotes, onPick, busy, run }: CardProps):
       </div>
 
       <div className={styles.kzFacts}>
-        <span>
-          order <b>{usd0(order?.revenue)}</b>
-        </span>
-        <span title="Its postage this way, every fee counted">
-          post <b>{usd(row.costUsd)}</b>
-        </span>
-        <span>
-          {order?.margin != null && order.net != null ? <>est. profit <b>{usd(order.net)}</b></> : "Profit pending"}
-        </span>
+        <span>order <b>{usd0(order?.revenue ?? inBox?.revenue)}</b></span>
+        <span>delivery <b>{usd(postage)}</b></span>
+        <span>{margin != null && profit != null ? <>est. profit <b>{usd(profit)}</b></> : "Profit pending"}</span>
       </div>
+      {box && (
+        <div className={styles.kzInBoxFacts}>
+          {inBox ? `Estimate for ${box.name}` : `Calculating ${box.name}…`}
+        </div>
+      )}
 
       {open && order && (
         <div className={styles.items}>
@@ -457,27 +463,9 @@ const PlanCard = ({ row, order, drafts, quotes, onPick, busy, run }: CardProps):
 
       {comparison && (
         <details className={styles.destinationPanel}>
-          <summary>{row.chosen ? "Manual" : row.fixed ? "Fixed route" : "Auto"} · {comparison.selected === "prep" ? "Via US prep" : "Direct to buyer"} · Compare</summary>
+          <summary>{(comparison.automatic ?? !row.chosen) ? "Auto" : "Manual"} · {comparison.selected === "prep" ? "Via US prep" : "Direct to buyer"} · Compare</summary>
           <DestinationComparison quote={comparison} />
         </details>
-      )}
-
-      {box && inBox && (
-        <div
-          className={styles.kzInBoxFacts}
-          title="Its postage and margin in the box it is packed in"
-        >
-          in {box.name}: post <b>{usd(inBox.postInBox)}</b>
-          {inBox.marginInBox != null && inBox.netInBox != null && (
-            <>
-              {" "}
-              · net <b>{usd(inBox.netInBox)}</b> ·{" "}
-              <b className={TONE_CLASS[marginTone(inBox.marginInBox)]}>
-                {percent(inBox.marginInBox)}
-              </b>
-            </>
-          )}
-        </div>
       )}
 
       <ParcelPick row={row} drafts={drafts} onPick={onPick} busy={busy} />
@@ -495,7 +483,7 @@ const PlanCard = ({ row, order, drafts, quotes, onPick, busy, run }: CardProps):
           <span className={styles.badge}>Kazakhstan packet: always straight</span>
         ) : (
           <>
-            {row.otherUsd !== null && (
+            {!box && row.otherUsd !== null && (
               <span
                 className={styles.kzOther}
                 title="What all Kazakhstan orders cost more if this one went the other way, and its margin then"
@@ -528,15 +516,15 @@ const PlanCard = ({ row, order, drafts, quotes, onPick, busy, run }: CardProps):
             <Button
               variant="secondary"
               size="small"
-              disabled={busy}
+              disabled={busy || Boolean(box && !inBox)}
               onClick={() =>
                 void run(
                   () => setDest([row.number], other),
-                  `#${row.number} → ${SIDES[row.dest].moved}`,
+                  `#${row.number} → ${SIDES[destination].moved}`,
                 )
               }
             >
-              {SIDES[row.dest].move}
+              {SIDES[destination].move}
             </Button>
           </>
         )}
@@ -749,8 +737,7 @@ export const KazakhstanPlan = ({
         <div className={styles.kzTitle}>
           <span>Kazakhstan · what Alexander sends where</span>
           <span className={styles.meta}>
-            Every open Kazakhstan order, bought or not yet: choose prep or straight, then its box on
-            the card. Boxes are packed at the bottom of the page and saved for every device.
+            Totals above the columns use the overall plan for all open Kazakhstan orders. Packed cards show the estimate for their selected box.
           </span>
         </div>
         <div className={styles.kzKpis}>

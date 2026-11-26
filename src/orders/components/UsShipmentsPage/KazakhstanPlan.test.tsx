@@ -184,6 +184,7 @@ const orders: Record<number, BoardOrder> = {
 
 const renderPlan = (
   run = jest.fn((action: () => Promise<Board>) => action().then(() => true)),
+  quotedOrders: Record<number, number> = { 784: 40.12, 900: 10 },
 ): ReturnType<typeof render> =>
   render(
     <MemoryRouter>
@@ -195,14 +196,15 @@ const renderPlan = (
         drafts={[{ id: "KZ_box-1", route: "KZ_box", name: "Kazakhstan box 1", orders: [784, 900] }]}
         quotes={{
           "KZ_box-1": {
-            orders: { 784: 40.12, 900: 10 },
+            route: "KZ_box",
+            orders: quotedOrders,
             details: {
               784: {
                 postNow: 65.04,
                 postInBox: 40.12,
                 revenue: 100,
                 netInBox: 55,
-                marginInBox: 0.55,
+                marginInBox: 0.549,
                 costMissing: false,
               },
             },
@@ -270,9 +272,20 @@ describe("KazakhstanPlan", () => {
     fireEvent.change(screen.getByLabelText("Box for order #784"), { target: { value: "" } });
     expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ number: 784 }), "");
     expect(screen.getAllByText("Kazakhstan box 1 (2)").length).toBe(2);
-    expect(screen.getByTitle("Its postage and margin in the box it is packed in").textContent).toBe(
-      "in Kazakhstan box 1: post $40.12 · net $55.00 · 55%",
-    );
+    expect(screen.getByTitle("Margin in Kazakhstan box 1")).toHaveTextContent("54.9%");
+    expect(screen.getByText("Estimate for Kazakhstan box 1")).toBeInTheDocument();
+    expect(screen.getByText("$40.12")).toBeInTheDocument();
+    expect(screen.getByText("$55.00")).toBeInTheDocument();
+    expect(screen.queryByText("≈ 30%")).not.toBeInTheDocument();
+    expect(screen.queryByText("$74.25", { selector: "span > b" })).not.toBeInTheDocument();
+  });
+
+  it("waits for the box estimate when another order was replaced", () => {
+    renderPlan(undefined, { 784: 40.12, 901: 10 });
+    expect(screen.getByTitle("Margin in Kazakhstan box 1")).toHaveTextContent("Margin pending");
+    expect(screen.getByText("Calculating Kazakhstan box 1…")).toBeInTheDocument();
+    expect(screen.queryByText("$40.12")).not.toBeInTheDocument();
+    expect(screen.queryByText("≈ 30%")).not.toBeInTheDocument();
   });
 
   it("tags an order moved here by hand with the route it would take on its own", () => {

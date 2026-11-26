@@ -2,7 +2,7 @@ import { Button } from "@saleor/macaw-ui-next";
 import { type DragEvent, type ReactNode, useEffect, useState } from "react";
 
 import { applyRoutes, type BoxQuote, KZ_PICKUP, ROUTE_NAMES, type RouteBox, type Shipment } from "./api";
-import { type DraftBox } from "./boxes";
+import { type DraftBox, matchesDraftQuote } from "./boxes";
 import { BreakdownInfo } from "./Breakdown";
 import { isOurDrag } from "./dnd";
 import { OrderCard } from "./OrderCard";
@@ -86,6 +86,13 @@ export const Lane = ({
 }: LaneProps): JSX.Element => {
   const packed = [...box.ready, ...box.waiting].filter(order => boxOf(order.number)).length;
   const everyOnMarketplace = box.marketplaceAll;
+  const packedLine = (number: number) => {
+    const draft = boxOf(number);
+    const estimate = draft ? quotes[draft.id] : null;
+
+    return draft && matchesDraftQuote(draft, estimate) ? estimate.details[number] : undefined;
+  };
+
 
   return (
     <DropZone className={styles.lane} onDrop={onDrop}>
@@ -142,7 +149,7 @@ export const Lane = ({
             run={run}
             selectable
             box={boxOf(order.number)}
-            packedQuote={quotes[boxOf(order.number)?.id ?? ""]?.details?.[order.number]?.destinationQuote}
+            packedLine={packedLine(order.number)}
             boxes={boxes}
             sentBoxes={sentBoxes}
             onToggle={() => onToggle(order.number)}
@@ -169,7 +176,7 @@ export const Lane = ({
                 run={run}
                 selectable
                 box={boxOf(order.number)}
-            packedQuote={quotes[boxOf(order.number)?.id ?? ""]?.details?.[order.number]?.destinationQuote}
+            packedLine={packedLine(order.number)}
                 boxes={boxes}
                 sentBoxes={sentBoxes.filter(item => item.status === "planned")}
                 onToggle={() => onToggle(order.number)}
