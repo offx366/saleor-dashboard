@@ -602,6 +602,11 @@
   overflow-y: auto;
 }
 
+/* Keep sections at their content height and let the panel scroll. */
+.boxPanel > * {
+  flex-shrink: 0;
+}
+
 .boxPanelActive {
   border-style: solid;
   border-color: var(--mu-colors-border-accent1);
