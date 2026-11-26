@@ -2,11 +2,11 @@ import { TopNav } from "@dashboard/components/AppLayout/TopNav";
 import useNavigator from "@dashboard/hooks/useNavigator";
 import { Button, Skeleton } from "@saleor/macaw-ui-next";
 import { Pencil, RefreshCw, X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useHistory, useLocation } from "react-router";
 
 import { customerSupportTicketUrl } from "../../urls";
-import { type Board, fetchBoard, SHOP_NAMES, syncNow, type TicketRow } from "./api";
+import { type Board, fetchBoard, fetchCounts, SHOP_NAMES, syncNow, type TicketRow } from "./api";
 import { JunkAccounts } from "./JunkAccounts";
 import { PromptDialog } from "./PromptDialog";
 import styles from "./SupportInbox.module.css";
@@ -31,12 +31,20 @@ import {
 
 const REFRESH_MS = 60_000;
 const FILTERS_KEY = "support-inbox-filters";
+const SORT_VERSION = 2;
 
 const loadFilters = (query: string): Filters => {
   try {
-    const saved = JSON.parse(window.localStorage.getItem(FILTERS_KEY) || "{}") as Partial<Filters>;
+    const saved = JSON.parse(
+      window.localStorage.getItem(FILTERS_KEY) || "{}",
+    ) as Partial<Filters> & { sortVersion?: number };
 
-    return { ...DEFAULT_FILTERS, ...saved, query };
+    return {
+      ...DEFAULT_FILTERS,
+      ...saved,
+      query,
+      sort: saved.sortVersion === SORT_VERSION && saved.sort === "wait" ? "wait" : "newest",
+    };
   } catch {
     return { ...DEFAULT_FILTERS, query };
   }
@@ -66,16 +74,23 @@ const OrderCell = ({ ticket }: { ticket: TicketRow }): JSX.Element => {
           ${order.total} · {PAYMENT_LABELS[order.payment] ?? order.payment}
         </span>
       </div>
-      <div className={styles.items} title={order.items.map(item => `${item.name} ×${item.qty}`).join("\n")}>
+      <div
+        className={styles.items}
+        title={order.items.map(item => `${item.name} ×${item.qty}`).join("\n")}
+      >
         {order.items.map(item => `${item.name} ×${item.qty}`).join(" · ")}
         {order.moreItems ? ` +${order.moreItems}` : ""}
       </div>
       <div className={styles.tags}>
         <span className={styles.tag}>{order.fulfilment}</span>
         {order.procurement && order.procurement.status !== "in_hand" && (
-          <span className={`${styles.tag} ${problem ? styles.problem : ""}`}>Buying: {order.procurement.label}</span>
+          <span className={`${styles.tag} ${problem ? styles.problem : ""}`}>
+            Buying: {order.procurement.label}
+          </span>
         )}
-        {order.tracking && <span className={`${styles.tag} ${styles.mono}`}>{order.tracking.number}</span>}
+        {order.tracking && (
+          <span className={`${styles.tag} ${styles.mono}`}>{order.tracking.number}</span>
+        )}
       </div>
     </div>
   );
@@ -105,11 +120,26 @@ const TicketTableRow = ({
       }}
       data-test-id="support-ticket-row"
     >
-      <td>
+      <td className={styles.activity}>
+        <span className={lastBy === "customer" ? styles.lastCustomer : styles.lastUs}>
+          {LAST_BY_LABELS[lastBy] ?? lastBy}
+        </span>
+        <div className={styles.sub}>
+          {formatAt(ticket.lastAt)}
+          {ticket.lastAt != null && ` · ${formatWait(Math.max(0, now - ticket.lastAt))} ago`}
+        </div>
+      </td>
+      <td
+        title={
+          ticket.waitingSince ? `Unanswered since ${formatAt(ticket.waitingSince)}` : undefined
+        }
+      >
         <span className={`${styles.wait} ${WAIT_CLASS[waitTone(wait)]}`}>{formatWait(wait)}</span>
       </td>
       <td>
-        <span className={`${styles.chip} ${styles[`st_${ticket.status}`]}`}>{STATUS_LABELS[ticket.status]}</span>
+        <span className={`${styles.chip} ${styles[`st_${ticket.status}`]}`}>
+          {STATUS_LABELS[ticket.status]}
+        </span>
         {ticket.thanksOnly && <div className={styles.sub}>Only a “thank you”</div>}
       </td>
       <td>
@@ -118,15 +148,21 @@ const TicketTableRow = ({
         {ticket.anonymous && <div className={styles.sub}>No email given</div>}
       </td>
       <td>
-        <span className={`${styles.shop} ${styles[`shop_${ticket.store}`]}`}>{SHOP_NAMES[ticket.store]}</span>
+        <span className={`${styles.shop} ${styles[`shop_${ticket.store}`]}`}>
+          {SHOP_NAMES[ticket.store]}
+        </span>
         <div className={styles.tags}>
           {ticket.channels.map(channel => (
             <span key={channel} className={styles.tag}>
               {CHANNEL_LABELS[channel] ?? channel}
             </span>
           ))}
-          {ticket.junkRescued && <span className={`${styles.tag} ${styles.tagWarn}`}>was in Junk</span>}
-          {ticket.kind === "partner" && <span className={`${styles.tag} ${styles.tagAccent}`}>Partner</span>}
+          {ticket.junkRescued && (
+            <span className={`${styles.tag} ${styles.tagWarn}`}>was in Junk</span>
+          )}
+          {ticket.kind === "partner" && (
+            <span className={`${styles.tag} ${styles.tagAccent}`}>Partner</span>
+          )}
         </div>
       </td>
       <td>
@@ -137,15 +173,7 @@ const TicketTableRow = ({
         )}
       </td>
       <td>
-        <span className={lastBy === "customer" ? styles.lastCustomer : styles.lastUs}>
-          {LAST_BY_LABELS[lastBy] ?? lastBy}
-        </span>
-      </td>
-      <td>
         <OrderCell ticket={ticket} />
-      </td>
-      <td className={styles.sub} style={{ whiteSpace: "nowrap" }}>
-        {formatAt(ticket.lastAt)}
       </td>
     </tr>
   );
@@ -161,38 +189,103 @@ export const SupportInboxPage = (): JSX.Element => {
   const [filters, setFilters] = useState<Filters>(() => loadFilters(urlQuery));
   const [promptOpen, setPromptOpen] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [syncRequest, setSyncRequest] = useState<{ after: number } | null>(null);
+  const requestId = useRef(0);
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
 
   const load = useCallback(async () => {
+    const id = ++requestId.current;
+
     try {
-      setBoard(await fetchBoard());
-      setError(null);
+      const result = await fetchBoard();
+
+      if (id === requestId.current) {
+        setBoard(result);
+        setError(null);
+        setNow(Math.floor(Date.now() / 1000));
+      }
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : String(reason));
+      if (id === requestId.current) {
+        setError(reason instanceof Error ? reason.message : String(reason));
+      }
     }
   }, []);
 
   useEffect(
-    function refreshTheBoardEveryMinute() {
+    function refreshTheInbox() {
+      const refresh = () => {
+        if (document.visibilityState === "visible") void load();
+      };
+
       void load();
+      const timer = window.setInterval(refresh, REFRESH_MS);
 
-    const timer = window.setInterval(() => {
-      void load();
-      setNow(Math.floor(Date.now() / 1000));
-    }, REFRESH_MS);
+      document.addEventListener("visibilitychange", refresh);
 
-    return () => window.clearInterval(timer);
-  }, [load]);
+      return () => {
+        window.clearInterval(timer);
+        document.removeEventListener("visibilitychange", refresh);
+        requestId.current += 1;
+      };
+    },
+    [load],
+  );
 
-  useEffect(function rememberTheFilters() {
-    try {
-      const { query: _query, ...rest } = filters;
+  useEffect(
+    function waitForTheMailCheck() {
+      if (!syncRequest) return;
+      let active = true;
+      let timer: number;
+      const deadline = Date.now() + 4 * 60_000;
 
-      window.localStorage.setItem(FILTERS_KEY, JSON.stringify(rest));
-    } catch {
-      // per-browser convenience only
-    }
-  }, [filters]);
+      const check = async (): Promise<void> => {
+        const status = await fetchCounts().catch(() => null);
+
+        if (!active) return;
+
+        if ((status?.syncedAt ?? 0) > syncRequest.after) {
+          await load();
+        } else if (Date.now() < deadline) {
+          timer = window.setTimeout(() => void check(), 6000);
+
+          return;
+        } else {
+          setError(
+            "The mail check is taking longer than usual. The inbox will refresh when it finishes.",
+          );
+        }
+
+        if (active) {
+          setSyncing(false);
+          setSyncRequest(null);
+        }
+      };
+
+      timer = window.setTimeout(() => void check(), 6000);
+
+      return () => {
+        active = false;
+        window.clearTimeout(timer);
+      };
+    },
+    [load, syncRequest],
+  );
+
+  useEffect(
+    function rememberTheFilters() {
+      try {
+        const { query: _query, ...rest } = filters;
+
+        window.localStorage.setItem(
+          FILTERS_KEY,
+          JSON.stringify({ ...rest, sortVersion: SORT_VERSION }),
+        );
+      } catch {
+        // per-browser convenience only
+      }
+    },
+    [filters],
+  );
 
   const update = (patch: Partial<Filters>): void => {
     setFilters(current => ({ ...current, ...patch }));
@@ -210,12 +303,16 @@ export const SupportInboxPage = (): JSX.Element => {
 
   const runSync = async (): Promise<void> => {
     setSyncing(true);
+    setError(null);
 
     try {
-      await syncNow();
-      window.setTimeout(() => {
-        void load().finally(() => setSyncing(false));
-      }, 20_000);
+      const result = await syncNow();
+
+      if (!result.started) {
+        throw new Error("Could not start the mail check.");
+      }
+
+      setSyncRequest({ after: result.previousAt ?? board?.sync.at ?? 0 });
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
       setSyncing(false);
@@ -233,7 +330,11 @@ export const SupportInboxPage = (): JSX.Element => {
               {syncing ? "Reading mail and chats…" : `Synced ${syncedAgo} ago`}
             </span>
           )}
-          <Button variant="secondary" onClick={() => setPromptOpen(true)} icon={<Pencil size={16} />}>
+          <Button
+            variant="secondary"
+            onClick={() => setPromptOpen(true)}
+            icon={<Pencil size={16} />}
+          >
             AI prompt
           </Button>
           <Button
@@ -242,12 +343,12 @@ export const SupportInboxPage = (): JSX.Element => {
             onClick={() => void runSync()}
             icon={<RefreshCw size={16} />}
           >
-            Check mail now
+            {syncing ? "Checking mail and chats…" : "Check mail now"}
           </Button>
         </div>
       </TopNav>
       <div className={styles.page}>
-        {error && <div className={styles.error}>Could not load the inbox: {error}</div>}
+        {error && <div className={styles.error}>{error}</div>}
         {board && board.sync.errors.length > 0 && (
           <div className={styles.warnBox}>
             The last sync could not read everything: {board.sync.errors.slice(0, 3).join("; ")}
@@ -255,17 +356,25 @@ export const SupportInboxPage = (): JSX.Element => {
         )}
 
         <div className={styles.summary}>
-          <button type="button" className={`${styles.stat} ${styles.statHot}`} onClick={() => setTab("reply")}>
+          <button
+            type="button"
+            className={`${styles.stat} ${styles.statHot}`}
+            onClick={() => setTab("reply")}
+          >
             <b>{summary.needReply}</b>
             <span>need a reply</span>
           </button>
-          <button type="button" className={`${styles.stat} ${styles.statHot}`} onClick={() => setTab("reply")}>
+          <button
+            type="button"
+            className={`${styles.stat} ${styles.statHot}`}
+            onClick={() => update({ tab: "reply", query: "", sort: "wait" })}
+          >
             <b>{formatWait(summary.oldestWait)}</b>
-            <span>longest wait</span>
+            <span>longest unanswered</span>
           </button>
           <button type="button" className={styles.stat} onClick={() => setTab("new")}>
             <b>{summary.newCount}</b>
-            <span>new, not opened</span>
+            <span>unread conversations</span>
           </button>
           <button type="button" className={styles.stat} onClick={() => setTab("waiting_customer")}>
             <b>{summary.waitingCustomer}</b>
@@ -310,7 +419,11 @@ export const SupportInboxPage = (): JSX.Element => {
                 onChange={event => update({ query: event.target.value })}
               />
               {filters.query && (
-                <Button variant="tertiary" onClick={() => update({ query: "" })} icon={<X size={16} />}>
+                <Button
+                  variant="tertiary"
+                  onClick={() => update({ query: "" })}
+                  icon={<X size={16} />}
+                >
                   Clear
                 </Button>
               )}
@@ -342,7 +455,7 @@ export const SupportInboxPage = (): JSX.Element => {
                 onChange={event => update({ sort: event.target.value as Filters["sort"] })}
               >
                 <option value="wait">Longest wait first</option>
-                <option value="newest">Newest first</option>
+                <option value="newest">Latest message first</option>
               </select>
               <span className={styles.spacer} />
               {board && (
@@ -357,21 +470,22 @@ export const SupportInboxPage = (): JSX.Element => {
               <Skeleton />
             ) : shown.length === 0 ? (
               <div className={styles.empty}>
-                {filters.tab === "reply" && !filters.query ? "Everyone has an answer. Nothing waits for you." : "Nothing here."}
+                {filters.tab === "reply" && !filters.query
+                  ? "Everyone has an answer. Nothing waits for you."
+                  : "Nothing here."}
               </div>
             ) : (
               <div className={styles.tableWrap}>
                 <table className={styles.table}>
                   <thead>
                     <tr>
-                      <th>Waiting</th>
+                      <th>Last activity</th>
+                      <th>Unanswered for</th>
                       <th>Status</th>
                       <th>Customer</th>
                       <th>Shop · channel</th>
                       <th>Subject · last message</th>
-                      <th>Last</th>
                       <th>Order</th>
-                      <th>Last message</th>
                     </tr>
                   </thead>
                   <tbody>

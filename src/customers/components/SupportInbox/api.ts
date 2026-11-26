@@ -250,7 +250,7 @@ const call = async <T>(path: string, body: unknown = {}): Promise<T> => {
 
 export const fetchBoard = (): Promise<Board> => call<Board>("support-board");
 
-export const fetchCounts = (): Promise<{ counts: Partial<Record<TicketStatus, number>> }> =>
+export const fetchCounts = (): Promise<{ counts: Partial<Record<TicketStatus, number>>; syncedAt?: number | null }> =>
   call("support-counts");
 
 export const fetchTicket = (id: number, refresh = false): Promise<TicketView> =>
@@ -321,7 +321,7 @@ export const restorePrompt = (store: Shop, restoreId: number): Promise<PromptInf
 export const fetchJunkAccounts = async (): Promise<JunkAccount[]> =>
   (await call<{ accounts: JunkAccount[] }>("support-accounts")).accounts;
 
-export const syncNow = (): Promise<{ started: boolean }> => call("support-sync");
+export const syncNow = (): Promise<{ started: boolean; previousAt?: number | null }> => call("support-sync");
 
 /** One customer image or PDF of a received email (the bytes, as a blob for an object URL). */
 export const fetchAttachment = async (key: string, file: string): Promise<Blob> => {

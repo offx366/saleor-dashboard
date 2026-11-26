@@ -64,8 +64,16 @@ describe("filterTickets", () => {
     ticket({ id: 5, status: "new", waitingSince: NOW - 60, channels: ["chat"], orderNumbers: [902] }),
   ];
 
-  it("shows what needs a reply, longest wait first", () => {
-    expect(filterTickets(tickets, DEFAULT_FILTERS, NOW).map(t => t.id)).toEqual([2, 1, 5]);
+  it("can sort what needs a reply by longest wait", () => {
+    expect(filterTickets(tickets, { ...DEFAULT_FILTERS, sort: "wait" }, NOW).map(t => t.id)).toEqual([2, 1, 5]);
+  });
+
+  it("raises a fresh reply in an old conversation above earlier activity", () => {
+    const old = ticket({ id: 10, status: "waiting_us", waitingSince: NOW - 30 * 86400, lastAt: NOW - 60 });
+    const recent = ticket({ id: 20, lastAt: NOW - 10 });
+
+    expect(filterTickets([old, recent], DEFAULT_FILTERS, NOW).map(t => t.id)).toEqual([20, 10]);
+    expect(liveWait(old, NOW)).toBe(30 * 86400);
   });
 
   it("filters by shop, channel and a search that also finds order numbers", () => {

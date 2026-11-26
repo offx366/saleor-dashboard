@@ -731,3 +731,8 @@
   border-radius: 8px;
   background: var(--mu-colors-background-default2);
 }
+
+.activity {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}

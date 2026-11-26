@@ -4,7 +4,7 @@ export type Tab = "reply" | TicketStatus | "all" | "accounts";
 
 export const TABS: Array<{ value: Tab; label: string }> = [
   { value: "reply", label: "Need a reply" },
-  { value: "new", label: "New" },
+  { value: "new", label: "Unread" },
   { value: "waiting_us", label: "Waiting for us" },
   { value: "waiting_customer", label: "Waiting customer" },
   { value: "resolved", label: "Resolved" },
@@ -14,7 +14,7 @@ export const TABS: Array<{ value: Tab; label: string }> = [
 ];
 
 export const STATUS_LABELS: Record<TicketStatus, string> = {
-  new: "New",
+  new: "Unread",
   waiting_us: "Waiting for us",
   waiting_customer: "Waiting customer",
   resolved: "Resolved",
@@ -43,7 +43,7 @@ export interface Filters {
   sort: SortOrder;
 }
 
-export const DEFAULT_FILTERS: Filters = { tab: "reply", shop: "", channel: "", query: "", sort: "wait" };
+export const DEFAULT_FILTERS: Filters = { tab: "reply", shop: "", channel: "", query: "", sort: "newest" };
 
 /** "45 min", "7 h", "3 d 4 h"; null → "—". */
 export const formatWait = (seconds: number | null | undefined): string => {
