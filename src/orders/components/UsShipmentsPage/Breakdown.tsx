@@ -66,7 +66,7 @@ export const BreakdownTable = ({ breakdown }: { breakdown: CostBreakdown }): JSX
     <div className={styles.breakdownSub}>Per order</div>
     {breakdown.orders.some(order => order.otherWay) && (
       <div className={styles.breakdownDetail}>
-        Each order is priced both ways, through the US prep and straight to its buyer, and goes the cheaper one.
+        Per-parcel fees and labels are shown below. Adding a parcel to either route can change the total for the whole box.
       </div>
     )}
     <table className={styles.breakdownTable}>
@@ -83,7 +83,8 @@ export const BreakdownTable = ({ breakdown }: { breakdown: CostBreakdown }): JSX
               {order.otherWay && order.otherUsd !== undefined && (
                 <div className={styles.breakdownOther}>
                   {order.otherWay === "straight to the buyer" ? "Straight to the buyer" : "Via the US prep"}:{" "}
-                  {order.otherUsd > 0.005 ? `+${usd(order.otherUsd)} dearer` : "the same price"}
+                  {order.otherUsd > 0.005 ? `${usd(order.otherUsd)} more for the box`
+                    : order.otherUsd < -0.005 ? `${usd(-order.otherUsd)} less for the box` : "same total"}
                 </div>
               )}
             </td>

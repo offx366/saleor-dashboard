@@ -31,8 +31,7 @@ import {
   unmergeOrder,
 } from "./api";
 import { type DraftBox } from "./boxes";
-import { BreakdownInfo } from "./Breakdown";
-import { HintsChip } from "./Hints";
+import { BreakdownTable } from "./Breakdown";
 import { DropZone } from "./Lane";
 import { MergeHints } from "./Merge";
 import { type Run } from "./types";
@@ -40,7 +39,6 @@ import styles from "./UsShipmentsPage.module.css";
 import {
   buyingName,
   buyingOf,
-  hintSummary,
   kazpostLeg,
   kg,
   marginTone,
@@ -48,7 +46,6 @@ import {
   parcels,
   type SaveState,
   saveText,
-  savingText,
   straightSaving,
   usd,
   usd0,
@@ -141,23 +138,33 @@ export const BoxPanel = ({
   const [tracking, setTracking] = useState("");
   const [note, setNote] = useState("");
   const [howOpen, setHowOpen] = useState(false);
-  const fresh = quote !== null && Object.keys(quote.orders).length === box.orders.length;
+  const fresh =
+    quote !== null &&
+    Object.keys(quote.orders).length === box.orders.length &&
+    box.orders.every(number => quote.orders[number] != null);
   const [hintsHere, setHintsHere] = useState(false);
-  const summary = hintSummary(
-    fresh
-      ? [
-          ...(quote.mergeHints ?? []).map(hint => hint.saving),
-          ...(quote.moves ?? []).map(move => move.saving),
-          ...(quote.adds ?? []).map(add => add.saving),
-          ...(quote.advice ?? []).map(advice => advice.saving),
-          ...(quote.tier ? [quote.tier.savingUsd] : []),
-        ]
-      : [],
-  );
+  const optionCount = fresh
+    ? (quote.mergeHints?.length ?? 0) +
+      (quote.moves?.length ?? 0) +
+      (quote.adds?.length ?? 0) +
+      (quote.advice?.length ?? 0) +
+      Number(Boolean(quote.tier))
+    : 0;
   const showHints = fresh && (hints || hintsHere);
   const against = fresh ? straightSaving(quote) : null;
-  const packet = fresh ? kazpostLeg(quote?.breakdown) : null;
+  const difference = against ? Math.round(against.saving * 100) / 100 : 0;
+  const directCount = fresh && quote.breakdown ? (quote.breakdown.direct ?? []).length : null;
+  const warehouseCount = directCount === null ? null : box.orders.length - directCount;
+  const packet = fresh ? kazpostLeg(quote.breakdown) : null;
   const goods = orders.reduce((sum, order) => sum + (order.unit?.goods_usd ?? 0), 0);
+  const hasPartialProfit =
+    fresh && Object.values(quote.details).some(order => order.netInBox == null);
+  const profit = fresh && quote.margin !== null ? usd(quote.netUsd) : "Pending";
+  const missingPickup =
+    fresh &&
+    quote.breakdown?.items.some(
+      item => item.side === "first" && item.detail?.includes("not priced yet"),
+    );
   // Boxes are planned before the goods arrive: only the orders in hand can leave.
   const waiting = orders.filter(order =>
     order.unit ? order.unit.status === "waiting" : order.status === "waiting",
@@ -238,71 +245,51 @@ export const BoxPanel = ({
         <div className={styles.hint}>Drop cards here, or pick this box on a card.</div>
       ) : (
         <>
-          <div className={styles.stats}>
-            <span>Weight · goods</span>
-            <b>
-              {kg(
-                fresh
-                  ? quote.boxGrams
-                  : orders.reduce((sum, order) => sum + (order.unit?.parcel_grams ?? 0), 0),
-              )}
-              {fresh && quote.weighed ? " weighed" : " est."} · {usd0(goods)}
-            </b>
-            <span>On the scales</span>
-            <span className={styles.weighRow}>
-              <input
-                className={`${styles.select} ${styles.weighInput}`}
-                inputMode="decimal"
-                placeholder="kg"
-                aria-label={`Weighed weight of ${box.name}, kg`}
-                value={weight}
-                disabled={busy}
-                onChange={event => setWeight(event.target.value)}
-                onBlur={commitWeight}
-                onKeyDown={event => {
-                  if (event.key === "Enter") {
-                    commitWeight();
+          <div className={styles.boxEstimate}>
+            <div className={styles.boxMoney}>
+              <div>
+                <span>Delivery total</span>
+                <strong>{fresh ? usd(quote.totalUsd) : "Calculating…"}</strong>
+                {fresh && (
+                  <small>{usd(quote.totalUsd / box.orders.length)} average per order</small>
+                )}
+              </div>
+              <div>
+                <span>Estimated {hasPartialProfit ? "partial profit" : "profit"}</span>
+                <strong
+                  className={
+                    profit === "Pending" ? undefined : TONE_CLASS[marginTone(quote?.margin)]
                   }
-                }}
-              />
-              {parseKg(weight) === undefined && <span className={styles.warn}>0.1–60 kg</span>}
-            </span>
-            <span>Postage</span>
-            <b className={styles.withInfo}>
-              {fresh ? usd(quote.totalUsd) : "…"}
-              {fresh && box.orders.length > 1
-                ? ` · ${usd(quote.totalUsd / box.orders.length)} each`
-                : ""}
-              {fresh && quote.cdekBoxes > 0 ? ` · ${quote.cdekBoxes} CDEK` : ""}
-              {fresh && <BreakdownInfo breakdown={quote.breakdown} />}
-            </b>
-            <span>Net in this box</span>
-            <b>
-              {fresh ? (
-                <>
-                  {Object.values(quote.details).some(order => order.netInBox == null) ? "Partial profit " : ""}{usd(quote.netUsd)}{" "}
-                  <span className={`${styles.pill} ${TONE_CLASS[marginTone(quote.margin)]}`}>
-                    {quote.margin === null ? "margin —" : `${Math.round(quote.margin * 100)}%`}
-                  </span>
-                </>
-              ) : (
-                "…"
-              )}
-            </b>
+                >
+                  {profit}
+                </strong>
+                {fresh && quote.margin !== null && (
+                  <small>{(quote.margin * 100).toFixed(1)}% margin</small>
+                )}
+              </div>
+            </div>
+            {warehouseCount !== null && warehouseCount > 0 && (
+              <div className={styles.boxRouteMix}>
+                {warehouseCount} via US warehouse{directCount ? ` · ${directCount} direct` : ""}
+              </div>
+            )}
+            {against && (
+              <div className={styles.boxComparison}>
+                <span>Each order sent direct</span>
+                <b>{usd(against.straight)}</b>
+                <strong data-cheaper={difference >= 0}>
+                  {difference === 0
+                    ? "Same delivery cost"
+                    : difference > 0
+                      ? `Box plan saves ${usd(difference)} (${Math.round(against.share * 100)}%)`
+                      : `Direct shipping saves ${usd(-difference)}`}
+                </strong>
+              </div>
+            )}
           </div>
-          {fresh && against && (
-            <div className={against.saving > 0.005 ? styles.againstGood : styles.againstBad}>
-              <b>
-                {against.saving > 0.005 ? "✓ " : "✗ "}
-                {savingText(against)}
-              </b>
-              <span>
-                this box {usd(quote.totalUsd)} · each order sent straight to its buyer{" "}
-                {usd(against.straight)}
-                {against.saving < -0.005
-                  ? " · send them straight instead (Auto on their cards)"
-                  : ""}
-              </span>
+          {missingPickup && (
+            <div className={styles.boxCostNotice}>
+              Local Ozon/WB delivery and pickup costs are pending.
             </div>
           )}
           {fresh &&
@@ -314,29 +301,16 @@ export const BoxPanel = ({
                 weigh it, over {packet.limitKg} kg it goes as a dearer parcel.
               </div>
             )}
-          {fresh && (quote.howToSend ?? []).length > 0 && (
+          {fresh && !hints && optionCount > 0 && (
             <button
               type="button"
-              className={styles.linkButton}
-              onClick={() => setHowOpen(value => !value)}
+              className={styles.boxDetailsToggle}
+              aria-expanded={hintsHere}
+              onClick={() => setHintsHere(value => !value)}
             >
-              {howOpen ? "Hide how it is priced" : "How it is priced"}
+              <span>Packing options ({optionCount})</span>
+              {hintsHere ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
             </button>
-          )}
-          {fresh &&
-            howOpen &&
-            (quote.howToSend ?? []).map(text => (
-              <div key={text} className={styles.hint}>
-                {text}
-              </div>
-            ))}
-          {fresh && !hints && (
-            <HintsChip
-              count={summary.count}
-              best={summary.best}
-              open={hintsHere}
-              onToggle={() => setHintsHere(value => !value)}
-            />
           )}
           {showHints && <MergeHints hints={quote.mergeHints} busy={busy} run={run} />}
           {showHints &&
@@ -380,15 +354,21 @@ export const BoxPanel = ({
           {showHints &&
             (quote.adds ?? []).map(add => (
               <div key={`add-${add.order}`} className={styles.adviceSplit}>
-                <span>
-                  💡 #{add.order}{" "}
-                  {add.customer ? `(${add.customer}, ${kg(add.grams)})` : `(${kg(add.grams)})`}{" "}
-                  {add.waiting
-                    ? "is not in a box yet (still waiting for goods)"
-                    : "is ready and not packed"}
-                  : in this box it adds only {usd(add.extraUsd)}, and postage per order drops from{" "}
-                  {usd(add.perOrderNow)} to {usd(add.perOrderAfter)}.
-                </span>
+                <b>
+                  Add #{add.order}
+                  {add.waiting ? " · waiting" : ""}
+                </b>
+                <div className={styles.addMath}>
+                  <span>Delivery total</span>
+                  <b>
+                    {usd(quote.totalUsd + add.extraUsd)} ({add.extraUsd >= 0 ? "+" : "−"}
+                    {usd(Math.abs(add.extraUsd))})
+                  </b>
+                  <span>Average per order</span>
+                  <b>
+                    {usd(add.perOrderAfter)} (was {usd(add.perOrderNow)})
+                  </b>
+                </div>
                 <Button
                   size="small"
                   disabled={busy}
@@ -418,110 +398,160 @@ export const BoxPanel = ({
           {waiting.length > 0 && (
             <div className={styles.boxWaiting}>
               <Hourglass size={14} />
-              <span>
-                <b>
-                  {waiting.length === box.orders.length
-                    ? "Every order still waits for goods"
-                    : `${waiting.length} of ${box.orders.length} still wait for goods`}
-                </b>
-                :{" "}
-                {waiting
-                  .map(order => `#${order.number} ${buyingName(buyingOf(order))}`)
-                  .join(" · ")}
-              </span>
+              <b>
+                {inHand.length} of {box.orders.length} orders in hand
+              </b>
             </div>
           )}
-          <div className={styles.boxOrders}>
-            {parcels(
-              box.orders.map(number => ({
-                number,
-                together: fresh
-                  ? (quote.together ?? []).find(group => group.includes(number))
-                  : undefined,
-              })),
-            ).map(group => {
-              const numbers = group.map(order => order.number);
-              const merged = numbers.length > 1;
-              const details = fresh ? numbers.map(number => quote.details[String(number)]) : [];
-              // A merged parcel has one margin: its orders' net over their revenue.
-              const known = details.every(
-                detail => detail && detail.netInBox !== null && detail.revenue,
-              );
-              const revenue = details.reduce((sum, detail) => sum + (detail?.revenue ?? 0), 0);
-              const margin = !fresh
-                ? undefined
-                : known && revenue
-                  ? details.reduce((sum, detail) => sum + (detail?.netInBox ?? 0), 0) / revenue
-                  : null;
+          <table className={styles.boxOrderTable} aria-label="Box order finances">
+            <thead>
+              <tr>
+                <th>Order</th>
+                <th>Delivery</th>
+                <th>Profit</th>
+                <th>Margin</th>
+                <th aria-label="Actions" />
+              </tr>
+            </thead>
+            <tbody>
+              {parcels(
+                box.orders.map(number => ({
+                  number,
+                  together: fresh
+                    ? (quote.together ?? []).find(group => group.includes(number))
+                    : undefined,
+                })),
+              ).map(group => {
+                const numbers = group.map(order => order.number);
+                const merged = numbers.length > 1;
+                const details = fresh ? numbers.map(number => quote.details[String(number)]) : [];
+                // A merged parcel has one margin: its orders' net over their revenue.
+                const known = details.every(
+                  detail => detail && detail.netInBox !== null && detail.revenue,
+                );
+                const revenue = details.reduce((sum, detail) => sum + (detail?.revenue ?? 0), 0);
+                const margin = !fresh
+                  ? undefined
+                  : known && revenue
+                    ? details.reduce((sum, detail) => sum + (detail?.netInBox ?? 0), 0) / revenue
+                    : null;
 
-              const late = numbers.filter(number => waitingSet.has(number));
+                const late = numbers.filter(number => waitingSet.has(number));
 
-              return (
-                <span
-                  key={numbers.join("-")}
-                  className={[
-                    styles.boxOrder,
-                    merged ? styles.boxParcel : "",
-                    late.length > 0 ? styles.boxOrderWaiting : "",
-                  ].join(" ")}
-                  title={
-                    late.length > 0
-                      ? `Still waiting for goods: ${late
-                          .map(number => {
-                            const order = orders.find(item => item.number === number);
+                return (
+                  <tr key={numbers.join("-")}>
+                    <th scope="row">
+                      <span
+                        className={styles.boxOrderRef}
+                        title={
+                          late.length > 0
+                            ? late
+                                .map(number => {
+                                  const order = orders.find(item => item.number === number);
 
-                            return `#${number} ${order ? buyingName(buyingOf(order)) : ""}`;
-                          })
-                          .join(", ")}`
-                      : merged
-                        ? "One parcel to one buyer"
-                        : undefined
+                                  return `#${number} ${order ? buyingName(buyingOf(order)) : "waiting for goods"}`;
+                                })
+                                .join(", ")
+                            : undefined
+                        }
+                      >
+                        {late.length > 0 && <Hourglass size={12} aria-label="Waiting for goods" />}
+                        {merged && <Link2 size={13} aria-label="One parcel" />}
+                        {orderList(numbers)}
+                      </span>
+                    </th>
+                    <td>
+                      {fresh
+                        ? usd(details.reduce((sum, detail) => sum + (detail?.postInBox ?? 0), 0))
+                        : "…"}
+                    </td>
+                    <td className={margin != null && margin < 0 ? styles.boxNegative : undefined}>
+                      {fresh && known
+                        ? usd(details.reduce((sum, detail) => sum + (detail?.netInBox ?? 0), 0))
+                        : "—"}
+                    </td>
+                    <td>{margin == null ? "—" : `${(margin * 100).toFixed(1)}%`}</td>
+                    <td>
+                      {merged && (
+                        <button
+                          type="button"
+                          className={styles.iconButton}
+                          aria-label={`Send ${orderList(numbers)} as separate parcels`}
+                          title="Separate parcels again"
+                          disabled={busy}
+                          onClick={() =>
+                            void run(
+                              () => unmergeOrder(numbers[numbers.length - 1]),
+                              `${orderList(numbers)} separated`,
+                            )
+                          }
+                        >
+                          <Unlink size={14} />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className={styles.iconButton}
+                        aria-label={`Take ${orderList(numbers)} out of ${box.name}`}
+                        onClick={() => numbers.forEach(onRemoveOrder)}
+                      >
+                        <X size={14} />
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          {fresh && quote.breakdown && (
+            <>
+              <button
+                type="button"
+                className={styles.boxDetailsToggle}
+                aria-expanded={howOpen}
+                onClick={() => setHowOpen(value => !value)}
+              >
+                <span>Delivery breakdown</span>
+                {howOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+              </button>
+              {howOpen && <BreakdownTable breakdown={quote.breakdown} />}
+            </>
+          )}
+          <div className={styles.stats}>
+            <span>Weight · goods sold</span>
+            <b>
+              {kg(
+                fresh
+                  ? quote.boxGrams
+                  : orders.reduce((sum, order) => sum + (order.unit?.parcel_grams ?? 0), 0),
+              )}
+              {fresh && quote.weighed ? " weighed" : " est."} ·{" "}
+              {usd0(fresh ? quote.goodsUsd : goods)}
+            </b>
+            <span>Actual weight</span>
+            <span className={styles.weighRow}>
+              <input
+                className={`${styles.select} ${styles.weighInput}`}
+                inputMode="decimal"
+                placeholder="kg"
+                aria-label={`Weighed weight of ${box.name}, kg`}
+                value={weight}
+                disabled={busy}
+                onChange={event => setWeight(event.target.value)}
+                onBlur={commitWeight}
+                onKeyDown={event => {
+                  if (event.key === "Enter") {
+                    commitWeight();
                   }
-                >
-                  {late.length > 0 && <Hourglass size={12} />}
-                  {merged && <Link2 size={13} />}
-                  {orderList(numbers)}
-                  {fresh && known && <span>{usd(details.reduce((sum, detail) => sum + (detail?.netInBox ?? 0), 0))}</span>}
-                  {margin !== undefined && (
-                    <span className={`${styles.pillSmall} ${TONE_CLASS[marginTone(margin)]}`}>
-                      {margin === null ? "?" : `${Math.round(margin * 100)}%`}
-                    </span>
-                  )}
-                  {merged && (
-                    <button
-                      type="button"
-                      className={styles.iconButton}
-                      aria-label={`Send ${orderList(numbers)} as separate parcels`}
-                      title="Separate parcels again"
-                      disabled={busy}
-                      onClick={() =>
-                        void run(
-                          () => unmergeOrder(numbers[numbers.length - 1]),
-                          `${orderList(numbers)} separated`,
-                        )
-                      }
-                    >
-                      <Unlink size={14} />
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className={styles.iconButton}
-                    aria-label={`Take ${orderList(numbers)} out of ${box.name}`}
-                    onClick={() => numbers.forEach(onRemoveOrder)}
-                  >
-                    <X size={14} />
-                  </button>
-                </span>
-              );
-            })}
+                }}
+              />
+              {parseKg(weight) === undefined && <span className={styles.warn}>0.1–60 kg</span>}
+            </span>
           </div>
           <div className={styles.boxActions}>
             {inHand.length === 0 && (
               <span className={styles.hint}>
-                Saved, nothing to press. When{" "}
-                {startsAtAlexander ? "Alexander collects the goods" : "the goods arrive"}, set them{" "}
-                <b>In hand</b> (Buying status on each card, or Procurement): then Send appears here.
+                Mark goods <b>In hand</b> in Procurement when they arrive to enable sending.
               </span>
             )}
             <span className={styles.spacer} />

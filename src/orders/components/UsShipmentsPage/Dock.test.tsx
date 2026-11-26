@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
-import { type Board, type BoardOrder, createShipment as realCreate } from "./api";
+import { type Board, type BoardOrder, type BoxQuote, createShipment as realCreate } from "./api";
 import { type DraftBox } from "./boxes";
 import { BoxPanel } from "./Dock";
 
@@ -40,7 +40,7 @@ const box = {
   grams: null,
 } as DraftBox;
 
-const panel = (onSent = jest.fn()) => {
+const panel = (onSent = jest.fn(), quote: BoxQuote | null = null) => {
   const run = jest.fn((action: () => Promise<Board>) => action().then(() => true));
 
   render(
@@ -48,7 +48,7 @@ const panel = (onSent = jest.fn()) => {
       <BoxPanel
         box={box}
         orders={[order(875), order(879), order(841, true)]}
-        quote={null}
+        quote={quote}
         hints={false}
         active={false}
         busy={false}
@@ -100,4 +100,51 @@ describe("BoxPanel: orders still waiting", () => {
       expect.objectContaining({ orderNumbers: [875, 879], includeWaiting: false }),
     );
   });
+});
+
+it("separates delivery, profit, and the effect of packing an additional order", () => {
+  const row = {
+    postNow: 50,
+    postInBox: 61.2,
+    revenue: 57,
+    netInBox: -31.39,
+    marginInBox: -0.5507,
+    costMissing: false,
+  };
+  panel(jest.fn(), {
+    route: "KZ_box",
+    orders: { 875: 61.2, 879: 58, 841: 57.93 },
+    details: { 875: row, 879: { ...row, netInBox: 40.45 }, 841: { ...row, netInBox: 29.26 } },
+    totalUsd: 177.13,
+    straightUsd: 204.69,
+    boxGrams: 1582,
+    goodsUsd: 318,
+    revenueUsd: 393,
+    netUsd: 38.32,
+    margin: 0.0975,
+    cdekBoxes: 1,
+    ordersWithoutCost: [],
+    tier: null,
+    adds: [
+      {
+        order: 922,
+        customer: "",
+        grams: 100,
+        waiting: true,
+        extraUsd: 10.19,
+        perOrderNow: 59.04,
+        perOrderAfter: 46.83,
+        saving: 36.63,
+      },
+    ],
+  });
+
+  expect(screen.getByText("$177.13")).toBeInTheDocument();
+  expect(screen.getByText("$38.32")).toBeInTheDocument();
+  expect(screen.getByText("$204.69")).toBeInTheDocument();
+  expect(screen.getByText("Box plan saves $27.56 (13%)")).toBeInTheDocument();
+  expect(screen.getByRole("table", { name: "Box order finances" })).toHaveTextContent("-$31.39");
+  fireEvent.click(screen.getByRole("button", { name: "Packing options (1)" }));
+  expect(screen.getByText("$187.32 (+$10.19)")).toBeInTheDocument();
+  expect(screen.getByText("$46.83 (was $59.04)")).toBeInTheDocument();
 });

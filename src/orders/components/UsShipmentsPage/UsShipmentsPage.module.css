@@ -590,7 +590,7 @@
 }
 
 .boxPanel {
-  flex: 0 0 330px;
+  flex: 0 0 min(365px, 85vw);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -639,24 +639,6 @@
 .iconButton:hover {
   color: var(--mu-colors-text-default1);
   background: var(--mu-colors-background-default1);
-}
-
-.boxOrders {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.boxOrder {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 4px 2px 8px;
-  border-radius: 8px;
-  font-size: 14px;
-  font-weight: 600;
-  background: var(--mu-colors-background-default1);
-  border: 1px solid var(--mu-colors-border-default1);
 }
 
 .pillSmall {
@@ -1247,10 +1229,6 @@
   font-size: 12px;
   background: var(--mu-colors-background-default1);
   color: var(--mu-colors-text-default2);
-}
-
-.boxParcel {
-  outline: 1px dashed var(--mu-colors-border-accent1);
 }
 
 .packingHints {
@@ -2163,11 +2141,6 @@
   margin-top: 2px;
 }
 
-.boxOrderWaiting {
-  border-style: dashed;
-  color: var(--mu-colors-text-warning1);
-}
-
 /* A box against sending each of its orders straight to its buyer */
 .againstGood,
 .againstBad {
@@ -2435,4 +2408,134 @@
   font-size: 11px;
   color: var(--mu-colors-text-default2);
   font-weight: 500;
+}
+
+.boxEstimate {
+  overflow: hidden;
+  border: 1px solid var(--mu-colors-border-default1);
+  border-radius: 8px;
+  background: var(--mu-colors-background-default1);
+  font-variant-numeric: tabular-nums;
+}
+
+.boxMoney {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.boxMoney > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 9px;
+}
+
+.boxMoney > div + div {
+  border-left: 1px solid var(--mu-colors-border-default1);
+}
+
+.boxMoney span, .boxMoney small, .boxRouteMix {
+  color: var(--mu-colors-text-default2);
+  font-size: 12px;
+}
+
+.boxMoney strong {
+  align-self: flex-start;
+  font-size: 19px;
+  line-height: 1.3;
+  background: transparent;
+}
+
+.boxRouteMix {
+  padding: 0 9px 6px;
+}
+
+.boxComparison {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 6px;
+  padding: 7px 9px;
+  border-top: 1px solid var(--mu-colors-border-default1);
+  font-size: 12px;
+}
+
+.boxComparison strong {
+  grid-column: 1 / -1;
+  color: var(--mu-colors-text-critical1);
+}
+
+.boxComparison strong[data-cheaper="true"] {
+  color: var(--mu-colors-text-success1);
+}
+
+.boxCostNotice {
+  font-size: 12px;
+  color: var(--mu-colors-text-warning1);
+}
+
+.boxDetailsToggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 8px;
+  border: 1px solid var(--mu-colors-border-default1);
+  border-radius: 6px;
+  color: var(--mu-colors-text-default1);
+  background: var(--mu-colors-background-default1);
+  text-align: left;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.addMath {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.addMath b {
+  text-align: right;
+}
+
+.boxOrderTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.boxOrderTable th,
+.boxOrderTable td {
+  padding: 3px 4px;
+  border-bottom: 1px solid var(--mu-colors-border-default1);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.boxOrderTable th:first-child {
+  text-align: left;
+  white-space: normal;
+}
+
+.boxOrderTable thead th {
+  color: var(--mu-colors-text-default2);
+  font-weight: 500;
+}
+
+.boxOrderRef {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.boxOrderRef svg {
+  flex: none;
+  color: var(--mu-colors-text-warning1);
+}
+
+.boxNegative {
+  font-weight: 700;
+  color: var(--mu-colors-text-critical1);
 }

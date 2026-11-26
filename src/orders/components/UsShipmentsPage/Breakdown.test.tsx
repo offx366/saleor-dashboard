@@ -48,6 +48,6 @@ describe("BreakdownInfo", () => {
   it("tells what the way not taken would cost each order", () => {
     render(<BreakdownInfo breakdown={breakdown} />);
     fireEvent.mouseEnter(screen.getByRole("button", { name: "What this postage is made of" }));
-    expect(screen.getByText("Straight to the buyer: +$44.25 dearer")).toBeTruthy();
+    expect(screen.getByText("Straight to the buyer: $44.25 more for the box")).toBeTruthy();
   });
 });
