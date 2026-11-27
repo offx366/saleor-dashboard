@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
 import {
@@ -6,6 +6,7 @@ import {
   type BoardLine,
   type BoardOrder,
   type BoxQuote,
+  type DestinationQuote,
   type KzPlan,
   setDest as realSetDest,
 } from "./api";
@@ -185,12 +186,13 @@ const orders: Record<number, BoardOrder> = {
 const renderPlan = (
   run = jest.fn((action: () => Promise<Board>) => action().then(() => true)),
   quotedOrders: Record<number, number> = { 784: 40.12, 900: 10 },
+  overrides: Record<number, BoardOrder> = {},
 ): ReturnType<typeof render> =>
   render(
     <MemoryRouter>
       <KazakhstanPlan
         plan={plan}
-        orderOf={number => orders[number]}
+        orderOf={number => overrides[number] ?? orders[number]}
         busy={false}
         run={run}
         drafts={[{ id: "KZ_box-1", route: "KZ_box", name: "Kazakhstan box 1", orders: [784, 900] }]}
@@ -240,6 +242,58 @@ describe("KazakhstanPlan", () => {
     renderPlan();
     fireEvent.click(screen.getByText("+1 more"));
     expect(screen.getAllByLabelText(/Buying status of/).length).toBe(3);
+  });
+
+  it("shows both destinations immediately and keeps the chosen route while switching estimate inputs", () => {
+    // Arrange
+    const projectedQuote: DestinationQuote = {
+      selected: "prep",
+      automatic: true,
+      prep: { postage: 17.93, net: 46.5, margin: 0.465 },
+      direct: { postage: 22.56, net: 41.66, margin: 0.4166 },
+    };
+    const readyQuote: DestinationQuote = {
+      ...projectedQuote,
+      selected: "direct",
+      prep: { postage: 37, net: 27.43, margin: 0.2743 },
+    };
+
+    // Act
+    renderPlan(undefined, undefined, {
+      853: {
+        ...orders[853],
+        units: [
+          {
+            route: "KZ_mp",
+            skus: ["a1", "a2", "a3"],
+            parcel_grams: 225,
+            status: "waiting",
+            cost: 17.93,
+            shipment: null,
+            projectedQuote,
+            readyQuote,
+          },
+        ],
+      },
+    });
+
+    // Assert
+    const table = within(screen.getByRole("table", { name: "Estimated delivery costs and order profit" }));
+
+    expect(table.getByRole("row", { name: /Via US prep/ })).toHaveTextContent("$17.93$46.5046.5%");
+    expect(table.getByRole("row", { name: /Direct to buyer/ })).toHaveTextContent("$22.56$41.6641.7%");
+    expect(screen.getByText("Selected · Via US prep")).toBeVisible();
+    expect(screen.queryByText("Straight: +$4.93 → 42%")).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole("combobox", { name: "Estimate" }), {
+      target: { value: "ready" },
+    });
+
+    const prepRow = table.getByRole("row", { name: /Via US prep/ });
+
+    expect(prepRow).toHaveTextContent("$37.00$27.4327.4%");
+    expect(within(prepRow).getByLabelText("Selected route")).toBeVisible();
+    expect(setDest).not.toHaveBeenCalled();
   });
 
   it("filters the cards by buying stage", () => {

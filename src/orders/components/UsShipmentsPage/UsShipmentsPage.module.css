@@ -2378,6 +2378,12 @@
 }
 .destinationPanel summary { cursor: pointer; }
 .destinationPanel label { display: flex; align-items: center; gap: 6px; }
+.kzCard .destinationPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.kzCard .dispatchBadge { align-self: flex-start; }
 .destinationTable {
   margin-top: 6px;
   width: 100%;

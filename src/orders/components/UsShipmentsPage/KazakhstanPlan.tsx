@@ -30,7 +30,7 @@ import {
   setDest,
 } from "./api";
 import { type DraftBox, matchesDraftQuote } from "./boxes";
-import { DestinationComparison } from "./DestinationComparison";
+import { DestinationComparison, destinationLabels } from "./DestinationComparison";
 import { readDrop, startOrderDrag } from "./dnd";
 import { KzParcel } from "./KzParcel";
 import { DropZone } from "./Lane";
@@ -303,14 +303,17 @@ const PlanCard = ({ row, order, drafts, quotes, onPick, busy, run }: CardProps):
   const box = drafts.find(item => item.orders.includes(row.number));
   const estimate = box ? quotes[box.id] : null;
   const inBox = box && matchesDraftQuote(box, estimate) ? estimate.details[row.number] : undefined;
-  const comparison = box ? inBox?.destinationQuote : order?.unit?.projectedQuote;
-  const destination = comparison?.selected ?? row.dest;
+  const unit = order?.units.find(part => part.route === row.route && part.shipment === null);
+  const [basis, setBasis] = useState("projected");
+  const currentQuote = box ? inBox?.destinationQuote : unit?.projectedQuote;
+  const destination = currentQuote?.selected ?? row.dest;
+  const comparison = row.fixed ? null : !box && basis === "ready" ? unit?.readyQuote : currentQuote;
+  const selectedPrice = comparison?.[destination];
   const [open, setOpen] = useState(false);
   const other: Dest = destination === "prep" ? "direct" : "prep";
-  const margin = box ? inBox?.marginInBox : order?.margin;
+  const margin = selectedPrice ? selectedPrice.margin : box ? inBox?.marginInBox : order?.margin;
   const postage = box ? inBox?.postInBox : row.costUsd;
   const profit = box ? inBox?.netInBox : order?.net;
-  const unit = order?.unit;
   const lines = order
     ? unit
       ? order.lines.filter(line => unit.skus.includes(line.sku))
@@ -357,7 +360,7 @@ const PlanCard = ({ row, order, drafts, quotes, onPick, busy, run }: CardProps):
             className={`${styles.pill} ${TONE_CLASS[marginTone(margin)]}`}
             title={box ? `Margin in ${box.name}` : "Margin in the overall Kazakhstan plan"}
           >
-            {box
+            {box || selectedPrice
               ? margin != null ? `${(margin * 100).toFixed(1)}%` : "Margin pending"
               : order && marginLabel(order)}
           </span>
@@ -441,8 +444,12 @@ const PlanCard = ({ row, order, drafts, quotes, onPick, busy, run }: CardProps):
 
       <div className={styles.kzFacts}>
         <span>order <b>{usd0(order?.revenue ?? inBox?.revenue)}</b></span>
-        <span>delivery <b>{usd(postage)}</b></span>
-        <span>{margin != null && profit != null ? <>est. profit <b>{usd(profit)}</b></> : "Profit pending"}</span>
+        {!comparison && (
+          <>
+            <span>delivery <b>{usd(postage)}</b></span>
+            <span>{margin != null && profit != null ? <>est. profit <b>{usd(profit)}</b></> : "Profit pending"}</span>
+          </>
+        )}
       </div>
       {box && (
         <div className={styles.kzInBoxFacts}>
@@ -461,11 +468,25 @@ const PlanCard = ({ row, order, drafts, quotes, onPick, busy, run }: CardProps):
         </div>
       )}
 
-      {comparison && (
-        <details className={styles.destinationPanel}>
-          <summary>{(comparison.automatic ?? !row.chosen) ? "Auto" : "Manual"} · {comparison.selected === "prep" ? "Via US prep" : "Direct to buyer"} · Compare</summary>
-          <DestinationComparison quote={comparison} />
-        </details>
+      {!row.fixed && (
+        <div className={styles.destinationPanel}>
+          <span className={styles.dispatchBadge} aria-label="Selected delivery mode">
+            Selected · {destinationLabels[destination]}{" "}
+            <small>{(currentQuote?.automatic ?? !row.chosen) ? "Auto" : "Manual"}</small>
+          </span>
+          {!box && unit?.projectedQuote && unit.readyQuote && (
+            <label>
+              Estimate{" "}
+              <select className={styles.select} value={basis} onChange={event => setBasis(event.target.value)}>
+                <option value="projected">With all planned orders</option>
+                <option value="ready">With ready orders only</option>
+              </select>
+            </label>
+          )}
+          {comparison && (
+            <DestinationComparison quote={{ ...comparison, selected: destination }} showDecision={false} />
+          )}
+        </div>
       )}
 
       <ParcelPick row={row} drafts={drafts} onPick={onPick} busy={busy} />
@@ -483,7 +504,7 @@ const PlanCard = ({ row, order, drafts, quotes, onPick, busy, run }: CardProps):
           <span className={styles.badge}>Kazakhstan packet: always straight</span>
         ) : (
           <>
-            {!box && row.otherUsd !== null && (
+            {!comparison && !box && row.otherUsd !== null && (
               <span
                 className={styles.kzOther}
                 title="What all Kazakhstan orders cost more if this one went the other way, and its margin then"
