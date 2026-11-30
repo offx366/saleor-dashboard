@@ -1,7 +1,7 @@
 import { DashboardCard } from "@dashboard/components/Card";
 import { Button, Input, Skeleton, Text } from "@saleor/macaw-ui-next";
 import { RefreshCw } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useIntl } from "react-intl";
 
 import { MARGIN_TARGET, MARGIN_THIN } from "../OrderListDatagrid/margin";
@@ -29,6 +29,7 @@ import styles from "./OrderEconomicsCard.module.css";
 
 interface OrderEconomicsCardProps {
   orderId: string;
+  refreshTrigger?: number;
 }
 
 type LineDraft = Omit<LineUpdate, "sku">;
@@ -49,7 +50,10 @@ const marginColor = (margin: number | null): "success1" | "warning1" | "critical
   return margin >= MARGIN_TARGET ? "success1" : margin >= MARGIN_THIN ? "warning1" : "critical1";
 };
 
-export const OrderEconomicsCard = ({ orderId }: OrderEconomicsCardProps): JSX.Element => {
+export const OrderEconomicsCard = ({
+  orderId,
+  refreshTrigger = 0,
+}: OrderEconomicsCardProps): JSX.Element => {
   const intl = useIntl();
   const [order, setOrder] = useState<OrderEconomicsDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -60,6 +64,7 @@ export const OrderEconomicsCard = ({ orderId }: OrderEconomicsCardProps): JSX.El
   const [dest, setDest] = useState<string>(AUTO);
   const [saving, setSaving] = useState(false);
   const [saveResult, setSaveResult] = useState<{ ok: boolean; text: string } | null>(null);
+  const reqSeqRef = useRef(0);
 
   const applyOrder = useCallback((next: OrderEconomicsDetail | null): void => {
     setOrder(next);
@@ -72,23 +77,52 @@ export const OrderEconomicsCard = ({ orderId }: OrderEconomicsCardProps): JSX.El
   }, []);
 
   const load = useCallback(async (): Promise<void> => {
+    const seq = ++reqSeqRef.current;
+
     setLoading(true);
     setLoadError(false);
 
     try {
-      applyOrder(await fetchOrderEconomics(orderId));
+      const next = await fetchOrderEconomics(orderId);
+
+      if (reqSeqRef.current === seq) {
+        applyOrder(next);
+      }
     } catch {
-      setLoadError(true);
+      if (reqSeqRef.current === seq) {
+        setLoadError(true);
+      }
     } finally {
-      setLoading(false);
+      if (reqSeqRef.current === seq) {
+        setLoading(false);
+      }
     }
   }, [applyOrder, orderId]);
 
   useEffect(
     function loadOrderEconomics() {
+      setOrder(null);
       void load();
     },
     [load],
+  );
+
+  useEffect(
+    function refreshOrderEconomicsOnTrigger() {
+      if (refreshTrigger <= 0) {
+        return;
+      }
+
+      void load();
+
+      // Re-fetch once more after background order_economics.py finishes recomputing.
+      const timer = window.setTimeout(() => {
+        void load();
+      }, 4500);
+
+      return (): void => window.clearTimeout(timer);
+    },
+    [load, refreshTrigger],
   );
 
   const changedLines = useMemo(

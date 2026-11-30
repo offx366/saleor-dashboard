@@ -1,0 +1,134 @@
+.banner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mu-spacing-1);
+  padding: var(--mu-spacing-3);
+  border-radius: var(--mu-border-radius-3);
+  border: 1px solid var(--mu-colors-border-default1);
+  background: var(--mu-colors-background-default2);
+}
+
+.bannerOk {
+  border-color: var(--mu-colors-border-success1, #2da44e);
+  background: var(--mu-colors-background-success1, rgba(45, 164, 78, 0.08));
+}
+
+.bannerWarn {
+  border-color: var(--mu-colors-border-warning1, #d4a72c);
+  background: var(--mu-colors-background-warning1, rgba(212, 167, 44, 0.1));
+}
+
+.bannerErr {
+  border-color: var(--mu-colors-border-critical1, #cf222e);
+  background: var(--mu-colors-background-critical1, rgba(207, 34, 46, 0.08));
+}
+
+.bannerHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mu-spacing-2);
+  flex-wrap: wrap;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mu-spacing-1);
+  padding: 2px var(--mu-spacing-2);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid var(--mu-colors-border-default1);
+  background: var(--mu-colors-background-default1);
+}
+
+.addresses {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mu-spacing-1);
+  margin-top: var(--mu-spacing-3);
+  padding: var(--mu-spacing-2) var(--mu-spacing-3);
+  border-radius: var(--mu-border-radius-3);
+  border: 1px solid var(--mu-colors-border-default1);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr));
+  gap: var(--mu-spacing-2);
+  margin-top: var(--mu-spacing-3);
+  align-items: end;
+}
+
+.rates {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mu-spacing-2);
+  margin-top: var(--mu-spacing-3);
+}
+
+.rateOption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mu-spacing-3);
+  padding: var(--mu-spacing-2) var(--mu-spacing-3);
+  border-radius: var(--mu-border-radius-3);
+  border: 1px solid var(--mu-colors-border-default1);
+  cursor: pointer;
+}
+
+.rateSelected {
+  border-color: var(--mu-colors-border-accent1, #183c68);
+  box-shadow: inset 0 0 0 1px var(--mu-colors-border-accent1, #183c68);
+}
+
+.rateLeft {
+  display: flex;
+  align-items: center;
+  gap: var(--mu-spacing-2);
+  min-width: 0;
+}
+
+.rateInfo {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--mu-spacing-2);
+  margin-top: var(--mu-spacing-3);
+}
+
+.confirmBox {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mu-spacing-2);
+  margin-top: var(--mu-spacing-3);
+  padding: var(--mu-spacing-3);
+  border-radius: var(--mu-border-radius-3);
+  border: 1px solid var(--mu-colors-border-warning1, #d4a72c);
+  background: var(--mu-colors-background-warning1, rgba(212, 167, 44, 0.1));
+}
+
+.link {
+  color: inherit;
+  text-decoration: underline;
+  font-size: 13px;
+}
+
+.mono {
+  font-variant-numeric: tabular-nums;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+@media (max-width: 767px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

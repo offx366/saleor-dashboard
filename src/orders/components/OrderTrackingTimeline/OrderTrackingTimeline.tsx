@@ -13,7 +13,7 @@ import {
 } from "@dashboard/orders/components/OrderListDatagrid/useOrderTrackingSummaries";
 import { Button, Skeleton, Text } from "@saleor/macaw-ui-next";
 import { ChevronDown, ChevronUp, ExternalLink, RefreshCw } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FormattedMessage, type IntlShape, useIntl } from "react-intl";
 
 import styles from "./OrderTrackingTimeline.module.css";
@@ -29,6 +29,7 @@ const REFRESH_INTERVAL_MS = 60 * 1000;
 interface OrderTrackingTimelineProps {
   orderId: string;
   destinationCountryCode?: string;
+  refreshTrigger?: number;
 }
 
 const formatDateTime = (date: Date, intl: IntlShape): string =>
@@ -378,6 +379,7 @@ const TrackingItem = ({
 export const OrderTrackingTimeline = ({
   orderId,
   destinationCountryCode,
+  refreshTrigger = 0,
 }: OrderTrackingTimelineProps): JSX.Element => {
   const [data, setData] = useState<OrderTrackingResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -431,6 +433,30 @@ export const OrderTrackingTimeline = ({
       };
     },
     [loadTracking],
+  );
+
+  const prevTriggerRef = useRef<{ orderId: string; trigger: number }>({
+    orderId,
+    trigger: refreshTrigger,
+  });
+
+  useEffect(
+    function refreshTrackingOnTrigger() {
+      const prev = prevTriggerRef.current;
+
+      prevTriggerRef.current = { orderId, trigger: refreshTrigger };
+
+      if (prev.orderId !== orderId || refreshTrigger <= 0 || prev.trigger === refreshTrigger) {
+        return;
+      }
+
+      const controller = new AbortController();
+
+      void loadTracking(controller.signal, true);
+
+      return (): void => controller.abort();
+    },
+    [loadTracking, orderId, refreshTrigger],
   );
 
   const tracking = useMemo(

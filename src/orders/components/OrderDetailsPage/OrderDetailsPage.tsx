@@ -1,5 +1,5 @@
 // @ts-strict-ignore
-import { type FetchResult } from "@apollo/client";
+import { type FetchResult, useApolloClient } from "@apollo/client";
 import { TopNav } from "@dashboard/components/AppLayout/TopNav";
 import { mapExtensionMenuItemsToTopNavItems } from "@dashboard/components/AppLayout/TopNav/mapExtensionMenuItems";
 import { CardSpacer } from "@dashboard/components/CardSpacer";
@@ -15,6 +15,7 @@ import { extensionMountPoints } from "@dashboard/extensions/extensionMountPoints
 import { getExtensionsItemsForOrderDetails } from "@dashboard/extensions/getExtensionsItems";
 import { useExtensions } from "@dashboard/extensions/hooks/useExtensions";
 import {
+  OrderDetailsDocument,
   type OrderDetailsFragment,
   type OrderDetailsQuery,
   type OrderErrorFragment,
@@ -54,6 +55,7 @@ import { OrderTrackingTimeline } from "../OrderTrackingTimeline/OrderTrackingTim
 import { OrderTransactionsSection } from "../OrderTransactionsSection/OrderTransactionsSection";
 import { OrderTrashControls } from "../OrderTrash/OrderTrashControls";
 import { canMoveOrderToTrash, isOrderInTrash } from "../OrderTrash/utils";
+import { OrderUspsLabelCard } from "../OrderUspsLabelCard/OrderUspsLabelCard";
 import { OrderProcurementCard } from "../Procurement/OrderProcurementCard";
 import { messages } from "./messages";
 import Title from "./Title";
@@ -150,6 +152,26 @@ const OrderDetailsPage = (props: OrderDetailsPageProps) => {
   } = props;
   const navigate = useNavigator();
   const intl = useIntl();
+  const apolloClient = useApolloClient();
+  const [uspsRefresh, setUspsRefresh] = useState<{ orderId: string; tick: number }>({
+    orderId: "",
+    tick: 0,
+  });
+  const currentOrderId = order?.id ?? "";
+  const uspsRefreshTick = uspsRefresh.orderId === currentOrderId ? uspsRefresh.tick : 0;
+  const handleUspsLabelPurchased = useCallback((): void => {
+    if (!currentOrderId) {
+      return;
+    }
+
+    setUspsRefresh(prev => ({
+      orderId: currentOrderId,
+      tick: prev.orderId === currentOrderId ? prev.tick + 1 : 1,
+    }));
+    void apolloClient.refetchQueries({ include: [OrderDetailsDocument] }).catch(() => undefined);
+  }, [apolloClient, currentOrderId]);
+  const isUsDestination =
+    (order?.shippingAddress?.country.code ?? "").toUpperCase() === "US";
   const orderDiscountContext = useContext(OrderDiscountContext);
   const [pricingLineId, setPricingLineId] = useState<string | null>(null);
   const pricingWaterfall = useOrderLinePriceWaterfall({ order, lineId: pricingLineId });
@@ -309,7 +331,18 @@ const OrderDetailsPage = (props: OrderDetailsPageProps) => {
               destinationCountryCode={
                 order.shippingAddress?.country.code ?? order.billingAddress?.country.code
               }
+              refreshTrigger={uspsRefreshTick}
             />
+            {isUsDestination && (
+              <>
+                <CardSpacer />
+                <OrderUspsLabelCard
+                  key={order.id}
+                  orderId={order.id}
+                  onLabelPurchased={handleUspsLabelPurchased}
+                />
+              </>
+            )}
             <CardSpacer />
             <OrderSummary
               order={order}
@@ -320,7 +353,7 @@ const OrderDetailsPage = (props: OrderDetailsPageProps) => {
               onLegacyPaymentsApiVoid={onPaymentVoid}
             />
             <CardSpacer />
-            <OrderEconomicsCard orderId={order.id} />
+            <OrderEconomicsCard orderId={order.id} refreshTrigger={uspsRefreshTick} />
             <CardSpacer />
             <OrderProcurementCard orderId={order.id} />
 
