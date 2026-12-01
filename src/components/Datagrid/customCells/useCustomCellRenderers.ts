@@ -9,10 +9,12 @@ import { attributeInputTypeCellRenderer } from "./AttributeInputTypeCell"; // ca
 import { attributeTypeCellRenderer } from "./AttributeTypeCell"; // canvas-only
 import { chevronCellRenderer } from "./ChevronCell";
 import { dropdownCellRenderer } from "./DropdownCell";
+import { marginCellRenderer } from "./MarginCell";
 import { moneyCellRenderer } from "./Money/MoneyCell";
 import { moneyDiscountedCellRenderer } from "./Money/MoneyDiscountedCell";
 import { numberCellRenderer } from "./NumberCell";
 import { pillCellRenderer } from "./PillCell";
+import { procurementCellRenderer } from "./ProcurementCell";
 import { skeletonCellRenderer } from "./SkeletonCell";
 import { statusCellRenderer } from "./StatusCell";
 import { throbberCellRenderer } from "./ThrobberCell";
@@ -28,6 +30,8 @@ export function useCustomCellRenderers() {
       attributeInputTypeCellRenderer,
       attributeTypeCellRenderer,
       statusCellRenderer(themeValues),
+      marginCellRenderer(currentTheme),
+      procurementCellRenderer(currentTheme),
       moneyCellRenderer(locale),
       moneyDiscountedCellRenderer(),
       numberCellRenderer(locale),

@@ -15,6 +15,7 @@ import {
 import { type Option } from "@saleor/macaw-ui-next";
 
 import { type DropdownCell, type DropdownCellProps } from "./DropdownCell";
+import { type MarginCell, type MarginCellData } from "./MarginCell";
 import { type MoneyCell, type MoneyDiscuntedCell } from "./Money";
 import {
   hueToPillColorLight,
@@ -22,6 +23,7 @@ import {
   type PillColor,
   stringToHue,
 } from "./PillCell";
+import { type ProcurementCell, type ProcurementCellData } from "./ProcurementCell";
 import { type StatusCell } from "./StatusCell";
 import { type ThumbnailCell } from "./ThumbnailCell";
 
@@ -292,6 +294,46 @@ export function statusCell(
       kind: "status-cell",
       value,
       status,
+    },
+  };
+}
+
+type MarginCellInput =
+  | (Omit<Extract<MarginCellData, { variant: "value" }>, "kind"> & { copyText: string })
+  | (Omit<Extract<MarginCellData, { variant: "missing" }>, "kind"> & { copyText: string });
+
+export function marginCell(
+  input: MarginCellInput,
+  opts?: Partial<GridCell>,
+): MarginCell {
+  const { copyText, ...rest } = input;
+
+  return {
+    ...common,
+    ...opts,
+    kind: GridCellKind.Custom,
+    copyData: copyText,
+    data: {
+      kind: "margin-cell",
+      ...rest,
+    },
+  };
+}
+
+export function procurementCell(
+  input: Omit<ProcurementCellData, "kind"> & { copyText: string },
+  opts?: Partial<GridCell>,
+): ProcurementCell {
+  const { copyText, ...rest } = input;
+
+  return {
+    ...common,
+    ...opts,
+    kind: GridCellKind.Custom,
+    copyData: copyText,
+    data: {
+      kind: "procurement-cell",
+      ...rest,
     },
   };
 }

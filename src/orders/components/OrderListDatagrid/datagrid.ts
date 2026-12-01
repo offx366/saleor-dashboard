@@ -1,13 +1,16 @@
 // @ts-strict-ignore
 import {
   dateCell,
+  marginCell,
   moneyCell,
   pillCell,
+  procurementCell,
   readonlyTextCell,
   statusCell,
   textCell,
   thumbnailCell,
 } from "@dashboard/components/Datagrid/customCells/cells";
+import { type ProcurementProgress } from "@dashboard/components/Datagrid/customCells/ProcurementCell";
 import { type GetCellContentOpts } from "@dashboard/components/Datagrid/Datagrid";
 import { type AvailableColumn } from "@dashboard/components/Datagrid/types";
 import { OrderChargeStatusEnum, type OrderListQuery, OrderStatus } from "@dashboard/graphql";
@@ -33,7 +36,11 @@ import { getCountryFlagDataUri } from "./countryFlag";
 import { getOrderMarginCellState } from "./margin";
 import { columnsMessages } from "./messages";
 import { getOrderTrackingCellState } from "./tracking";
-import { type OrderEconomicsSummary, type PackedBoxStatus } from "./useOrderEconomicsSummaries";
+import {
+  type OrderEconomicsSummary,
+  type OrderProcurementSummary,
+  type PackedBoxStatus,
+} from "./useOrderEconomicsSummaries";
 import { type OrderTrackingSummary } from "./useOrderTrackingSummaries";
 
 export const orderListStaticColumnAdapter = (
@@ -103,7 +110,7 @@ export const orderListStaticColumnAdapter = (
     {
       id: "procurement",
       title: intl.formatMessage(columnsMessages.procurement),
-      width: 220,
+      width: 260,
     },
     {
       id: "channel",
@@ -327,13 +334,75 @@ export function getTrackingCellContent(
   return readonlyTextCell(state.label);
 }
 
-const PROCUREMENT_TONE = {
-  in_hand: "success",
-  at_pickup: "warning",
-  ordered: "warning",
-  not_ordered: "error",
-  problem: "error",
-} as const;
+export interface ProcurementCellDisplay {
+  primaryText: string;
+  secondaryText?: string;
+  metaText?: string;
+  progress?: ProcurementProgress | null;
+  copyText: string;
+}
+
+const FRACTION_IN_HAND_RE = /^(\d+)\/(\d+)\s+in hand(?:\s*·\s*(.+))?$/i;
+const PROBLEM_PREFIX_RE = /^problem(?:\s*·\s*(.+))?$/i;
+const INLINE_FRACTION_RE = /(\d+)\/(\d+)\s+in hand/i;
+
+export function parseProcurementCellDisplay(
+  summary: OrderProcurementSummary,
+): ProcurementCellDisplay {
+  if (summary.assumed) {
+    return {
+      primaryText: "in hand",
+      metaText: "assumed",
+      progress: null,
+      copyText: "in hand (assumed)",
+    };
+  }
+
+  const rawLabel = (summary.label ?? "").trim();
+  const metaText = summary.manual ? "manual" : undefined;
+  const copyText = `${rawLabel}${summary.manual ? " · manual" : ""}`;
+
+  const fractionMatch = rawLabel.match(FRACTION_IN_HAND_RE);
+
+  if (fractionMatch) {
+    const done = Number(fractionMatch[1]);
+    const total = Number(fractionMatch[2]);
+    const rest = fractionMatch[3]?.trim() || undefined;
+
+    return {
+      primaryText: `${done}/${total} in hand`,
+      secondaryText: rest,
+      metaText,
+      progress: Number.isFinite(done) && Number.isFinite(total) && total > 0 ? { done, total } : null,
+      copyText,
+    };
+  }
+
+  const problemMatch = rawLabel.match(PROBLEM_PREFIX_RE);
+
+  if (problemMatch) {
+    const rest = problemMatch[1]?.trim() || undefined;
+    const inlineFraction = rest?.match(INLINE_FRACTION_RE);
+    const progress = inlineFraction
+      ? { done: Number(inlineFraction[1]), total: Number(inlineFraction[2]) }
+      : null;
+
+    return {
+      primaryText: "problem",
+      secondaryText: rest,
+      metaText,
+      progress: progress && progress.total > 0 ? progress : null,
+      copyText,
+    };
+  }
+
+  return {
+    primaryText: rawLabel || "-",
+    metaText,
+    progress: null,
+    copyText,
+  };
+}
 
 export function getProcurementCellContent(
   rowData: RelayToFlat<OrderListQuery["orders"]>[number],
@@ -346,9 +415,19 @@ export function getProcurementCellContent(
     return readonlyTextCell(loading && !economicsByOrderId.size ? "…" : "-");
   }
 
-  const label = summary.assumed ? "in hand (assumed)" : `${summary.label}${summary.manual ? " · manual" : ""}`;
+  const display = parseProcurementCellDisplay(summary);
 
-  return statusCell(PROCUREMENT_TONE[summary.status], label, COMMON_CELL_PROPS);
+  return procurementCell(
+    {
+      status: summary.status,
+      primaryText: display.primaryText,
+      secondaryText: display.secondaryText,
+      metaText: display.metaText,
+      progress: display.progress,
+      copyText: display.copyText,
+    },
+    COMMON_CELL_PROPS,
+  );
 }
 
 export function getMarginCellContent(
@@ -365,8 +444,29 @@ export function getMarginCellContent(
     intl,
   });
 
-  if (state.tone) {
-    return statusCell(state.tone, state.label, COMMON_CELL_PROPS);
+  if (state.missingCost) {
+    return marginCell(
+      {
+        variant: "missing",
+        label: state.label,
+        copyText: state.label,
+      },
+      COMMON_CELL_PROPS,
+    );
+  }
+
+  if (state.tone && state.amountText && state.percentText) {
+    return marginCell(
+      {
+        variant: "value",
+        amount: state.amountText,
+        percent: state.percentText,
+        tone: state.tone,
+        confirmed: Boolean(state.confirmed),
+        copyText: state.label,
+      },
+      COMMON_CELL_PROPS,
+    );
   }
 
   return readonlyTextCell(state.label);

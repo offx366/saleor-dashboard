@@ -8,9 +8,13 @@ import { type OrderEconomicsSummary } from "./useOrderEconomicsSummaries";
 export const MARGIN_TARGET = 0.4;
 export const MARGIN_THIN = 0.35;
 
-interface OrderMarginCellState {
+export interface OrderMarginCellState {
   label: string;
   tone?: DotStatus;
+  amountText?: string;
+  percentText?: string;
+  confirmed?: boolean;
+  missingCost?: boolean;
 }
 
 interface GetOrderMarginCellStateOptions {
@@ -55,15 +59,22 @@ export const getOrderMarginCellState = ({
         count: Math.max(1, summary.linesWithoutCost),
       }),
       tone: "warning",
+      missingCost: true,
     };
   }
 
-  const value = `${formatUsd(summary.net)} · ${Math.round(summary.margin * 100)}%`;
+  const confirmed = isConfirmedMargin(summary);
+  const formattedNet = formatUsd(summary.net);
+  const percentText = `${Math.round(summary.margin * 100)}%`;
+  const value = `${formattedNet} · ${percentText}`;
   const tone: DotStatus =
     summary.margin >= MARGIN_TARGET ? "success" : summary.margin >= MARGIN_THIN ? "warning" : "error";
 
   return {
-    label: isConfirmedMargin(summary) ? `${value} ✓` : `≈ ${value}`,
+    label: confirmed ? `${value} ✓` : `≈ ${value}`,
     tone,
+    amountText: confirmed ? `${formattedNet} ✓` : `≈ ${formattedNet}`,
+    percentText,
+    confirmed,
   };
 };

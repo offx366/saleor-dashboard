@@ -18,10 +18,14 @@ import {
   getCommentsCellContent,
   getCountryCellContent,
   getCustomerCellContent,
+  getMarginCellContent,
   getPaymentCellContent,
+  getProcurementCellContent,
   getTrackingCellContent,
+  parseProcurementCellDisplay,
   useGetCellContent,
 } from "./datagrid";
+import { type OrderEconomicsSummary } from "./useOrderEconomicsSummaries";
 import { type OrderTrackingSummary } from "./useOrderTrackingSummaries";
 
 jest.mock("@saleor/macaw-ui-next", () => ({
@@ -472,5 +476,176 @@ describe("getPaymentCellContent", () => {
 
     // Assert
     expect((result.data as PillCell["data"]).value).toEqual("Overcharged");
+  });
+});
+
+describe("getMarginCellContent", () => {
+  const order = { id: "order-1" } as RowDataType;
+
+  const economics = (overrides: Partial<OrderEconomicsSummary>): OrderEconomicsSummary => ({
+    orderId: order.id,
+    number: 923,
+    store: "pharmacy",
+    revenue: 114,
+    net: 47.67,
+    margin: 0.418,
+    costStatus: "at_order",
+    postageSource: "route",
+    postage: 19,
+    goodsCost: 42,
+    computedAt: "2026-11-16T12:00:00Z",
+    linesWithoutCost: 0,
+    ...overrides,
+  });
+
+  it("renders a margin-cell with amount and percent badge instead of a dot status cell", () => {
+    const result = getMarginCellContent(
+      testIntlInstance,
+      order,
+      new Map([[order.id, economics({})]]),
+      false,
+      false,
+    );
+
+    expect(result).toEqual(
+      expect.objectContaining({
+        copyData: "≈ $47.67 · 42%",
+        data: {
+          kind: "margin-cell",
+          variant: "value",
+          amount: "≈ $47.67",
+          percent: "42%",
+          tone: "success",
+          confirmed: false,
+        },
+      }),
+    );
+  });
+
+  it("renders confirmed margins and missing-cost margins distinctly", () => {
+    const confirmed = getMarginCellContent(
+      testIntlInstance,
+      order,
+      new Map([[order.id, economics({ costStatus: "live", postageSource: "receipt", net: 73.81, margin: 0.8 })]]),
+      false,
+      false,
+    );
+
+    expect(confirmed).toEqual(
+      expect.objectContaining({
+        copyData: "$73.81 · 80% ✓",
+        data: expect.objectContaining({
+          kind: "margin-cell",
+          variant: "value",
+          amount: "$73.81 ✓",
+          percent: "80%",
+          confirmed: true,
+        }),
+      }),
+    );
+
+    const missing = getMarginCellContent(
+      testIntlInstance,
+      order,
+      new Map([[order.id, economics({ costStatus: "missing", net: null, margin: null, linesWithoutCost: 1 })]]),
+      false,
+      false,
+    );
+
+    expect(missing).toEqual(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          kind: "margin-cell",
+          variant: "missing",
+        }),
+      }),
+    );
+  });
+});
+
+describe("getProcurementCellContent", () => {
+  const order = { id: "order-1" } as RowDataType;
+
+  it("parses fractional progress, secondary status, and manual suffix cleanly", () => {
+    expect(
+      parseProcurementCellDisplay({
+        status: "ordered",
+        label: "3/4 in hand · 1 ordered",
+        lines: 4,
+        manual: 1,
+      }),
+    ).toEqual({
+      primaryText: "3/4 in hand",
+      secondaryText: "1 ordered",
+      metaText: "manual",
+      progress: { done: 3, total: 4 },
+      copyText: "3/4 in hand · 1 ordered · manual",
+    });
+
+    expect(
+      parseProcurementCellDisplay({
+        status: "in_hand",
+        label: "all in hand",
+        lines: 2,
+        assumed: true,
+      }),
+    ).toEqual({
+      primaryText: "in hand",
+      metaText: "assumed",
+      progress: null,
+      copyText: "in hand (assumed)",
+    });
+
+    expect(
+      parseProcurementCellDisplay({
+        status: "problem",
+        label: "problem · 1/3 in hand",
+        lines: 3,
+      }),
+    ).toEqual({
+      primaryText: "problem",
+      secondaryText: "1/3 in hand",
+      metaText: undefined,
+      progress: { done: 1, total: 3 },
+      copyText: "problem · 1/3 in hand",
+    });
+  });
+
+  it("renders a procurement-cell instead of a dot status cell", () => {
+    const summary: OrderEconomicsSummary = {
+      orderId: order.id,
+      number: 917,
+      store: "pharmacy",
+      revenue: 2109,
+      net: null,
+      margin: null,
+      costStatus: "missing",
+      postageSource: null,
+      postage: null,
+      goodsCost: null,
+      computedAt: null,
+      linesWithoutCost: 1,
+      procurement: {
+        status: "not_ordered",
+        label: "16/27 in hand · 11 not ordered",
+        lines: 27,
+      },
+    };
+
+    const result = getProcurementCellContent(order, new Map([[order.id, summary]]), false);
+
+    expect(result).toEqual(
+      expect.objectContaining({
+        copyData: "16/27 in hand · 11 not ordered",
+        data: {
+          kind: "procurement-cell",
+          status: "not_ordered",
+          primaryText: "16/27 in hand",
+          secondaryText: "11 not ordered",
+          metaText: undefined,
+          progress: { done: 16, total: 27 },
+        },
+      }),
+    );
   });
 });
