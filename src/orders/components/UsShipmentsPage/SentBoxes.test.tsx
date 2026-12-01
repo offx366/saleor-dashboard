@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import Wrapper from "@test/wrapper";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
 import { type RouteBox, type Shipment } from "./api";
@@ -285,5 +286,49 @@ describe("SentBoxes: a planned box", () => {
     expect(boxCandidates(planned, routes).map(item => item.number)).toEqual([801, 802, 803, 804]);
     expect(boxCandidates({ ...planned, status: "at_hub" }, routes).map(item => item.number)).toEqual([801, 803]);
     expect(boxCandidates(shipment, routes).map(item => item.number)).toEqual([805]);
+  });
+});
+
+describe("SentBoxes: silent reopen for Outside this box orders", () => {
+  const baseOrder = shipment.details![0];
+
+  it("shows Reopen silently for omitted fulfilled orders and triggers confirmation modal", async () => {
+    const run = jest.fn().mockResolvedValue(true);
+    const box: Shipment = {
+      ...shipment,
+      id: 4,
+      orders: [773, 822, 831],
+      details: [
+        { ...baseOrder, number: 773, fulfilled: true, omitted: false },
+        { ...baseOrder, number: 822, customer: "Olena Dreyfus", fulfilled: true, omitted: true },
+        { ...baseOrder, number: 831, customer: "Vera Shunyayev", fulfilled: false, omitted: true, reopened: true },
+      ],
+    };
+
+    render(
+      <Wrapper>
+        <MemoryRouter>
+          <SentBoxes shipments={[box]} busy={false} run={run} />
+        </MemoryRouter>
+      </Wrapper>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Box #4/ }));
+
+    expect(screen.queryByTestId("sent-box-reopen-773")).toBeNull();
+    expect(screen.getByTestId("sent-box-reopen-822")).toBeTruthy();
+    expect(screen.queryByTestId("sent-box-reopen-831")).toBeNull();
+    expect(screen.getByText("Reopened · open in Pack")).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId("sent-box-reopen-822"));
+    expect(screen.getByText("Reopen order #822 for US shipping")).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId("confirm-reopen-fulfillment"));
+    await waitFor(() => {
+      expect(run).toHaveBeenCalledWith(
+        expect.any(Function),
+        "#822 reopened silently for US shipping (no buyer email)",
+      );
+    });
   });
 });

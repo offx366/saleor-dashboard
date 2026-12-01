@@ -173,6 +173,9 @@ export interface BoardOrder {
   lines: BoardLine[];
   /** Items the owner does not send (shown crossed out; the order total still counts in full). */
   skipped?: BoardLine[];
+  /** Silently reopened from an earlier fulfillment and awaiting onward UK/hub -> US dispatch. */
+  reopened?: boolean;
+  trackingHold?: boolean;
   unit?: BoardUnit;
   /** The orders of the parcel it is merged into (itself included). */
   together?: number[] | null;
@@ -300,6 +303,10 @@ export interface ShipmentOrder {
   destinationQuote?: DestinationQuote | null;
   lastMile?: { tracking: string; stage: string; postage: number | null };
   omitted?: boolean;
+  fulfilled?: boolean;
+  reopened?: boolean;
+  trackingHold?: boolean;
+  reopenedFromBox?: boolean;
 
   number: number;
   orderId: string | null;
@@ -536,6 +543,19 @@ export const skipLine = (orderNumber: number, sku: string, skip: boolean): Promi
 /** Where Alexander (any intermediary) sends these orders; null = the cheaper way. */
 export const setDest = (orderNumbers: number[], dest: Dest | null): Promise<Board> =>
   post("us-dest", { orderNumbers, dest });
+
+/** Silently unfulfill a missed order (zero buyer emails, old tracking held until UK/hub -> US dispatch). */
+export const reopenForUsShipping = (
+  orderNumber: number,
+  options?: { shipmentId?: number; markInHand?: boolean; note?: string },
+): Promise<Board> =>
+  post("order-reopen-fulfillment", {
+    orderNumber,
+    shipmentId: options?.shipmentId,
+    markInHand: Boolean(options?.markInHand),
+    note: options?.note ?? "",
+    includeBoard: true,
+  });
 
 export const createShipment = (body: {
   route: RouteId;

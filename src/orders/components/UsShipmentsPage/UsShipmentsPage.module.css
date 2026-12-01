@@ -510,6 +510,42 @@
 }
 
 /* Sent boxes */
+.reopenButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--mu-colors-border-info1, #93c5fd);
+  background: var(--mu-colors-background-info1, #eff6ff);
+  color: var(--mu-colors-text-info1, #1d4ed8);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.reopenButton:hover:not(:disabled) {
+  filter: brightness(0.96);
+}
+
+.reopenButton:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.reopenPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--mu-colors-border-info1, #93c5fd);
+  background: var(--mu-colors-background-info1, #eff6ff);
+  color: var(--mu-colors-text-info1, #1d4ed8);
+  font-size: 11px;
+  font-weight: 600;
+}
+
 .tableWrap {
   overflow-x: auto;
 }

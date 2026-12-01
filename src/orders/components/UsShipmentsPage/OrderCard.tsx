@@ -252,6 +252,14 @@ export const OrderCard = ({
         {order.store === "books" && <span className={styles.badge}>books</span>}
         {box && <span className={styles.boxBadge}>{box.name}</span>}
         {order.units.length > 1 && <span className={styles.badge}>split</span>}
+        {order.reopened && (
+          <span
+            className={styles.reopenPill}
+            title="Silently reopened: buyer emails muted and old tracking preserved until dispatched from UK/hub to US"
+          >
+            {order.trackingHold ? "Reopened · old track held" : "Reopened"}
+          </span>
+        )}
         <Link
           to={orderUrl(order.orderId)}
           target="_blank"

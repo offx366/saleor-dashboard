@@ -8,6 +8,7 @@ import {
   Link2,
   MessageSquare,
   Plus,
+  RotateCcw,
   Send,
   Trash2,
   Unlink,
@@ -16,6 +17,7 @@ import {
 import { useState } from "react";
 import { Link, useHistory, useLocation } from "react-router-dom";
 
+import { OrderReopenFulfillmentDialog } from "../OrderReopenFulfillmentDialog/OrderReopenFulfillmentDialog";
 import {
   addComment,
   type BoardOrder,
@@ -24,6 +26,7 @@ import {
   deleteShipment,
   mergeOrders,
   moveShipmentOrder,
+  reopenForUsShipping,
   ROUTE_NAMES,
   type RouteBox,
   sendBox,
@@ -97,6 +100,7 @@ interface OrderBlockProps {
   order: ShipmentOrder;
   busy: boolean;
   onTakeOut?: () => void;
+  onReopen?: () => void;
   /** Other orders of the box it can be merged with into one parcel. */
   mergeWith?: ShipmentOrder[];
   onMerge?: (number: number) => void;
@@ -109,6 +113,7 @@ const OrderBlock = ({
   order,
   busy,
   onTakeOut,
+  onReopen,
   mergeWith = [],
   onMerge,
   onUnmerge,
@@ -131,6 +136,21 @@ const OrderBlock = ({
       {order.store === "books" && <span className={styles.badge}>books</span>}
       <span className={styles.sentCustomer}>{order.customer || "—"}</span>
       {order.omitted && <span className={styles.sentWaiting}>Outside this box</span>}
+      {order.omitted && order.fulfilled && onReopen && (
+        <button
+          type="button"
+          className={styles.reopenButton}
+          disabled={busy}
+          onClick={onReopen}
+          title="Silently cancel fulfillment (zero buyer email), keep old tracking until UK→US dispatch, and return this order to US shipping"
+          data-test-id={`sent-box-reopen-${order.number}`}
+        >
+          <RotateCcw size={12} /> Reopen silently
+        </button>
+      )}
+      {order.omitted && !order.fulfilled && order.reopened && (
+        <span className={styles.reopenPill}>Reopened · open in Pack</span>
+      )}
       {order.lastMile && (
         <a className={styles.meta} target="_blank" rel="noreferrer"
           href={`https://tools.usps.com/go/TrackConfirmAction?tLabels=${encodeURIComponent(order.lastMile.tracking)}`}
@@ -240,6 +260,7 @@ const ShipmentCard = ({ shipment, candidates, hints, busy, run }: ShipmentCardPr
   const [confirmUndo, setConfirmUndo] = useState(false);
   const [hintsHere, setHintsHere] = useState(false);
   const [sending, setSending] = useState(false);
+  const [reopenTarget, setReopenTarget] = useState<ShipmentOrder | null>(null);
   const packing = shipment.packing;
   const summary = hintSummary([
     ...(shipment.better ? [shipment.better.saving] : []),
@@ -521,6 +542,11 @@ const ShipmentCard = ({ shipment, candidates, hints, busy, run }: ShipmentCardPr
                     order={order}
                     busy={busy}
                     onTakeOut={open_ ? () => takeOut(order.number) : undefined}
+                    onReopen={
+                      order.omitted && order.fulfilled
+                        ? () => setReopenTarget(order)
+                        : undefined
+                    }
                     mergeWith={details.filter(
                       other => other.number !== order.number && !(order.together ?? []).includes(other.number),
                     )}
@@ -721,6 +747,37 @@ const ShipmentCard = ({ shipment, candidates, hints, busy, run }: ShipmentCardPr
             </div>
           </div>
         </div>
+      )}
+      {reopenTarget && (
+        <OrderReopenFulfillmentDialog
+          open={Boolean(reopenTarget)}
+          orderId={reopenTarget.orderId ?? undefined}
+          orderNumber={reopenTarget.number}
+          shipmentId={shipment.id}
+          onClose={() => setReopenTarget(null)}
+          onSubmitCustom={async ({ markInHand, note }) => {
+            let apiError: Error | null = null;
+            const ok = await run(
+              async () => {
+                try {
+                  return await reopenForUsShipping(reopenTarget.number, {
+                    shipmentId: shipment.id,
+                    markInHand,
+                    note,
+                  });
+                } catch (err) {
+                  apiError = err instanceof Error ? err : new Error(String(err));
+                  throw apiError;
+                }
+              },
+              `#${reopenTarget.number} reopened silently for US shipping (no buyer email)`,
+            );
+
+            if (!ok) {
+              throw apiError ?? new Error(`Could not reopen #${reopenTarget.number}`);
+            }
+          }}
+        />
       )}
     </DropZone>
   );

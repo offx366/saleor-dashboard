@@ -56,6 +56,41 @@ export interface RoutePlan {
   options: RouteOption[];
 }
 
+export interface OrderReopenState {
+  orderNumber: number;
+  reopenedAt: string;
+  reopenedBy: string;
+  previousShipmentIds: number[];
+  previousFulfillmentIds: string[];
+  previousTrackingNumbers: string[];
+  trackingHold: boolean;
+  suppressEmails: boolean;
+  note: string | null;
+  releasedAt: string | null;
+  releasedReason: string | null;
+  releasedShipmentId: number | null;
+}
+
+export interface ReopenFulfillmentInput {
+  orderId?: string;
+  orderNumber?: number;
+  shipmentId?: number;
+  markInHand?: boolean;
+  note?: string;
+}
+
+export interface ReopenFulfillmentResult {
+  ok: true;
+  orderId: string;
+  orderNumber: number;
+  canceledFulfillments: string[];
+  previousShipmentIds: number[];
+  previousTrackingNumbers: string[];
+  trackingHold: boolean;
+  suppressEmails: boolean;
+  markedInHand: boolean;
+}
+
 export interface OrderEconomicsDetail {
   orderId: string;
   number: number;
@@ -76,6 +111,7 @@ export interface OrderEconomicsDetail {
   lines: EconomicsLine[];
   route: RouteId | null;
   routePlan: RoutePlan | null;
+  reopen?: OrderReopenState | null;
   override: { route: RouteChoice | null; parcelGrams: number | null; dest?: Dest | null };
   usdByn: number;
   /** Units of each currency per US dollar. */
@@ -122,3 +158,28 @@ export const fetchOrderEconomics = (orderId: string): Promise<OrderEconomicsDeta
 export const saveOrderEconomics = (
   update: OrderEconomicsUpdate,
 ): Promise<OrderEconomicsDetail | null> => post("order-economics-update", update);
+
+export const reopenOrderFulfillment = async (
+  input: ReopenFulfillmentInput,
+): Promise<ReopenFulfillmentResult> => {
+  const response = await authenticatedFetch(`${ORDER_OPS_API}/order-reopen-fulfillment`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      orderId: input.orderId,
+      orderNumber: input.orderNumber,
+      shipmentId: input.shipmentId,
+      markInHand: Boolean(input.markInHand),
+      note: input.note ?? "",
+    }),
+  });
+  const payload = (await response.json().catch(() => ({}))) as Partial<ReopenFulfillmentResult> & {
+    error?: string;
+  };
+
+  if (!response.ok || !payload.ok) {
+    throw new Error(payload.error || `Request failed with ${response.status}`);
+  }
+
+  return payload as ReopenFulfillmentResult;
+};

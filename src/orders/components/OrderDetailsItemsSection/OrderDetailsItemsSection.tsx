@@ -23,7 +23,7 @@ import { getOrderLevelGrantedRefundsNeedingAttention } from "@dashboard/orders/u
 import { Ripple } from "@dashboard/ripples/components/Ripple";
 import { type OrderDetailsViewMode } from "@dashboard/types";
 import { Box, Button, Text, Tooltip } from "@saleor/macaw-ui-next";
-import { History, PackageIcon, Rows3, Undo2 } from "lucide-react";
+import { History, PackageIcon, RotateCcw, Rows3, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { FormattedMessage, useIntl } from "react-intl";
 
@@ -41,6 +41,8 @@ interface OrderDetailsItemsSectionProps {
   notAllowedToFulfillUnpaid: boolean;
   onOrderFulfill: () => void;
   onOrderReturn: () => void;
+  canReopenFulfillment?: boolean;
+  onReopenFulfillment?: () => void;
   onFulfillmentApprove: (id: string) => void;
   onFulfillmentCancel: (id: string) => void;
   onFulfillmentTrackingNumberUpdate: (id: string) => void;
@@ -59,6 +61,8 @@ export const OrderDetailsItemsSection = ({
   notAllowedToFulfillUnpaid,
   onOrderFulfill,
   onOrderReturn,
+  canReopenFulfillment = false,
+  onReopenFulfillment,
   onFulfillmentApprove,
   onFulfillmentCancel,
   onFulfillmentTrackingNumberUpdate,
@@ -239,7 +243,7 @@ export const OrderDetailsItemsSection = ({
           </Box>
         </Box>
 
-        {(hasItemsToFulfill || canReturn) && (
+        {(hasItemsToFulfill || canReturn || (canReopenFulfillment && Boolean(onReopenFulfillment))) && (
           <Box display="flex" gap={2}>
             {hasItemsToFulfill && canFulfill && (
               <Tooltip>
@@ -262,6 +266,16 @@ export const OrderDetailsItemsSection = ({
                   </Tooltip.Content>
                 )}
               </Tooltip>
+            )}
+            {canReopenFulfillment && onReopenFulfillment && (
+              <Button
+                variant="secondary"
+                onClick={onReopenFulfillment}
+                data-test-id="order-items-reopen-shipping-button"
+              >
+                <RotateCcw size={16} />
+                Reopen for shipping
+              </Button>
             )}
             {canReturn && (
               <Button

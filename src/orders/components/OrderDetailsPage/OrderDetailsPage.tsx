@@ -15,6 +15,7 @@ import { extensionMountPoints } from "@dashboard/extensions/extensionMountPoints
 import { getExtensionsItemsForOrderDetails } from "@dashboard/extensions/getExtensionsItems";
 import { useExtensions } from "@dashboard/extensions/hooks/useExtensions";
 import {
+  FulfillmentStatus,
   OrderDetailsDocument,
   type OrderDetailsFragment,
   type OrderDetailsQuery,
@@ -26,15 +27,16 @@ import {
 import { useBackLinkWithState } from "@dashboard/hooks/useBackLinkWithState";
 import { type SubmitPromise } from "@dashboard/hooks/useForm";
 import useNavigator from "@dashboard/hooks/useNavigator";
+import { useNotifier } from "@dashboard/hooks/useNotifier";
 import { GraphqlIcon } from "@dashboard/icons/GraphqlIcon";
 import { defaultGraphiQLQuery } from "@dashboard/orders/queries";
 import { rippleOrderMetadata } from "@dashboard/orders/ripples/orderMetadata";
 import { orderShouldUseTransactions } from "@dashboard/orders/types";
 import { orderListUrl } from "@dashboard/orders/urls";
 import { OrderDiscountContext } from "@dashboard/products/components/OrderDiscountProviders/OrderDiscountProvider";
-import { Divider } from "@saleor/macaw-ui-next";
-import { Trash2 } from "lucide-react";
-import { useCallback, useContext, useMemo, useState } from "react";
+import { Box, Divider, Text } from "@saleor/macaw-ui-next";
+import { RotateCcw, Trash2 } from "lucide-react";
+import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useIntl } from "react-intl";
 
 import { getMutationErrors, maybe } from "../../../misc";
@@ -44,12 +46,18 @@ import OrderCustomerNote from "../OrderCustomerNote";
 import { OrderDetailsItemsSection } from "../OrderDetailsItemsSection/OrderDetailsItemsSection";
 import OrderDraftDetails from "../OrderDraftDetails/OrderDraftDetails";
 import { type FormData as OrderDraftDetailsProductsFormData } from "../OrderDraftDetailsProducts/OrderDraftDetailsProducts";
+import {
+  fetchOrderEconomics,
+  type OrderReopenState,
+  type ReopenFulfillmentResult,
+} from "../OrderEconomicsCard/api";
 import { OrderEconomicsCard } from "../OrderEconomicsCard/OrderEconomicsCard";
 import { OrderFulfillmentCard } from "../OrderFulfillmentCard/OrderFulfillmentCard";
 import { type FormData as HistoryFormData, OrderHistory } from "../OrderHistory";
 import OrderInvoiceList from "../OrderInvoiceList";
 import { LinePriceWaterfallModal } from "../OrderLinePriceBreakdown/components/LinePriceWaterfallModal";
 import { useOrderLinePriceWaterfall } from "../OrderLinePriceBreakdown/hooks/useOrderLinePriceWaterfall";
+import { OrderReopenFulfillmentDialog } from "../OrderReopenFulfillmentDialog/OrderReopenFulfillmentDialog";
 import { OrderSummary } from "../OrderSummary/OrderSummary";
 import { OrderTrackingTimeline } from "../OrderTrackingTimeline/OrderTrackingTimeline";
 import { OrderTransactionsSection } from "../OrderTransactionsSection/OrderTransactionsSection";
@@ -151,14 +159,23 @@ const OrderDetailsPage = (props: OrderDetailsPageProps) => {
     onFocusedLineChange,
   } = props;
   const navigate = useNavigator();
+  const notify = useNotifier();
   const intl = useIntl();
   const apolloClient = useApolloClient();
   const [uspsRefresh, setUspsRefresh] = useState<{ orderId: string; tick: number }>({
     orderId: "",
     tick: 0,
   });
+  const [reopenDialogOrderId, setReopenDialogOrderId] = useState<string | null>(null);
+  const [reopenBanner, setReopenBanner] = useState<{
+    orderId: string;
+    state: OrderReopenState | null;
+  }>({ orderId: "", state: null });
+  const [procurementReopenTick, setProcurementReopenTick] = useState(0);
   const currentOrderId = order?.id ?? "";
   const uspsRefreshTick = uspsRefresh.orderId === currentOrderId ? uspsRefresh.tick : 0;
+  const reopenDialogOpen = Boolean(currentOrderId) && reopenDialogOrderId === currentOrderId;
+  const reopenState = reopenBanner.orderId === currentOrderId ? reopenBanner.state : null;
   const handleUspsLabelPurchased = useCallback((): void => {
     if (!currentOrderId) {
       return;
@@ -170,6 +187,41 @@ const OrderDetailsPage = (props: OrderDetailsPageProps) => {
     }));
     void apolloClient.refetchQueries({ include: [OrderDetailsDocument] }).catch(() => undefined);
   }, [apolloClient, currentOrderId]);
+  useEffect(() => {
+    if (!currentOrderId) {
+      setReopenBanner({ orderId: "", state: null });
+      return;
+    }
+
+    let cancelled = false;
+
+    void fetchOrderEconomics(currentOrderId)
+      .then(detail => {
+        if (!cancelled) {
+          setReopenBanner({ orderId: currentOrderId, state: detail?.reopen ?? null });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setReopenBanner({ orderId: currentOrderId, state: null });
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [currentOrderId, uspsRefreshTick]);
+  const handleOrderReopened = useCallback(
+    (result: ReopenFulfillmentResult): void => {
+      notify({
+        status: "success",
+        text: `Order #${result.orderNumber} reopened silently for US shipping (no email sent).`,
+      });
+      setProcurementReopenTick(t => t + 1);
+      handleUspsLabelPurchased();
+    },
+    [handleUspsLabelPurchased, notify],
+  );
   const isUsDestination =
     (order?.shippingAddress?.country.code ?? "").toUpperCase() === "US";
   const orderDiscountContext = useContext(OrderDiscountContext);
@@ -179,6 +231,17 @@ const OrderDetailsPage = (props: OrderDetailsPageProps) => {
   const canCancel = order?.status !== OrderStatus.CANCELED;
   const canEditAddresses = order?.status !== OrderStatus.CANCELED;
   const canFulfill = order?.status !== OrderStatus.CANCELED;
+  const hasCancelableFulfillment = (order?.fulfillments ?? []).some(
+    fulfillment => fulfillment.status === FulfillmentStatus.FULFILLED,
+  );
+  const canReopenFulfillment =
+    Boolean(order?.id) &&
+    isUsDestination &&
+    Boolean(order?.isPaid) &&
+    !isOrderUnconfirmed &&
+    order?.status !== OrderStatus.CANCELED &&
+    order?.status !== OrderStatus.DRAFT &&
+    hasCancelableFulfillment;
   const notAllowedToFulfillUnpaid =
     shop?.fulfillmentAutoApprove && !shop?.fulfillmentAllowUnpaid && !order?.isPaid;
   const handleSubmit = async (data: MetadataIdSchema) => {
@@ -229,6 +292,16 @@ const OrderDetailsPage = (props: OrderDetailsPageProps) => {
         testId: "graphiql-redirect",
         icon: <GraphqlIcon />,
       },
+      ...(canReopenFulfillment
+        ? [
+            {
+              label: "Reopen for US shipping (silent)",
+              onSelect: () => setReopenDialogOrderId(currentOrderId),
+              testId: "reopen-order-fulfillment",
+              icon: <RotateCcw size={iconSize.small} strokeWidth={iconStrokeWidthBySize.small} />,
+            },
+          ]
+        : []),
       ...(canCancel
         ? [
             {
@@ -241,7 +314,7 @@ const OrderDetailsPage = (props: OrderDetailsPageProps) => {
           ]
         : []),
     ],
-    [canCancel, extensionMenuItems, intl, onOrderCancel, openPlaygroundURL],
+    [canCancel, canReopenFulfillment, extensionMenuItems, intl, onOrderCancel, openPlaygroundURL],
   );
 
   const backLinkUrl = useBackLinkWithState({
@@ -271,6 +344,34 @@ const OrderDetailsPage = (props: OrderDetailsPageProps) => {
       </TopNav>
 
       <DetailPageLayout.Content data-test-id="order-fulfillment">
+        {reopenState && (reopenState.trackingHold || reopenState.releasedAt === null) && (
+          <Box
+            paddingX={6}
+            paddingTop={4}
+            data-test-id="order-silent-reopen-banner"
+          >
+            <Box
+              padding={3}
+              borderRadius={3}
+              borderWidth={1}
+              borderStyle="solid"
+              borderColor="info1"
+              backgroundColor="info1"
+              display="flex"
+              flexDirection="column"
+              gap={1}
+            >
+              <Text size={3} fontWeight="bold">
+                Silent re-shipment active
+              </Text>
+              <Text size={2} color="default2">
+                {reopenState.trackingHold
+                  ? "Customer emails are muted. Existing tracking remains visible to the buyer until the replacement parcel is dispatched from the UK/intermediary hub to the US."
+                  : "Reopened silently; customer emails are muted and replacement tracking is live."}
+              </Text>
+            </Box>
+          </Box>
+        )}
         {!isOrderUnconfirmed ? (
           <OrderDetailsItemsSection
             order={order}
@@ -280,6 +381,8 @@ const OrderDetailsPage = (props: OrderDetailsPageProps) => {
             notAllowedToFulfillUnpaid={notAllowedToFulfillUnpaid}
             onOrderFulfill={onOrderFulfill}
             onOrderReturn={onOrderReturn}
+            canReopenFulfillment={canReopenFulfillment}
+            onReopenFulfillment={() => setReopenDialogOrderId(currentOrderId)}
             onFulfillmentApprove={onFulfillmentApprove}
             onFulfillmentCancel={onFulfillmentCancel}
             onFulfillmentTrackingNumberUpdate={onFulfillmentTrackingNumberUpdate}
@@ -355,7 +458,7 @@ const OrderDetailsPage = (props: OrderDetailsPageProps) => {
             <CardSpacer />
             <OrderEconomicsCard orderId={order.id} refreshTrigger={uspsRefreshTick} />
             <CardSpacer />
-            <OrderProcurementCard orderId={order.id} />
+            <OrderProcurementCard key={`${order.id}-reopen-${procurementReopenTick}`} orderId={order.id} />
 
             {orderShouldUseTransactions(order) && (
               <>
@@ -475,6 +578,15 @@ const OrderDetailsPage = (props: OrderDetailsPageProps) => {
         <LinePriceWaterfallModal
           waterfall={pricingWaterfall}
           onClose={() => setPricingLineId(null)}
+        />
+      )}
+      {order && (
+        <OrderReopenFulfillmentDialog
+          open={reopenDialogOpen}
+          orderId={order.id}
+          orderNumber={order.number}
+          onClose={() => setReopenDialogOrderId(null)}
+          onReopened={handleOrderReopened}
         />
       )}
     </DetailPageLayout>
