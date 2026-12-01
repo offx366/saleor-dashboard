@@ -210,9 +210,37 @@
   background: color-mix(in srgb, var(--mu-colors-border-accent1) 14%, transparent);
 }
 
+.tone_at_smolensk {
+  color: #7c3aed;
+  background: color-mix(in srgb, #7c3aed 14%, transparent);
+}
+
+.tone_in_transit_hub {
+  color: #0f766e;
+  background: color-mix(in srgb, #0f766e 14%, transparent);
+}
+
 .tone_in_hand {
   color: var(--mu-colors-text-success1);
   background: color-mix(in srgb, var(--mu-colors-text-success1) 14%, transparent);
+}
+
+.arrivalChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 11px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mu-colors-text-accent1, #2563eb);
+  background: color-mix(in srgb, var(--mu-colors-border-accent1) 12%, transparent);
+}
+
+.arrivalChipSmolensk {
+  color: #7c3aed;
+  background: color-mix(in srgb, #7c3aed 12%, transparent);
 }
 
 .tone_problem {

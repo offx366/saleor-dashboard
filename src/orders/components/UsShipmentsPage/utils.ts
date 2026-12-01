@@ -168,7 +168,15 @@ export const whereNow = (row: KzPlanOrder): string => {
   return row.status === "ready" ? `${from} · in hand` : `${from}${buying ? ` · ${buying}` : ""}`;
 };
 
-const BUYING_RANK: Record<string, number> = { problem: 0, not_ordered: 1, ordered: 2, at_pickup: 3, in_hand: 4 };
+const BUYING_RANK: Record<string, number> = {
+  problem: 0,
+  not_ordered: 1,
+  ordered: 2,
+  at_pickup: 3,
+  at_smolensk: 3.4,
+  in_transit_hub: 3.7,
+  in_hand: 4,
+};
 
 /** How far the buying of an order's goods on this route is: its least advanced item. */
 export const buyingOf = (order: BoardOrder): string | null => {
@@ -178,7 +186,9 @@ export const buyingOf = (order: BoardOrder): string | null => {
     .map(line => line.procurement?.status ?? (line.status === "ready" ? "in_hand" : "ordered"));
 
   return statuses.length
-    ? statuses.reduce((least, status) => (BUYING_RANK[status] < BUYING_RANK[least] ? status : least))
+    ? statuses.reduce((least, status) =>
+        (BUYING_RANK[status] ?? 2) < (BUYING_RANK[least] ?? 2) ? status : least,
+      )
     : null;
 };
 
@@ -211,8 +221,17 @@ export const KZ_SOURCE: Record<string, string> = {
   KZ_single: "Packet from Minsk",
 };
 
-export const kzStage = (row: KzPlanOrder): KzStage =>
-  row.status === "ready" ? "in_hand" : (row.buying ?? "not_ordered");
+export const kzStage = (row: KzPlanOrder): KzStage => {
+  if (row.status === "ready") {
+    return "in_hand";
+  }
+
+  if (row.buying === "at_smolensk" || row.buying === "in_transit_hub") {
+    return "ordered";
+  }
+
+  return row.buying ?? "not_ordered";
+};
 
 export const kzStageName = (stage: KzStage, route: string): string => {
   if (stage === "in_hand") {
@@ -461,7 +480,11 @@ export const arrivalWhen = (row: KzPlanOrder): ArrivalWhen => {
         ? "not bought yet"
         : row.buying === "problem"
           ? "a buying problem"
-          : "not on the WB/Ozon delivery lists",
+          : row.buying === "at_smolensk"
+            ? "at Smolensk hub"
+            : row.buying === "in_transit_hub"
+              ? "in transit via Evropochta"
+              : "not on the WB/Ozon delivery lists",
   };
 };
 

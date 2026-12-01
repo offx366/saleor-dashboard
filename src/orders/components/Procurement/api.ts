@@ -3,18 +3,35 @@ import { createFetch } from "@dashboard/legacy-sdk";
 const ORDER_OPS_API = "https://api.ruslibrary.com/order-ops/api";
 const authenticatedFetch = createFetch({ refreshOnUnauthorized: false });
 
-export type LineStatus = "not_ordered" | "ordered" | "at_pickup" | "in_hand" | "problem";
+export type LineStatus =
+  | "not_ordered"
+  | "ordered"
+  | "at_pickup"
+  | "at_smolensk"
+  | "in_transit_hub"
+  | "in_hand"
+  | "problem";
 export type PurchaseStatus = "ordered" | "at_pickup" | "received" | "cancelled";
-export type Source = "ozon" | "wildberries" | "healthplanet" | "103by" | "other";
+export type Source = "ozon" | "ozon_ru_smolensk" | "wildberries" | "healthplanet" | "103by" | "1688" | "other";
 
-export const LINE_STATUSES: LineStatus[] = ["not_ordered", "ordered", "at_pickup", "in_hand", "problem"];
+export const LINE_STATUSES: LineStatus[] = [
+  "not_ordered",
+  "ordered",
+  "at_pickup",
+  "at_smolensk",
+  "in_transit_hub",
+  "in_hand",
+  "problem",
+];
 export const PURCHASE_STATUSES: PurchaseStatus[] = ["ordered", "at_pickup", "received", "cancelled"];
-export const SOURCES: Source[] = ["ozon", "wildberries", "healthplanet", "103by", "other"];
+export const SOURCES: Source[] = ["ozon", "ozon_ru_smolensk", "wildberries", "healthplanet", "103by", "1688", "other"];
 
 export const LINE_STATUS_NAMES: Record<LineStatus, string> = {
   not_ordered: "Not ordered",
   ordered: "Ordered",
   at_pickup: "At pickup point",
+  at_smolensk: "At Smolensk hub",
+  in_transit_hub: "Evropochta → BY",
   in_hand: "In hand",
   problem: "Problem",
 };
@@ -28,10 +45,90 @@ export const PURCHASE_STATUS_NAMES: Record<PurchaseStatus, string> = {
 
 export const SOURCE_NAMES: Record<Source, string> = {
   ozon: "Ozon",
+  ozon_ru_smolensk: "Ozon RU (Smolensk)",
   wildberries: "Wildberries",
   healthplanet: "HealthPlanet",
   "103by": "103.by",
+  "1688": "1688 (China)",
   other: "Other",
+};
+
+export interface LineArrival {
+  source: string;
+  title: string;
+  qty: number;
+  covered: number;
+  state: string;
+  statusText: string | null;
+  from: string | null;
+  to: string | null;
+  text: string | null;
+  pickupUntil: string | null;
+  missed: string | null;
+  lastEvent: string | null;
+  gone: string | null;
+  pickupAddress?: string | null;
+  pickupHub?: "smolensk" | "final" | null;
+}
+
+export interface ProcSummaryMp {
+  sources: string[];
+  etaTo: string | null;
+  pickupUntil: string | null;
+  readyCount: number;
+  smolensk: boolean;
+  delayed: boolean;
+}
+
+export interface HubTransferItem {
+  orderNumber: number;
+  sku: string;
+}
+
+export interface HubTransfer {
+  id: number;
+  originHub: string;
+  destHub: string;
+  carrier: string;
+  trackingNumber: string | null;
+  status: "in_transit" | "received" | "cancelled";
+  note: string | null;
+  createdBy: string | null;
+  createdAt: string | null;
+  receivedBy: string | null;
+  receivedAt: string | null;
+  items: HubTransferItem[];
+}
+
+export interface HubTransfersResponse {
+  transfers: HubTransfer[];
+  atSmolensk: ProcLine[];
+}
+
+export interface HubTransferMutationResult {
+  id: number;
+  status: "in_transit" | "received" | "cancelled";
+  itemCount: number;
+  advanced: number;
+  orderNumbers: number[];
+  originHub?: string;
+  destHub?: string;
+  carrier?: string;
+  trackingNumber?: string | null;
+  createdAt?: string | null;
+}
+
+/** Shared Smolensk transit-hub classification: honor explicit feed hub, fall back to catalog source. */
+export const isSmolenskLine = (line: Pick<ProcLine, "source" | "arrival">): boolean => {
+  if (line.arrival?.pickupHub === "smolensk") {
+    return true;
+  }
+
+  if (line.arrival?.pickupHub === "final") {
+    return false;
+  }
+
+  return line.source === "ozon_ru_smolensk";
 };
 
 export interface LinePurchase {
@@ -62,6 +159,11 @@ export interface ProcLine {
   /** Nothing tells otherwise: an order from before tracking started, taken as in hand. */
   assumed: boolean;
   manual: boolean;
+  shipped?: boolean;
+  fulfilledQty?: number;
+  listed?: boolean;
+  arrival?: LineArrival | null;
+  buyHint?: string | null;
   note: string | null;
   markedBy: string | null;
   eta: string | null;
@@ -75,10 +177,13 @@ export interface ProcLine {
 export interface ProcSummary {
   status: LineStatus | null;
   label: string;
-  counts: Record<LineStatus, number>;
+  counts: Partial<Record<LineStatus, number>>;
   lines: number;
   manual?: number;
   assumed?: boolean;
+  shipped?: boolean;
+  shippedLines?: number;
+  mp?: ProcSummaryMp | null;
 }
 
 export interface ProcOrder {
@@ -234,3 +339,36 @@ export const runMatch = (): Promise<ProcBoard> => call<ProcBoard>("procurement-m
 
 export const parsePurchase = (body: { text: string; images: string[] }): Promise<Purchase> =>
   call<Purchase>("procurement-parse", body, "purchase");
+
+export const fetchHubTransfers = async (includeAll = false): Promise<HubTransfersResponse> => {
+  const response = await authenticatedFetch(
+    `${ORDER_OPS_API}/hub-transfers${includeAll ? "?all=1" : ""}`,
+    { method: "GET" },
+  );
+  const payload = (await response.json().catch(() => ({}))) as Partial<HubTransfersResponse> & {
+    error?: string;
+  };
+
+  if (!response.ok || !Array.isArray(payload.transfers)) {
+    throw new Error(payload.error || `Request failed with ${response.status}`);
+  }
+
+  return {
+    transfers: payload.transfers,
+    atSmolensk: Array.isArray(payload.atSmolensk) ? payload.atSmolensk : [],
+  };
+};
+
+export const createHubTransfer = (body: {
+  items: HubTransferItem[];
+  trackingNumber?: string | null;
+  carrier?: string;
+  note?: string | null;
+}): Promise<HubTransferMutationResult> =>
+  call<HubTransferMutationResult>("hub-transfer", body, "transfer");
+
+export const receiveHubTransfer = (body: {
+  transferId: number;
+  note?: string | null;
+}): Promise<HubTransferMutationResult> =>
+  call<HubTransferMutationResult>("hub-transfer/receive", body, "transfer");

@@ -46,6 +46,8 @@ describe("procurementCellRenderer", () => {
   const statuses: OrderProcurementStatus[] = [
     "in_hand",
     "at_pickup",
+    "at_smolensk",
+    "in_transit_hub",
     "ordered",
     "not_ordered",
     "problem",

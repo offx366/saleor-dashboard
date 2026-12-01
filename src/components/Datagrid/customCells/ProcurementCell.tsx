@@ -27,6 +27,8 @@ export type ProcurementCell = CustomCell<ProcurementCellData>;
 const STATUS_PILL_MAP: Record<OrderProcurementStatus, PillStatusType> = {
   in_hand: "success",
   at_pickup: "info",
+  at_smolensk: "route",
+  in_transit_hub: "info",
   ordered: "warning",
   not_ordered: "error",
   problem: "error",
@@ -108,6 +110,29 @@ const drawStatusIconBadge = (
       ctx.lineTo(cx + 4, cy - 0.8);
       ctx.moveTo(cx, cy - 3.5);
       ctx.lineTo(cx, cy - 0.8);
+      ctx.stroke();
+      break;
+    }
+    case "at_smolensk": {
+      // Compact regional hub warehouse roof + base
+      ctx.lineWidth = 1.45;
+      ctx.beginPath();
+      ctx.moveTo(cx - 4.3, cy - 0.4);
+      ctx.lineTo(cx, cy - 4);
+      ctx.lineTo(cx + 4.3, cy - 0.4);
+      ctx.stroke();
+      ctx.strokeRect(cx - 3.2, cy - 0.4, 6.4, 4.2);
+      break;
+    }
+    case "in_transit_hub": {
+      // Compact rightward transfer arrow (Smolensk -> BY)
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(cx - 4, cy);
+      ctx.lineTo(cx + 3.8, cy);
+      ctx.moveTo(cx + 1, cy - 2.9);
+      ctx.lineTo(cx + 3.9, cy);
+      ctx.lineTo(cx + 1, cy + 2.9);
       ctx.stroke();
       break;
     }
@@ -204,7 +229,7 @@ export const procurementCellRenderer = (
 
     const { status, primaryText, secondaryText, metaText, progress } = cell.data;
     const statusColor = getStatusColor({
-      status: STATUS_PILL_MAP[status],
+      status: STATUS_PILL_MAP[status] ?? "neutral",
       currentTheme,
     });
     const successColor = getStatusColor({ status: "success", currentTheme });
@@ -246,7 +271,12 @@ export const procurementCellRenderer = (
     const secondaryFont = `500 12.5px ${theme.fontFamily}`;
     const metaFont = `400 11.5px ${theme.fontFamily}`;
     const primaryColor =
-      status === "not_ordered" || status === "problem" || status === "in_hand" || status === "at_pickup"
+      status === "not_ordered" ||
+      status === "problem" ||
+      status === "in_hand" ||
+      status === "at_pickup" ||
+      status === "at_smolensk" ||
+      status === "in_transit_hub"
         ? statusColor.text
         : theme.textDark;
     const secondaryColor = status === "not_ordered" ? statusColor.text : theme.textDark;

@@ -46,7 +46,23 @@ export interface OrderPackedBox {
   route?: string | null;
 }
 
-export type OrderProcurementStatus = "not_ordered" | "ordered" | "at_pickup" | "in_hand" | "problem";
+export type OrderProcurementStatus =
+  | "not_ordered"
+  | "ordered"
+  | "at_pickup"
+  | "at_smolensk"
+  | "in_transit_hub"
+  | "in_hand"
+  | "problem";
+
+export interface OrderProcurementMpInfo {
+  sources: string[];
+  etaTo: string | null;
+  pickupUntil: string | null;
+  readyCount: number;
+  smolensk: boolean;
+  delayed: boolean;
+}
 
 export interface OrderProcurementSummary {
   status: OrderProcurementStatus | null;
@@ -55,6 +71,11 @@ export interface OrderProcurementSummary {
   manual?: number;
   /** Ordered before tracking started: taken as in hand. */
   assumed?: boolean;
+  /** Every line of the order is already fulfilled/shipped in Saleor. */
+  shipped?: boolean;
+  shippedLines?: number;
+  /** Live Ozon/WB delivery summary for pending lines. */
+  mp?: OrderProcurementMpInfo | null;
 }
 
 interface OrderEconomicsResponse {

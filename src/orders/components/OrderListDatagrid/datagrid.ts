@@ -110,7 +110,7 @@ export const orderListStaticColumnAdapter = (
     {
       id: "procurement",
       title: intl.formatMessage(columnsMessages.procurement),
-      width: 260,
+      width: 285,
     },
     {
       id: "channel",
@@ -345,10 +345,85 @@ export interface ProcurementCellDisplay {
 const FRACTION_IN_HAND_RE = /^(\d+)\/(\d+)\s+in hand(?:\s*·\s*(.+))?$/i;
 const PROBLEM_PREFIX_RE = /^problem(?:\s*·\s*(.+))?$/i;
 const INLINE_FRACTION_RE = /(\d+)\/(\d+)\s+in hand/i;
+const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MP_SHORT_NAMES: Record<string, string> = {
+  ozon: "Ozon",
+  wildberries: "WB",
+};
+
+const formatShortIsoDate = (iso: string | null | undefined): string | null => {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}/.test(iso)) {
+    return null;
+  }
+
+  const month = Number(iso.slice(5, 7));
+  const day = Number(iso.slice(8, 10));
+
+  if (!Number.isInteger(month) || month < 1 || month > 12 || !Number.isInteger(day) || day < 1 || day > 31) {
+    return null;
+  }
+
+  return `${SHORT_MONTHS[month - 1]} ${day}`;
+};
+
+const formatProcurementMpMeta = (summary: OrderProcurementSummary): string | undefined => {
+  const mp = summary.mp;
+
+  if (!mp || summary.shipped || summary.status === "in_hand") {
+    return undefined;
+  }
+
+  const mpLabel = (mp.sources ?? [])
+    .map(src => MP_SHORT_NAMES[src] ?? src)
+    .filter(Boolean)
+    .join("+");
+  const until = formatShortIsoDate(mp.pickupUntil);
+  const eta = formatShortIsoDate(mp.etaTo);
+
+  if (until) {
+    return mpLabel ? `${mpLabel} · until ${until}` : `until ${until}`;
+  }
+
+  if ((mp.readyCount ?? 0) > 0 && summary.status !== "at_pickup") {
+    const readyPart = `${mp.readyCount} at PVZ`;
+
+    return mpLabel ? `${mpLabel} · ${readyPart}` : readyPart;
+  }
+
+  if (summary.status === "ordered" && mp.smolensk) {
+    const parts = [mpLabel, "Smolensk", eta].filter(Boolean);
+
+    return parts.join(" · ") || undefined;
+  }
+
+  if (eta) {
+    return mpLabel ? `${mpLabel} · ${eta}` : eta;
+  }
+
+  if (mpLabel) {
+    return mpLabel;
+  }
+
+  return undefined;
+};
+
+const shortenSecondaryStatus = (text: string | undefined): string | undefined =>
+  text ? text.replace(/\bat the pickup point\b/i, "at pickup") : undefined;
 
 export function parseProcurementCellDisplay(
   summary: OrderProcurementSummary,
 ): ProcurementCellDisplay {
+  if (summary.shipped) {
+    const primaryText = summary.lines > 1 ? "all in hand" : "in hand";
+
+    return {
+      primaryText,
+      metaText: "shipped",
+      progress: null,
+      copyText: `${primaryText} · shipped`,
+    };
+  }
+
   if (summary.assumed) {
     return {
       primaryText: "in hand",
@@ -359,22 +434,23 @@ export function parseProcurementCellDisplay(
   }
 
   const rawLabel = (summary.label ?? "").trim();
-  const metaText = summary.manual ? "manual" : undefined;
-  const copyText = `${rawLabel}${summary.manual ? " · manual" : ""}`;
+  const mpMeta = formatProcurementMpMeta(summary);
+  const metaText = mpMeta ?? (summary.manual ? "manual" : undefined);
 
   const fractionMatch = rawLabel.match(FRACTION_IN_HAND_RE);
 
   if (fractionMatch) {
     const done = Number(fractionMatch[1]);
     const total = Number(fractionMatch[2]);
-    const rest = fractionMatch[3]?.trim() || undefined;
+    const rest = shortenSecondaryStatus(fractionMatch[3]?.trim() || undefined);
+    const baseText = rest ? `${done}/${total} in hand · ${rest}` : `${done}/${total} in hand`;
 
     return {
       primaryText: `${done}/${total} in hand`,
       secondaryText: rest,
       metaText,
       progress: Number.isFinite(done) && Number.isFinite(total) && total > 0 ? { done, total } : null,
-      copyText,
+      copyText: metaText ? `${baseText} · ${metaText}` : baseText,
     };
   }
 
@@ -386,21 +462,24 @@ export function parseProcurementCellDisplay(
     const progress = inlineFraction
       ? { done: Number(inlineFraction[1]), total: Number(inlineFraction[2]) }
       : null;
+    const baseText = rest ? `problem · ${rest}` : "problem";
 
     return {
       primaryText: "problem",
       secondaryText: rest,
       metaText,
       progress: progress && progress.total > 0 ? progress : null,
-      copyText,
+      copyText: metaText ? `${baseText} · ${metaText}` : baseText,
     };
   }
 
+  const primaryText = rawLabel || "-";
+
   return {
-    primaryText: rawLabel || "-",
+    primaryText,
     metaText,
     progress: null,
-    copyText,
+    copyText: metaText ? `${primaryText} · ${metaText}` : primaryText,
   };
 }
 
@@ -409,11 +488,34 @@ export function getProcurementCellContent(
   economicsByOrderId: Map<string, OrderEconomicsSummary>,
   loading: boolean,
 ): GridCell {
-  const summary = economicsByOrderId.get(rowData.id)?.procurement;
+  const rawSummary = economicsByOrderId.get(rowData.id)?.procurement;
 
-  if (!summary?.status) {
+  // Defensive UI guard: a fulfilled Saleor order is always physically in hand / shipped,
+  // even while economics is still loading, missing, or carrying a pre-shipment mark.
+  if (rowData.status === OrderStatus.FULFILLED) {
+    const primaryText = (rawSummary?.lines ?? 1) > 1 ? "all in hand" : "in hand";
+
+    return procurementCell(
+      {
+        status: "in_hand",
+        primaryText,
+        metaText: "shipped",
+        progress: null,
+        copyText: `${primaryText} · shipped`,
+      },
+      COMMON_CELL_PROPS,
+    );
+  }
+
+  if (!rawSummary?.status) {
     return readonlyTextCell(loading && !economicsByOrderId.size ? "…" : "-");
   }
+
+  // Never show a partially fulfilled order as completely shipped.
+  const summary: OrderProcurementSummary =
+    rowData.status === OrderStatus.PARTIALLY_FULFILLED && rawSummary.shipped
+      ? { ...rawSummary, shipped: false }
+      : rawSummary;
 
   const display = parseProcurementCellDisplay(summary);
 

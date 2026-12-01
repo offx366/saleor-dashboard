@@ -6,6 +6,7 @@ import { Link } from "react-router-dom";
 
 import {
   allocItem,
+  isSmolenskLine,
   LINE_STATUS_NAMES,
   LINE_STATUSES,
   type LineStatus,
@@ -27,37 +28,82 @@ const AUTO = "auto";
 export const toneClass = (status: LineStatus | null | undefined): string =>
   status ? styles[`tone_${status}`] ?? "" : "";
 
-export const SummaryPill = ({ summary }: { summary: ProcSummary }): JSX.Element | null =>
-  summary.status ? (
+const MP_LABELS: Record<string, string> = {
+  ozon: "Ozon",
+  wildberries: "WB",
+};
+
+const formatArrivalChip = (line: ProcLine): { text: string; smolensk: boolean } | null => {
+  const arr = line.arrival;
+
+  if (!arr || arr.gone || line.shipped) {
+    return null;
+  }
+
+  const mp = MP_LABELS[arr.source] ?? arr.source;
+  const smolensk = isSmolenskLine(line);
+
+  if (arr.state === "ready_for_pickup") {
+    const suffix = arr.pickupUntil ? ` · until ${arr.pickupUntil}` : "";
+
+    return {
+      text: `${mp} · ${smolensk ? "at Smolensk PVZ" : "ready at PVZ"}${suffix}`,
+      smolensk,
+    };
+  }
+
+  const eta = arr.to || arr.from;
+  const stateLabel =
+    arr.state === "delayed"
+      ? "delayed"
+      : arr.state === "preparing"
+        ? "preparing"
+        : arr.state === "in_transit"
+          ? "in transit"
+          : "on list";
+  const parts = [mp, stateLabel, smolensk ? "Smolensk" : null, eta ? `ETA ${eta}` : null].filter(Boolean);
+
+  return { text: parts.join(" · "), smolensk };
+};
+
+export const SummaryPill = ({ summary }: { summary: ProcSummary }): JSX.Element | null => {
+  if (!summary.status) {
+    return null;
+  }
+
+  const suffix = summary.shipped ? " · shipped" : summary.manual ? " · manual" : "";
+
+  return (
     <span className={`${styles.pill} ${toneClass(summary.status)}`} title={summary.assumed ? "Taken as in hand" : ""}>
       {summary.label}
-      {summary.manual ? " · manual" : ""}
+      {suffix}
     </span>
-  ) : null;
+  );
+};
 
 interface StatusSelectProps {
-  line: Pick<ProcLine, "status" | "auto" | "manual" | "assumed">;
+  line: Pick<ProcLine, "status" | "auto" | "manual" | "assumed" | "shipped" | "listed">;
   disabled: boolean;
   label: string;
   onChange: (status: LineStatus | null) => void;
 }
 
-/** Automatic (what the purchases say) or the owner's own status. */
+/** Automatic (what the purchases / MP deliveries say) or the owner's own status. */
 export const StatusSelect = ({ line, disabled, label, onChange }: StatusSelectProps): JSX.Element => (
   <select
     className={`${styles.select} ${styles.statusSelect} ${toneClass(line.status)}`}
     aria-label={label}
-    value={line.manual ? line.status : AUTO}
-    disabled={disabled}
+    value={line.shipped ? "in_hand" : line.manual ? line.status : AUTO}
+    disabled={disabled || Boolean(line.shipped)}
     onChange={event => onChange(event.target.value === AUTO ? null : (event.target.value as LineStatus))}
   >
     <option value={AUTO}>
       Auto · {LINE_STATUS_NAMES[line.auto]}
-      {line.assumed ? " (assumed)" : ""}
+      {line.listed ? " (MP)" : line.assumed ? " (assumed)" : ""}
     </option>
     {LINE_STATUSES.map(status => (
       <option key={status} value={status}>
-        {LINE_STATUS_NAMES[status]}
+        {status === "in_hand" && line.shipped ? "Shipped · In hand" : LINE_STATUS_NAMES[status]}
       </option>
     ))}
   </select>
@@ -127,6 +173,20 @@ export const LineRow = ({ line, where, busy, act }: LineRowProps): JSX.Element =
               <ShoppingCart size={14} /> open in shop
             </a>
           )}
+          {line.shipped && <span className={`${styles.pill} ${toneClass("in_hand")}`}>Shipped</span>}
+          {(() => {
+            const arrivalChip = formatArrivalChip(line);
+
+            return arrivalChip ? (
+              <span
+                className={`${styles.arrivalChip} ${arrivalChip.smolensk ? styles.arrivalChipSmolensk : ""}`}
+                title={line.arrival?.pickupAddress ?? line.arrival?.statusText ?? undefined}
+              >
+                {arrivalChip.text}
+              </span>
+            ) : null;
+          })()}
+          {line.buyHint && line.status === "not_ordered" && <span className={styles.hint}>{line.buyHint}</span>}
           {line.covered > 0 && line.covered < line.qty && (
             <span className={styles.warn}>
               {line.covered} of {line.qty} bought
@@ -258,16 +318,20 @@ export const OrderBlock = ({ order, where, busy, act, orderId, showHead = true }
         )}
         <SummaryPill summary={order.summary} />
         <span className={styles.spacer} />
-        <span className={styles.hint}>All lines:</span>
-        <Button size="small" variant="secondary" disabled={busy} onClick={() => all("ordered")}>
-          Ordered
-        </Button>
-        <Button size="small" variant="secondary" disabled={busy} onClick={() => all("in_hand")}>
-          In hand
-        </Button>
-        <Button size="small" variant="secondary" disabled={busy} onClick={() => all(null)}>
-          Auto
-        </Button>
+        {!order.summary.shipped && (
+          <>
+            <span className={styles.hint}>All lines:</span>
+            <Button size="small" variant="secondary" disabled={busy} onClick={() => all("ordered")}>
+              Ordered
+            </Button>
+            <Button size="small" variant="secondary" disabled={busy} onClick={() => all("in_hand")}>
+              In hand
+            </Button>
+            <Button size="small" variant="secondary" disabled={busy} onClick={() => all(null)}>
+              Auto
+            </Button>
+          </>
+        )}
       </div>
       <div className={styles.lines}>
         {order.lines.map(line => (

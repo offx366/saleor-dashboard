@@ -648,4 +648,186 @@ describe("getProcurementCellContent", () => {
       }),
     );
   });
+
+  it("shows shipped orders as in hand · shipped and surfaces live MP ETAs, pickup deadlines, and Smolensk transit", () => {
+    expect(
+      parseProcurementCellDisplay({
+        status: "in_hand",
+        label: "all in hand",
+        lines: 5,
+        shipped: true,
+        manual: 0,
+      }),
+    ).toEqual({
+      primaryText: "all in hand",
+      metaText: "shipped",
+      progress: null,
+      copyText: "all in hand · shipped",
+    });
+
+    expect(
+      parseProcurementCellDisplay({
+        status: "at_pickup",
+        label: "3/4 in hand · 1 at the pickup point",
+        lines: 4,
+        manual: 3,
+        mp: {
+          sources: ["ozon"],
+          etaTo: null,
+          pickupUntil: "2026-12-15",
+          readyCount: 1,
+          smolensk: false,
+          delayed: false,
+        },
+      }),
+    ).toEqual({
+      primaryText: "3/4 in hand",
+      secondaryText: "1 at pickup",
+      metaText: "Ozon · until Dec 15",
+      progress: { done: 3, total: 4 },
+      copyText: "3/4 in hand · 1 at pickup · Ozon · until Dec 15",
+    });
+
+    expect(
+      parseProcurementCellDisplay({
+        status: "ordered",
+        label: "0/1 in hand · 1 ordered",
+        lines: 1,
+        manual: 1,
+        mp: {
+          sources: ["ozon"],
+          etaTo: "2026-12-03",
+          pickupUntil: null,
+          readyCount: 0,
+          smolensk: true,
+          delayed: false,
+        },
+      }),
+    ).toEqual({
+      primaryText: "0/1 in hand",
+      secondaryText: "1 ordered",
+      metaText: "Ozon · Smolensk · Dec 3",
+      progress: { done: 0, total: 1 },
+      copyText: "0/1 in hand · 1 ordered · Ozon · Smolensk · Dec 3",
+    });
+
+    expect(
+      parseProcurementCellDisplay({
+        status: "at_smolensk",
+        label: "0/1 in hand · 1 at Smolensk",
+        lines: 1,
+        mp: {
+          sources: [],
+          etaTo: null,
+          pickupUntil: null,
+          readyCount: 0,
+          smolensk: true,
+          delayed: false,
+        },
+      }),
+    ).toEqual({
+      primaryText: "0/1 in hand",
+      secondaryText: "1 at Smolensk",
+      metaText: undefined,
+      progress: { done: 0, total: 1 },
+      copyText: "0/1 in hand · 1 at Smolensk",
+    });
+
+    // Defensive guard: Fulfilled Saleor order always renders in hand · shipped even if summary is stale
+    const fulfilledOrder = { id: "order-2", status: "FULFILLED" as OrderStatus } as RowDataType;
+    const staleSummary: OrderEconomicsSummary = {
+      orderId: fulfilledOrder.id,
+      number: 918,
+      store: "pharmacy",
+      revenue: 96,
+      net: 55.52,
+      margin: 0.58,
+      costStatus: "live",
+      postageSource: "receipt",
+      postage: 14,
+      goodsCost: 20,
+      computedAt: "2026-12-01T10:00:00Z",
+      linesWithoutCost: 0,
+      procurement: {
+        status: "ordered",
+        label: "0/1 in hand · 1 ordered",
+        lines: 1,
+        manual: 1,
+      },
+    };
+    const fulfilledCell = getProcurementCellContent(
+      fulfilledOrder,
+      new Map([[fulfilledOrder.id, staleSummary]]),
+      false,
+    );
+
+    expect(fulfilledCell).toEqual(
+      expect.objectContaining({
+        copyData: "in hand · shipped",
+        data: expect.objectContaining({
+          kind: "procurement-cell",
+          status: "in_hand",
+          primaryText: "in hand",
+          metaText: "shipped",
+        }),
+      }),
+    );
+
+    // Fulfilled Saleor order shows shipped even before economics map has loaded
+    const fulfilledWithoutEcon = getProcurementCellContent(fulfilledOrder, new Map(), true);
+
+    expect(fulfilledWithoutEcon).toEqual(
+      expect.objectContaining({
+        copyData: "in hand · shipped",
+        data: expect.objectContaining({
+          kind: "procurement-cell",
+          status: "in_hand",
+          primaryText: "in hand",
+          metaText: "shipped",
+        }),
+      }),
+    );
+
+    // Partially fulfilled order must never render as completely shipped
+    const partialOrder = {
+      id: "order-3",
+      status: "PARTIALLY_FULFILLED" as OrderStatus,
+    } as RowDataType;
+    const partialSummary: OrderEconomicsSummary = {
+      ...staleSummary,
+      orderId: partialOrder.id,
+      procurement: {
+        status: "ordered",
+        label: "1/2 in hand · 1 ordered",
+        lines: 2,
+        shipped: true,
+        mp: {
+          sources: ["ozon"],
+          etaTo: "2026-12-04",
+          pickupUntil: "2026-12-15",
+          readyCount: 1,
+          smolensk: false,
+          delayed: false,
+        },
+      },
+    };
+    const partialCell = getProcurementCellContent(
+      partialOrder,
+      new Map([[partialOrder.id, partialSummary]]),
+      false,
+    );
+
+    expect(partialCell).toEqual(
+      expect.objectContaining({
+        copyData: "1/2 in hand · 1 ordered · Ozon · until Dec 15",
+        data: expect.objectContaining({
+          kind: "procurement-cell",
+          status: "ordered",
+          primaryText: "1/2 in hand",
+          secondaryText: "1 ordered",
+          metaText: "Ozon · until Dec 15",
+        }),
+      }),
+    );
+  });
 });
